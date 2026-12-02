@@ -60,6 +60,9 @@ export interface Order {
   paymentMethod: string;
   paymentStatus: string | null;
   isCOD: boolean;
+  /** Pre-order restaurant (27 Nov 2026): rupees the ZenWe rider pays you in cash when collecting the order (your
+   *  share: item total minus ZenWe commission). Null for other orders. */
+  payAtPickup: number | null;
   /** Delivery address without the "Note: …" parts. Shown on screen, never spoken. */
   deliveryAddress: string;
   /** Campus label parsed from the address ("SRM AP"), safe to speak. */

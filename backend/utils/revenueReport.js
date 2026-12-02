@@ -55,6 +55,9 @@ const storeCompliance = require('./storeCompliance');
 const { PayoutError } = payouts;
 // Owner, 13 Nov 2026: "monthly theesesi 3 days pettu" - Monthly replaced by Every 3 days.
 const SETTLEMENT_CYCLES = ['daily', '3days', 'weekly'];
+// Owner, 27 Nov 2026: 'pickup' = Pre-order restaurant. The rider pays the restaurant its share at pickup, so the
+// store is never on a statement (no cutoff, never in Settle all); it is a valid store setting only.
+const STORE_CYCLES = [...SETTLEMENT_CYCLES, 'pickup'];
 // Stores saved as 'monthly' before 13 Nov read (and settle) as every 3 days.
 const LEGACY_CYCLES = { monthly: '3days' };
 // 3-day blocks are fixed IST dates counted from Mon 2 Nov 2026 (launch): 2-4 Nov, 5-7 Nov, 8-10 Nov ...
@@ -73,7 +76,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const normalizeCycle = (v) => {
   const s = String(v === undefined || v === null ? '' : v).trim().toLowerCase();
   if (LEGACY_CYCLES[s]) return LEGACY_CYCLES[s];
-  return SETTLEMENT_CYCLES.includes(s) ? s : null;
+  return STORE_CYCLES.includes(s) ? s : null;
 };
 const cycleOf = (store) => normalizeCycle(store && store.settlementCycle) || DEFAULT_CYCLE;
 const truthy = (v) => v === true || v === 1 || v === '1' || v === 't' || v === 'true';
@@ -152,7 +155,7 @@ const periodBounds = (period, date = null, now = new Date()) => {
  */
 const settlementCutoff = (cycle, now = new Date()) => {
   const c = normalizeCycle(cycle);
-  if (!c) throw new PayoutError(400, 'INVALID_INPUT', `cycle must be one of: ${SETTLEMENT_CYCLES.join(', ')}.`);
+  if (!c || !SETTLEMENT_CYCLES.includes(c)) throw new PayoutError(400, 'INVALID_INPUT', `cycle must be one of: ${SETTLEMENT_CYCLES.join(', ')}.`);
   const today = civilOf(istYmdOf(now));
   const t = new Date(today);
   let endCivil; // exclusive
@@ -218,6 +221,8 @@ const orderMoney = (o, store, refundPaise = 0) => {
   const collected = Math.max(0, toPaise(o.finalPrice));
   const channel = channelOf(o);
   const buyAtStore = truthy(o.storePaidByRider);
+  // Pre-order store: the rider paid the restaurant its share at pickup; ZenWe still keeps its commission.
+  const paidAtPickup = !buyAtStore && truthy(o.paidAtPickup);
   let commission;
   let storeShare;
   let commissionEstimated = false;
@@ -247,14 +252,15 @@ const orderMoney = (o, store, refundPaise = 0) => {
   // What the bill's parts add up to; must equal what the customer paid.
   const expected = storeShare + commission + bill.deliveryFeePaise + bill.platformFeePaise + bill.packagingFeePaise + bill.taxesPaise - bill.discountPaise;
   let settlement = 'unsettled';
-  if (buyAtStore) settlement = 'counter';
+  if (buyAtStore || paidAtPickup) settlement = 'counter';
   else if (truthy(o.payoutSettled)) settlement = 'settled';
   else if (o.payoutId) settlement = 'on_statement';
   return {
     collected, channel, buyAtStore, commission, storeShare, itemsPaise: storeShare + commission, commissionEstimated, storeMissing,
     noRider, refund, stallCash, keeps,
-    counterPaid: buyAtStore ? storeShare : 0,
-    owed: buyAtStore ? 0 : storeShare - stallCash,
+    paidAtPickup,
+    counterPaid: buyAtStore || paidAtPickup ? storeShare : 0,
+    owed: buyAtStore || paidAtPickup ? 0 : storeShare - stallCash,
     settlement,
     differencePaise: collected - expected,
     hasBill: bill.hasBill,
@@ -273,7 +279,7 @@ const deliveredWithin = (from, toExclusive) => ({
 const ORDER_ATTRS = [
   'id', 'restaurantId', 'deliveryPartnerId', 'status', 'paymentMethod', 'fulfilment', 'totalPrice', 'deliveryFee', 'platformFee',
   'batchDiscount', 'gateDiscount', 'finalPrice', 'priceBreakdown', 'commissionRate', 'commissionType', 'commissionAmountPaise',
-  'storeNetPaise', 'commissionSource', 'storePaidByRider', 'billAmount', 'isBillApproved', 'payoutId', 'payoutSettled',
+  'storeNetPaise', 'commissionSource', 'storePaidByRider', 'paidAtPickup', 'billAmount', 'isBillApproved', 'payoutId', 'payoutSettled',
   'riderPayoutSettled', 'deliveredAt', 'updatedAt', 'isTestData',
 ];
 const orderAttrs = (Order) => ORDER_ATTRS.filter((a) => Order.rawAttributes[a]).concat(Order.rawAttributes.orderCode ? ['orderCode'] : []);

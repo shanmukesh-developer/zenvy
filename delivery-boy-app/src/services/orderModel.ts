@@ -263,6 +263,10 @@ export function normalizeOrder(raw: any): RiderOrder {
     hasDeliveryPin: raw?.hasDeliveryPin !== false,
     pinLocked: raw?.pinLocked === true,
     buyAtStore: raw?.buyAtStore === true,
+    payAtPickup: (() => {
+      const n = Number(raw?.payAtPickup);
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+    })(),
   };
 }
 

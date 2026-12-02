@@ -89,7 +89,12 @@ export default function OrderDetailScreen({ orderId, onBack }: { orderId: string
           <Text style={[font.label, { color: color.textMuted }]}>PAYMENT</Text>
           <Row label="Method" value={order.isCOD ? 'Cash on delivery' : order.paymentMethod === 'Wallet' ? 'Paid (ZenWe Wallet)' : order.paymentMethod || '—'} />
           <Row label="Customer pays" value={rupees(order.finalPrice)} />
-          {order.isCOD ? <Text style={[font.small, { color: color.cash, fontWeight: '700' }]}>The rider collects the cash. You don't collect anything.</Text> : null}
+          {order.payAtPickup ? (
+            <>
+              <Row label="Rider pays you at pickup" value={rupees(order.payAtPickup)} />
+              <Text style={[font.small, { color: color.cash, fontWeight: '700' }]}>Collect {rupees(order.payAtPickup)} in cash from the ZenWe rider before you hand over the order (your share after ZenWe&apos;s commission). This order is not on a payout statement.</Text>
+            </>
+          ) : order.isCOD ? <Text style={[font.small, { color: color.cash, fontWeight: '700' }]}>The rider collects the cash. You don't collect anything.</Text> : null}
         </Card>
 
         <Card style={{ gap: space.xs }}>

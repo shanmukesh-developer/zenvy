@@ -129,6 +129,11 @@ const initOrderModel = (sequelize) => {
     // Buy-at-store shop (utils/riderPurchase) at order time: the rider paid the shop at the counter, so the
     // shop is not paid out by Zenvy and the rider's cash ledger records what they paid. Null on older rows.
     storePaidByRider: { type: DataTypes.BOOLEAN, allowNull: true },
+    // Pre-order (pay at pickup) store at order time (owner, 27 Nov 2026; store settlementCycle 'pickup'): the rider
+    // pays the restaurant its share (storeNetPaise = item subtotal - commission) in cash when collecting the order.
+    // ZenWe keeps its commission; the restaurant is never on a payout statement for it; the rider's cash ledger
+    // records the payment at delivery (utils/riderCash recordPickupPayment). Null on older rows.
+    paidAtPickup: { type: DataTypes.BOOLEAN, allowNull: true },
     // C6 payout statements this order is on (models/Payout). Null = not on any statement yet.
     payoutId: { type: DataTypes.UUID, allowNull: true },
     riderPayoutId: { type: DataTypes.UUID, allowNull: true },

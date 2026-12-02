@@ -130,12 +130,15 @@ export function DeliveryScreen({ orderId, onClose }: { orderId: string; onClose:
           <Label>ITEMS TO COLLECT</Label>
           <ItemsLine order={order} />
           <PaymentPill order={order} />
+          {order.payAtPickup ? (
+            <Text style={[T.body, { color: C.amber }]}>Carry {rupees(order.payAtPickup)} cash: you pay the restaurant when you collect this order.</Text>
+          ) : null}
         </Card>
       </>
     );
     primary = <Btn title="Reached store" icon="storefront-check-outline" onPress={() => r.advance(order)} />;
   } else if (step === 'AT_STORE') {
-    title = order.buyAtStore ? 'Buy at store' : 'Pick up order';
+    title = order.buyAtStore ? 'Buy at store' : order.payAtPickup ? 'Pay & pick up' : 'Pick up order';
     const allTicked = order.items.length === 0 || ticked.size >= order.items.length;
     // Buy-at-store: the shop has no Zenvy app, so "Kitchen preparing" / "Food packed" would be invented.
     const kitchen = order.buyAtStore ? null : atStoreKitchenLabel(order);
@@ -149,6 +152,14 @@ export function DeliveryScreen({ orderId, onClose }: { orderId: string; onClose:
               : 'Tick every item before you leave.'}
           </Text>
         </View>
+        {order.payAtPickup ? (
+          // Pre-order restaurant (27 Nov 2026): the rider pays the restaurant its share before taking the food.
+          <Card style={{ gap: 4, borderColor: C.amber, borderWidth: 1.5 }}>
+            <Label>PAY THE RESTAURANT</Label>
+            <Text style={[T.h2, { color: C.ink }]}>{rupees(order.payAtPickup)} in cash</Text>
+            <Text style={[T.body, { color: C.ink2 }]}>Pay this to the restaurant before you take the order. It comes off the cash you hand to ZenWe{order.amountToCollect ? '' : ' (this order is prepaid: ZenWe pays you back)'}.</Text>
+          </Card>
+        ) : null}
         {kitchen ? (
           <View style={styles.chips}>
             <Badge

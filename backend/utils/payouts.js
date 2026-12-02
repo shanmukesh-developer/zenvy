@@ -74,6 +74,8 @@ const storeCandidatesWhere = (partnerId, from, to) => ({
   [Op.and]: [
     { [Op.or]: [{ payoutSettled: false }, { payoutSettled: null }] },
     { [Op.or]: [{ storePaidByRider: null }, { storePaidByRider: false }] },
+    // Pre-order (pay at pickup): the rider already paid the restaurant (owner, 27 Nov 2026).
+    { [Op.or]: [{ paidAtPickup: null }, { paidAtPickup: false }] },
     deliveredBetween(from, to),
   ],
 });
@@ -359,6 +361,8 @@ const pendingPartners = async ({ sequelize, partnerType, to = null }) => {
       [Op.and]: [
         { [Op.or]: [{ payoutSettled: false }, { payoutSettled: null }] },
         { [Op.or]: [{ storePaidByRider: null }, { storePaidByRider: false }] },
+    // Pre-order (pay at pickup): the rider already paid the restaurant (owner, 27 Nov 2026).
+    { [Op.or]: [{ paidAtPickup: null }, { paidAtPickup: false }] },
         { commissionAmountPaise: { [Op.ne]: null } },
         deliveredBetween(null, upTo),
       ],

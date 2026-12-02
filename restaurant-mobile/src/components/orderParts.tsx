@@ -15,6 +15,15 @@ export const callNumber = (phone: string | null | undefined) => {
 };
 
 export function PaymentBadge({ order, withAmount }: { order: Order; withAmount?: boolean }) {
+  // Pre-order restaurant: the rider pays the restaurant at pickup, whatever the customer's method.
+  if (order.payAtPickup) {
+    return (
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Badge text={`RIDER PAYS ${rupees(order.payAtPickup)}`} icon="cash-outline" fg={color.cash} bg={color.cashTint} border={color.cashBorder} />
+        {withAmount ? <Text style={[font.label, { color: color.cash }]}>Collect {rupees(order.payAtPickup)} from the rider at pickup</Text> : null}
+      </View>
+    );
+  }
   if (order.isCOD) {
     return (
       <View style={{ alignItems: 'flex-end', gap: 2 }}>

@@ -20,7 +20,11 @@ export const CYCLES: { value: Cycle; label: string }[] = [
   { value: '3days', label: 'Every 3 days' },
   { value: 'weekly', label: 'Weekly' },
 ];
-export const cycleLabel = (c: string | null | undefined) => CYCLES.find(x => x.value === c)?.label || 'Weekly';
+// Owner, 27 Nov 2026: a store can also be a Pre-order restaurant - the rider pays it its share at pickup, so it is
+// never on a statement (CYCLES above are the settleable ones; Settle all never shows 'pickup').
+export type StoreCycle = Cycle | 'pickup';
+export const STORE_CYCLES: { value: StoreCycle; label: string }[] = [...CYCLES, { value: 'pickup', label: 'Pre-order (pay at pickup)' }];
+export const cycleLabel = (c: string | null | undefined) => STORE_CYCLES.find(x => x.value === c)?.label || 'Weekly';
 
 export interface RevenueSums {
   orders: number;
@@ -82,7 +86,7 @@ export interface StoreRow extends RevenueSums {
   kind: 'restaurant' | 'vendor';
   vendorType: string | null;
   isActive: boolean;
-  settlementCycle: Cycle;
+  settlementCycle: StoreCycle;
   payoutUpiId: string | null;
   payment: PaymentInfo;
   currentCommission: { rate: number; type: 'percentage' | 'flat' } | null;
@@ -389,7 +393,7 @@ export function normalizeReport(raw: unknown): { report: RevenueReport; flags: s
       kind: s.kind === 'vendor' ? 'vendor' : 'restaurant',
       vendorType: typeof s.vendorType === 'string' ? s.vendorType : null,
       isActive: s.isActive !== false,
-      settlementCycle: (CYCLES.some(c => c.value === cycle) ? cycle : 'weekly') as Cycle,
+      settlementCycle: (STORE_CYCLES.some(c => c.value === cycle) ? cycle : 'weekly') as StoreCycle,
       payoutUpiId: typeof s.payoutUpiId === 'string' && s.payoutUpiId.trim() ? s.payoutUpiId.trim() : null,
       payment: paymentOf(s.payment, typeof s.payoutUpiId === 'string' ? s.payoutUpiId : null),
       currentCommission: cc ? { rate: ok(cc.rate) ? cc.rate : NaN, type: cc.type === 'flat' ? 'flat' : 'percentage' } : null,

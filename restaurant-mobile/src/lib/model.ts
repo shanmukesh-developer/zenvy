@@ -215,6 +215,7 @@ export function normalizeOrder(raw: any): Order | null {
     paymentMethod: pm === 'WALLET' ? 'Wallet' : pm === 'COD' ? 'COD' : String(raw.paymentMethod || ''),
     paymentStatus: typeof raw.paymentStatus === 'string' ? raw.paymentStatus : null,
     isCOD: pm === 'COD',
+    payAtPickup: (() => { const n = Number(raw.payAtPickup); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; })(),
     deliveryAddress: address,
     campus: (typeof raw.campus === 'string' && raw.campus.trim()) ? raw.campus.trim() : campusOf(rawAddress),
     instructions,

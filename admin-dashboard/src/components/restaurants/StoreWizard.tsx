@@ -48,7 +48,7 @@ export interface WizardState {
   commissionType: 'percentage' | 'flat';
   commissionRate: string;
   /** How often ZenWe settles this store (Revenue > Settle all). */
-  settlementCycle: 'daily' | '3days' | 'weekly';
+  settlementCycle: 'daily' | '3days' | 'weekly' | 'pickup';
   /** Delivery timing group (backend utils/deliveryGroups); '' = from the store type. */
   deliveryGroup: '' | 'food' | 'grocery' | 'bakery';
   /** Groceries tab section pill (backend utils/shopSections); '' = none (a BAKERY store then shows in Bakeries). */
@@ -134,7 +134,7 @@ export function stateFromStore(s: Store): WizardState {
     commissionRate: String(s.commissionRate ?? 10),
     deliveryGroup: s.deliveryGroup === 'food' || s.deliveryGroup === 'grocery' || s.deliveryGroup === 'bakery' ? s.deliveryGroup : '',
     shopSection: s.shopSection === 'snacks' || s.shopSection === 'fruits_pickles' || s.shopSection === 'bakeries' ? s.shopSection : '',
-    settlementCycle: s.settlementCycle === 'daily' || s.settlementCycle === '3days' ? s.settlementCycle : String(s.settlementCycle) === 'monthly' ? '3days' : 'weekly',
+    settlementCycle: s.settlementCycle === 'daily' || s.settlementCycle === '3days' || s.settlementCycle === 'pickup' ? s.settlementCycle : String(s.settlementCycle) === 'monthly' ? '3days' : 'weekly',
     payUpiId: s.payoutUpiId || '', bankHolder: s.bankAccountHolder || '', bankNumber: '', bankNumberAgain: '',
     bankIfsc: s.bankIfsc || '', bankName: s.bankName || '', bankBranch: s.bankBranch || '',
     // An existing In-Campus stall keeps its wording when edited (its booking settings live in its In-Campus tab).
@@ -1044,8 +1044,9 @@ function CommissionStep({ s, set, errors }: StepProps) {
           { value: 'daily', label: 'Daily' },
           { value: '3days', label: 'Every 3 days' },
           { value: 'weekly', label: 'Weekly (Mon–Sun)' },
+          { value: 'pickup', label: 'Pre-order (pay at pickup)' },
         ]} />
-        <p className="text-xs text-fg-muted">How often ZenWe pays this partner. Revenue → Settle all creates one statement per store up to yesterday, the end of the last 3-day block (2–4 Nov, 5–7 Nov …) or last Sunday.</p>
+        <p className="text-xs text-fg-muted">How often ZenWe pays this partner. Revenue → Settle all creates one statement per store up to yesterday, the end of the last 3-day block (2–4 Nov, 5–7 Nov …) or last Sunday. <strong>Pre-order (pay at pickup)</strong>: the ZenWe rider pays the restaurant its share (item total minus ZenWe&apos;s commission) in cash when collecting each order; it comes off the cash the rider hands over, and this store is never on a statement. Applies to orders placed after you save.</p>
       </div>
       <div className="space-y-2">
         <p className="text-xs font-semibold text-fg-muted">Delivery timing</p>
@@ -1166,7 +1167,7 @@ function ReviewStep({ s, issues, goto, mode, initial, preview }: {
       ? [['App', app], ['Login phone', loginPhone], ['Password', password], ['Payment', bookingStall ? 'UPI to the stall, collected at the counter' : 'Cash on delivery to the stall']]
       : [['Mode', s.managedByZenvy ? 'Managed by ZenWe' : 'ZenWe Restaurant app'], ['Login phone', loginPhone], ['Password', password]] },
     ...(local ? [] : [
-      { step: 'commission' as StepKey, items: [['Commission', s.commissionType === 'flat' ? `₹${s.commissionRate} per order` : `${s.commissionRate}% of order`], ['Settlement', s.settlementCycle === 'daily' ? 'Daily' : s.settlementCycle === '3days' ? 'Every 3 days' : 'Weekly (Mon–Sun)']] as [string, ReactNode][] },
+      { step: 'commission' as StepKey, items: [['Commission', s.commissionType === 'flat' ? `₹${s.commissionRate} per order` : `${s.commissionRate}% of order`], ['Settlement', s.settlementCycle === 'pickup' ? 'Pre-order (rider pays at pickup)' : s.settlementCycle === 'daily' ? 'Daily' : s.settlementCycle === '3days' ? 'Every 3 days' : 'Weekly (Mon–Sun)']] as [string, ReactNode][] },
     ]),
   ];
   return (

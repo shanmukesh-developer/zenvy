@@ -144,7 +144,18 @@ const riderOrderPayload = (order, restaurant, customer, { revealCustomer }) => {
     buyAtStore: require('../utils/riderPurchase').isRiderPurchaseStore(restaurant, 'riderOrderPayload'),
     // When the kitchen marked the food ready (B28): the rider app shows a "Ready" chip.
     readyAt: order.readyAt || null,
+    // Pre-order (pay at pickup) restaurant (owner, 27 Nov 2026): the rider pays the restaurant this much in cash when
+    // collecting the order; it comes off the cash they hand to ZenWe (utils/riderCash recordPickupPayment).
+    payAtPickup: payAtPickupOf(order),
   };
+};
+
+/** Rupees the rider pays the restaurant at pickup (Order.paidAtPickup), else null. */
+const payAtPickupOf = (order) => {
+  const o = order && typeof order.get === 'function' ? order.get({ plain: true }) : (order || {});
+  const on = o.paidAtPickup === true || o.paidAtPickup === 1 || o.paidAtPickup === '1';
+  const paise = Math.max(0, Math.round(Number(o.storeNetPaise) || 0));
+  return on && paise > 0 ? Math.round(paise) / 100 : null;
 };
 
 // Restaurant columns riderOrderPayload reads (incl. the rider-purchase judgement).
@@ -736,7 +747,11 @@ const updateOrderStatus = async (req, res) => {
           { status: 'Delivered', deliveredAt: new Date(), ...(order.paymentMethod === 'COD' ? { paymentStatus: 'Completed' } : {}) },
           { where: { id: order.id, deliveryPartnerId: req.user.id, status: { [Op.in]: ['PickedUp', 'ArrivedAtGate'] } }, transaction: t }
         );
-        if (n === 1) await riderCash.recordCodDelivery({ t, orderId: order.id, actor: { type: 'rider', id: String(req.user.id) } });
+        if (n === 1) {
+          await riderCash.recordCodDelivery({ t, orderId: order.id, actor: { type: 'rider', id: String(req.user.id) } });
+          // Pre-order restaurant: what the rider paid it at pickup comes off their cash (utils/riderCash).
+          await riderCash.recordPickupPayment({ t, orderId: order.id, actor: { type: 'rider', id: String(req.user.id) } });
+        }
         return n;
       });
       if (flipped === 0) {

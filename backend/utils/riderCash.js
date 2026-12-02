@@ -9,7 +9,8 @@
 //   COD_COLLECTED  +  a COD order the rider delivered (the order total the customer paid in cash). Written in
 //                     the SAME transaction as the Delivered flip (rider app PIN confirm, or support marking it
 //                     delivered), exactly once per order (key cod:<orderId> + unique (orderId, type)).
-//   STORE_PURCHASE -  (no longer written from 24 Nov 2026) buy-at-store orders used to take what the rider paid the
+//   STORE_PURCHASE -  pre-order (pay at pickup) restaurants since 27 Nov 2026: what the rider paid the restaurant at pickup
+//                     (recordPickupPayment). Before 24 Nov 2026 buy-at-store orders used to take what the rider paid the
 //                     shop at the counter off the cash. Restaurant payments are now settled by ZenWe separately and
 //                     the rider owes all the COD cash. Older rows stay as history.
 //   CASH_DEPOSITED -  the rider handed cash to Zenvy (admin records it: method cash | upi + reference).
@@ -171,6 +172,33 @@ const recordCodDelivery = async ({ t, orderId, actor = null }) => {
   // history. storePaise is still returned (and still used by utils/revenueReport as the store's share).
   const storePaise = storePurchasePaise(o);
   return { recorded: true, codPaise, storePaise, balancePaise: res.balancePaise };
+};
+
+/**
+ * Pre-order (pay at pickup) restaurant (owner, 27 Nov 2026; Order.paidAtPickup): the rider paid the restaurant its
+ * share (storeNetPaise) in cash when collecting the order, so that much comes OFF the cash they hand to ZenWe. Written
+ * at delivery inside the transaction `t` that flipped the order to Delivered (after recordCodDelivery), as one
+ * STORE_PURCHASE row per order ("Paid at the shop"). On a prepaid / wallet order the rider collected nothing, so
+ * their cash goes below 0: ZenWe owes them that amount (allowNegative). Idempotent per order.
+ * Returns { recorded, storePaise, balancePaise }.
+ */
+const recordPickupPayment = async ({ t, orderId, actor = null }) => {
+  const Order = modelOf(t.sequelize, 'Order');
+  const o = await Order.findByPk(orderId, {
+    attributes: ['id', 'status', 'deliveryPartnerId', 'fulfilment', 'paidAtPickup', 'storePaidByRider', 'storeNetPaise'],
+    transaction: t, raw: true,
+  });
+  const flag = (v) => v === true || v === 1 || v === '1';
+  if (!o || o.status !== 'Delivered' || !o.deliveryPartnerId || !flag(o.paidAtPickup) || flag(o.storePaidByRider)) return { recorded: false, storePaise: 0 };
+  if (String(o.fulfilment || '').toUpperCase() === 'VENDOR') return { recorded: false, storePaise: 0 };
+  const storePaise = Math.max(0, Math.round(Number(o.storeNetPaise) || 0));
+  if (!storePaise) return { recorded: false, storePaise: 0 };
+  const res = await applyCashChange({
+    t, riderId: String(o.deliveryPartnerId), amountPaise: -storePaise, type: TYPES.STORE_PURCHASE, orderId: o.id,
+    actor: actor || { type: 'system' }, reason: 'Paid the restaurant at pickup (pre-order restaurant)',
+    idempotencyKey: `pickup:${o.id}`, allowNegative: true,
+  });
+  return { recorded: !res.duplicate, storePaise, balancePaise: res.balancePaise };
 };
 
 // ── Cash limit ───────────────────────────────────────────────────────────────────────────────────
@@ -462,7 +490,7 @@ const ensureRiderCashIndexes = async (sequelize) => {
 
 module.exports = {
   TYPES, DEPOSIT_METHODS, LIMIT_KEY, START_KEY, DEFAULT_LIMIT_RUPEES, MAX_LIMIT_RUPEES, RiderCashError, isCashError, toRupees,
-  applyCashChange, isCodCashOrder, storePurchasePaise, recordCodDelivery,
+  applyCashChange, isCodCashOrder, storePurchasePaise, recordCodDelivery, recordPickupPayment,
   getCashLimitPaise, depositNeededPaise, cashStatus, claimBlockedByCash,
   toPublic, toAdmin, listFor, readStart, ensureLedgerStart, reconcile, runReconcileJob, reconcileStatus, ensureRiderCashIndexes,
 };

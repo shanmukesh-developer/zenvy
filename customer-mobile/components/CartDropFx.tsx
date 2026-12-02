@@ -13,7 +13,11 @@
  * Reduce motion: no flight, the card just fades in. Rapid adds: the card updates in place (the newest item).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+// expo-image, like every dish photo in the app (components/SafeImage): the photo the customer just tapped is already
+// in its memory cache, so the flight shows it on the very first add (React Native's Image kept its own cache and
+// had to download it first: owner, 2 Dec 2026, "no image the first time").
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,7 +85,7 @@ function Flight({ ev, onDone, acc, soft }: { ev: CartAddedEvent & { x: number; y
         pointerEvents="none"
         style={[st.photoWrap, { left: ev.x - PHOTO / 2, top: ev.y - PHOTO / 2, opacity, transform: [{ translateX }, { translateY }, { scale }, { rotate }] }]}
       >
-        {ev.image ? <Image source={{ uri: ev.image }} style={st.photo} /> : <View style={[st.photo, st.photoBlank]}><Ionicons name="bag-handle" size={24} color={INK} /></View>}
+        {ev.image ? <Image source={{ uri: ev.image }} style={st.photo} cachePolicy="memory-disk" transition={0} contentFit="cover" /> : <View style={[st.photo, st.photoBlank]}><Ionicons name="bag-handle" size={24} color={INK} /></View>}
       </Animated.View>
     </>
   );
@@ -138,7 +142,7 @@ export default function CartDropFx() {
           style={[st.cardWrap, { top: insets.top + 10, opacity: cardY, transform: [{ translateY: cardY.interpolate({ inputRange: [0, 1], outputRange: [-90, 0] }) }, { scale: cardY.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }]}
         >
           <View style={st.card} accessibilityLiveRegion="polite">
-            {card.image ? <Image source={{ uri: card.image }} style={st.cardPhoto} /> : <View style={[st.cardPhoto, st.photoBlank]}><Ionicons name="bag-handle" size={18} color={INK} /></View>}
+            {card.image ? <Image source={{ uri: card.image }} style={st.cardPhoto} cachePolicy="memory-disk" transition={0} contentFit="cover" /> : <View style={[st.cardPhoto, st.photoBlank]}><Ionicons name="bag-handle" size={18} color={INK} /></View>}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={st.cardTitle} numberOfLines={1}>Added to basket</Text>
               <Text style={st.cardName} numberOfLines={1}>{card.name}</Text>

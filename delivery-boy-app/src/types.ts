@@ -108,6 +108,9 @@ export interface RiderOrder {
   pinLocked: boolean;
   /** Store has no partner app: the rider buys the items at the counter. */
   buyAtStore: boolean;
+  /** Pre-order restaurant (27 Nov 2026): rupees the rider pays the restaurant in cash when collecting the order. It
+   *  comes off the cash they hand to ZenWe (a prepaid order: ZenWe owes them). Null for other orders. */
+  payAtPickup: number | null;
 }
 
 export interface RiderProfile {

@@ -513,6 +513,8 @@ const createOrder = async (req, res) => {
           // rider pays the shop at the counter (buy-at-store: not paid out by Zenvy, rider cash ledger).
           ...require('../utils/commission').snapshotFields(restaurant, quote.subtotal),
           storePaidByRider: !isVendorOrder && !!riderBuys,
+          // Pre-order (pay at pickup) restaurant: the rider pays it its share (storeNetPaise) at pickup.
+          paidAtPickup: !isVendorOrder && !riderBuys && String(restaurant.settlementCycle || '').toLowerCase() === 'pickup',
           idempotencyKey: idemRaw || null,
           // The stall hands the order over itself: no delivery PIN.
           deliveryPin: isVendorOrder ? null : String(crypto.randomInt(1000, 10000))
@@ -1900,6 +1902,7 @@ const updateOrderStatus = async (req, res) => {
         );
         if (flipped === 1) {
           await require('../utils/riderCash').recordCodDelivery({ t, orderId: order.id, actor: { type: 'admin', id: req.user && req.user.id ? String(req.user.id) : null } });
+          await require('../utils/riderCash').recordPickupPayment({ t, orderId: order.id, actor: { type: 'admin', id: req.user && req.user.id ? String(req.user.id) : null } });
         }
         return flipped;
       });

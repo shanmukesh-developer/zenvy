@@ -7,7 +7,7 @@ import { Button, Card, CardHeader, IconArrowDown, IconArrowUp, IconDownload, Sea
 import { Money, Tip } from './RevenueBits';
 import { PaymentSummary, type PaymentTarget } from './PaymentDetails';
 import {
-  CYCLES, MISSING, commissionText, count, csvRupees, ok, plural, rangeText, rupeesAbs, sum,
+  STORE_CYCLES, MISSING, commissionText, count, csvRupees, ok, plural, rangeText, rupeesAbs, sum,
   type Cycle, type RevenueReport, type StoreRow,
 } from './revenueModel';
 
@@ -167,7 +167,7 @@ export default function StoresTable({ report, savingCycle, onCycle, onEditPaymen
                   </td>
                   <td className="px-2.5 py-2 align-top">
                     <Select aria-label={`How often ${s.name} is paid`} className="w-[6.5rem]" value={s.settlementCycle} disabled={savingCycle !== null} onChange={e => onCycle(s, e.target.value as Cycle)}>
-                      {CYCLES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                      {STORE_CYCLES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                     </Select>
                   </td>
                   <td className="px-2.5 py-2 align-top">

@@ -265,6 +265,10 @@ const getRestaurantOrders = async (req, res) => {
       const { deliveryPin, deliveryPinAttempts, dropLat, dropLng, idempotencyKey, riderEarningPaise, riderStorePaidPaise, riderStorePaidBillUrl, riderStorePaidAt, user, ...rest } = o.toJSON();
       // The accept deadline of a Pending order (server time): the partner apps keep ringing until it (PF-04).
       rest.storeAcceptBy = storeAcceptByIso(rest);
+      // Pre-order (pay at pickup) restaurant (owner, 27 Nov 2026): the ZenWe rider pays the restaurant this much in
+      // cash when collecting the order (its share: item total - ZenWe commission). Null for other orders.
+      const pickupPaise = Math.max(0, Math.round(Number(rest.storeNetPaise) || 0));
+      rest.payAtPickup = (rest.paidAtPickup === true || rest.paidAtPickup === 1) && pickupPaise > 0 ? pickupPaise / 100 : null;
       // Decided per order, never from the store's current type: a store switched between stall and
       // restaurant keeps showing its older orders with the flow they were placed with.
       const isStallOrder = rest.fulfilment === 'VENDOR';

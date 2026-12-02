@@ -20,6 +20,8 @@ export function recordTouch(x: number, y: number) {
 /** CartContext: a new line (or more of one) went into the basket. */
 export function emitCartAdded(image: string, name: string) {
   const now = Date.now();
+  // Start loading the photo now (usually already cached from the menu), so the flight and card have it at once.
+  if (image) { try { require('expo-image').Image.prefetch(image, 'memory-disk').catch(() => {}); } catch { /* not available */ } }
   const recent = now - lastTouch.t < 1200; // the tap that caused it; older = no flight, card only
   const e: CartAddedEvent = { image: image || '', name: name || 'Item', at: now, x: recent ? lastTouch.x : null, y: recent ? lastTouch.y : null };
   listeners.forEach((fn) => { try { fn(e); } catch { /* listener gone */ } });
