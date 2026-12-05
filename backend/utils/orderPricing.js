@@ -16,8 +16,13 @@ const MAX_QTY = 20;
 const MAX_LINES = 50;
 // Owner, 5 Nov 2026: every restaurant order is its own order with ₹19 delivery + ₹4 platform fee. No global
 // overrides: the old GlobalConfig 'delivery_fee' / 'platform_fee' keys are ignored on purpose. The only override is a
-// store's own special delivery price (Restaurant.deliveryFeeOverride, admin-set; null = ₹19). Stalls pay neither.
+// store's own special delivery price (Restaurant.deliveryFeeOverride, admin-set; null = ₹19).
 const DEFAULT_DELIVERY_FEE = 19;
+// Local stalls deliver themselves (owner, 5 Dec 2026): a flat ₹5 delivery + ₹5 platform fee per order, ZenWe income.
+// The student pays the stall in cash, so the stall's payout statement shows the ₹10 as owed to ZenWe
+// (utils/payouts storeLine: net = items - commission - cash collected). Never discounted (no coupons/perks on stalls).
+const STALL_DELIVERY_FEE = 5;
+const STALL_PLATFORM_FEE = 5;
 // Door delivery (owner, 24 Nov 2026): an optional ₹10 on top of the delivery charge (₹23 -> ₹33 with the platform fee)
 // to have the rider bring the order to the room door instead of the hostel gate. SRM AP only (Amrita has one drop
 // point, its main gate); never on stall orders (the vendor delivers). Not covered by delivery coupons or perks.
@@ -376,12 +381,12 @@ const computeOrderQuote = async ({ user, items, couponCode, doorDelivery = false
   });
 
   // 4. Fees
-  // Stalls deliver themselves: no Zenvy delivery fee.
+  // Stalls deliver themselves: a flat ₹5 (owner, 5 Dec 2026); their special delivery price is ignored.
   // Restaurants: the store's special delivery price if an admin set one, else the standard ₹19.
-  const deliveryFee = isStall ? 0 : money(storeDeliveryFee(store));
+  const deliveryFee = isStall ? STALL_DELIVERY_FEE : money(storeDeliveryFee(store));
   // ZenWe platform fee per order, fixed ₹4 (never discounted: delivery coupons / perks only touch deliveryFee, item
   // discounts only the item total).
-  const platformFee = isStall ? 0 : DEFAULT_PLATFORM_FEE;
+  const platformFee = isStall ? STALL_PLATFORM_FEE : DEFAULT_PLATFORM_FEE;
   const campusKey = campus ? require('./campuses').normalizeKey(campus) : null;
   const doorDeliveryAvailable = !isStall && !!campusKey && DOOR_DELIVERY_CAMPUSES.includes(campusKey);
   const doorDeliveryFee = doorDelivery === true && doorDeliveryAvailable ? DOOR_DELIVERY_FEE : 0;
@@ -512,6 +517,8 @@ module.exports = {
   DEFAULT_DELIVERY_FEE,
   DOOR_DELIVERY_FEE,
   DEFAULT_PLATFORM_FEE,
+  STALL_DELIVERY_FEE,
+  STALL_PLATFORM_FEE,
   DELIVERY_FEE_OVERRIDE_MAX,
   storeDeliveryFee
 };

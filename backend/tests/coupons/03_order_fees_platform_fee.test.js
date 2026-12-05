@@ -1,8 +1,8 @@
 // Order fees (owner, 5 Nov 2026): every restaurant order is its own order with ₹19 delivery + ₹4 platform fee.
 // Through the real quote / order / cancel routes: the platform fee is server-computed, stored on the order, part of
-// the total, never waived by a free-delivery coupon, refunded on cancel, and never charged on stall orders.
+// the total, never waived by a free-delivery coupon, refunded on cancel, and a flat ₹5 on stall orders (with a ₹5 delivery fee).
 // No global overrides: GlobalConfig delivery_fee / platform_fee are ignored; only a store's admin-set
-// deliveryFeeOverride replaces the ₹19 (stalls stay 0 + 0).
+// deliveryFeeOverride replaces the ₹19 (stalls are always a flat ₹5 + ₹5).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('../c5/helpers');
@@ -88,20 +88,21 @@ test('200+ ZenWe Points (free delivery perk) still pays the platform fee', async
   assert.ok(q.body.finalPrice >= 100 + 4, `final ${q.body.finalPrice}`);
 });
 
-test('stall orders (the stall delivers, cash to the stall): no delivery fee and no platform fee', async () => {
+test('stall orders (the stall delivers, cash to the stall): flat ₹5 delivery + ₹5 platform fee (owner, 5 Dec 2026)', async () => {
   const st = await H.ctx.M('Restaurant').create({ name: `Fee Stall ${++seq}`, location: 'SRM AP Food Court', vendorType: 'STALL', password: 'stallpass1', operatingHours: { start: '00:00', end: '00:00' }, isActive: true, isOpenNow: true, lat: 16.4632, lon: 80.5064, whatsappNumber: '9876543210' });
   const it = await H.ctx.M('MenuItem').create({ restaurantId: st.id, name: 'Stall Tea', price: 20, isAvailable: true });
   const u = await H.mkUser();
   const q = await quote(u, it.id);
   assert.equal(q.status, 200, JSON.stringify(q.body));
-  assert.equal(q.body.deliveryFee, 0);
-  assert.equal(q.body.platformFee, 0);
-  assert.equal(q.body.finalPrice, 20);
+  assert.equal(q.body.deliveryFee, 5);
+  assert.equal(q.body.platformFee, 5);
+  assert.equal(q.body.finalPrice, 30);
   const r = await place(u, it.id, 'COD');
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const row = await H.ctx.M('Order').findByPk(r.body.id);
-  assert.equal(Number(row.platformFee), 0);
-  assert.equal(Number(row.finalPrice), 20);
+  assert.equal(Number(row.deliveryFee), 5);
+  assert.equal(Number(row.platformFee), 5);
+  assert.equal(Number(row.finalPrice), 30);
 });
 
 test('cancel refunds the full amount paid from the Wallet, platform fee included (one ledger refund row)', async () => {
@@ -195,15 +196,15 @@ test('special delivery price ₹0 charges 0 + 4; clearing it (null) goes back to
   assert.equal(q2.body.finalPrice, 123);
 });
 
-test('a stall ignores any special delivery price: 0 + 0', async () => {
+test('a stall ignores any special delivery price: still ₹5 + ₹5', async () => {
   const st = await H.ctx.M('Restaurant').create({ name: `Fee Stall Ovr ${++seq}`, location: 'SRM AP Food Court', vendorType: 'STALL', password: 'stallpass1', operatingHours: { start: '00:00', end: '00:00' }, isActive: true, isOpenNow: true, lat: 16.4632, lon: 80.5064, whatsappNumber: '9876543211', deliveryFeeOverride: 15 });
   const it = await H.ctx.M('MenuItem').create({ restaurantId: st.id, name: 'Stall Coffee', price: 25, isAvailable: true });
   const u = await H.mkUser();
   const q = await quote(u, it.id);
   assert.equal(q.status, 200, JSON.stringify(q.body));
-  assert.equal(q.body.deliveryFee, 0);
-  assert.equal(q.body.platformFee, 0);
-  assert.equal(q.body.finalPrice, 25);
+  assert.equal(q.body.deliveryFee, 5);
+  assert.equal(q.body.platformFee, 5);
+  assert.equal(q.body.finalPrice, 35);
 });
 
 test('admin store API: sets, validates, clears and audits the special delivery price', async () => {
