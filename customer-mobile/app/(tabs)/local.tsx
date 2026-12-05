@@ -24,6 +24,7 @@ import { resolveMediaUrl } from '../../utils/imageUpload';
 import { isReduceMotionOn } from '../../utils/reduceMotion';
 import { peekCache, RESTAURANTS_CACHE_KEY } from '../../utils/swrCache';
 import { useTopInset } from '../../utils/useTopInset';
+import { useCollege } from '../../utils/college';
 
 const EMPTY: any[] = [];
 const IMG_H = 84;
@@ -161,6 +162,10 @@ export default function LocalScreen() {
   const topPad = useTopInset();
   const { requireSignIn } = useCbSignIn();
   const [tab, setTab] = useState<LocalTabKey>('campus');
+  // In-Campus Booking is for SRM AP students only (owner, 5 Dec 2026): an Amrita student sees only Local, with no
+  // In-Campus tab and no Bookings button (the server also returns no counters and refuses bookings for Amrita).
+  const campusOff = useCollege() === 'amrita';
+  const view: LocalTabKey = campusOff ? 'local' : tab;
   const pop = useRef(new Animated.Value(1)).current;
   // The panel's two info lines fade across when the tab changes.
   const infoFade = useRef(new Animated.Value(1)).current;
@@ -241,7 +246,7 @@ export default function LocalScreen() {
     );
   };
 
-  const info: { t: string; icon: IconName }[] = tab === 'campus'
+  const info: { t: string; icon: IconName }[] = view === 'campus'
     ? [{ t: 'Book ahead', icon: 'time-outline' }, { t: 'Pick up at the counter', icon: 'bag-handle-outline' }]
     : [{ t: 'Stalls deliver themselves', icon: 'bicycle-outline' }, { t: 'Pay cash to the stall', icon: 'cash-outline' }];
 
@@ -265,10 +270,10 @@ export default function LocalScreen() {
                   <Text style={[st.sub, { color: d.dk }]} numberOfLines={1}>{campusName}</Text>
                 </View>
               ) : (
-                <Text style={[st.sub, { color: d.dk }]} numberOfLines={1}>Campus counters and stalls nearby</Text>
+                <Text style={[st.sub, { color: d.dk }]} numberOfLines={1}>{campusOff ? 'Stalls near your campus' : 'Campus counters and stalls nearby'}</Text>
               )}
             </View>
-            <TouchableOpacity
+            {campusOff ? null : <TouchableOpacity
               activeOpacity={0.8}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={[st.mine, { backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#FFFFFF', borderColor: isDark ? 'rgba(255,255,255,0.12)' : d.line }]}
@@ -279,14 +284,16 @@ export default function LocalScreen() {
             >
               <Ionicons name="receipt-outline" size={15} color={d.acc} />
               <Text style={[st.mineText, { color: txt }]}>Bookings</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
-          <View style={st.tabs} accessibilityRole="tablist">
-            {tabBtn('campus', 'In-Campus', 'business-outline', counters?.length || undefined)}
-            {tabBtn('local', 'Local', 'storefront-outline')}
-          </View>
-          <View style={[st.panel, { backgroundColor: d.sel }]}>
-            {tab === 'campus' ? (
+          {campusOff ? null : (
+            <View style={st.tabs} accessibilityRole="tablist">
+              {tabBtn('campus', 'In-Campus', 'business-outline', counters?.length || undefined)}
+              {tabBtn('local', 'Local', 'storefront-outline')}
+            </View>
+          )}
+          <View style={[st.panel, { backgroundColor: d.sel }, campusOff && { borderTopLeftRadius: 16, borderTopRightRadius: 16, marginTop: 12 }]}>
+            {view === 'campus' ? (
               <View style={[st.search, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: searchFocused ? d.acc : (isDark ? d.edge : d.line) }]}>
                 <Ionicons name="search" size={16} color={searchFocused ? d.acc : colors.textSecondary} />
                 <TextInput
@@ -321,7 +328,7 @@ export default function LocalScreen() {
           </View>
         </View>
 
-        {tab === 'campus' ? (
+        {view === 'campus' ? (
           <View>
             <View style={st.sh}>
               <View style={st.shLeft}>

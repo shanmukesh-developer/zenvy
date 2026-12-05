@@ -468,6 +468,8 @@ export default function HomeScreen() {
   // listings start (the Services pill already always showed), "List your vehicle" lives in Rentals, and with no
   // events the Events page says "Events open soon".
   const sectionUsage = useSectionUsage();
+  // In-Campus Booking is for SRM AP students only (owner, 5 Dec 2026); Amrita students never see its card.
+  const bookingCollege = useCollege();
   const homeCategories = React.useMemo(() => {
     const sec = sectionsSWR.data?.sections;
     // Laundry-only launch (owner, 24 Nov 2026; utils/launchSections): PG stays, Co-Ride, Rentals and Campus events
@@ -482,8 +484,8 @@ export default function HomeScreen() {
       if (c.key === 'promos') return launchSectionOn(sectionsSWR.data, 'deals');
       return true;
     }).map((c) => (c.key === 'services' ? { ...c, label: servicesTitle(!launchSectionOn(sectionsSWR.data, 'techServices')) } : c));
-    return [...(launchSectionOn(sectionsSWR.data, 'local') ? [CAMPUS_BOOKING_CARD] : []), ...rankByUsage(shown, categoryUsageKeys, sectionUsage)];
-  }, [sectionsSWR.data, sectionUsage]);
+    return [...(launchSectionOn(sectionsSWR.data, 'local') && bookingCollege !== 'amrita' ? [CAMPUS_BOOKING_CARD] : []), ...rankByUsage(shown, categoryUsageKeys, sectionUsage)];
+  }, [sectionsSWR.data, sectionUsage, bookingCollege]);
   // Live count for the "All restaurants" header: food stores in the grid and how many are open now
   const storeCounts = React.useMemo(() => {
     const food = restaurants.filter(isHomeFoodVendor);

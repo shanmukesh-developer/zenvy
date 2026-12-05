@@ -5,6 +5,7 @@
  * the app only says which items and how many.
  */
 import { apiFetch, readJson, SERVER_BUSY_MESSAGE, NETWORK_ERROR_MESSAGE } from '../../utils/auth';
+import { getCollege } from '../../utils/college';
 import { newIdempotencyKey } from '../../context/CartContext';
 
 export { newIdempotencyKey };
@@ -142,7 +143,7 @@ export const cbApi = {
   stall: (id: string) => call<{ stall: CbStall; menu: CbMenuItem[] }>(`/stalls/${encodeURIComponent(id)}`),
   /** Same key for every retry of one "Proceed to pay" tap: a retry returns the booking made the first time. */
   book: (stallId: string, items: { menuItemId: string; quantity: number }[], key: string, note?: string, documents?: { id: string; name: string }[]) =>
-    post<{ booking: CbBooking }>('/bookings', { stallId, items, ...(note ? { note } : {}), ...(documents && documents.length ? { documents } : {}) }, { 'Idempotency-Key': key }, true),
+    post<{ booking: CbBooking }>('/bookings', { stallId, items, ...(getCollege() ? { college: getCollege() } : {}), ...(note ? { note } : {}), ...(documents && documents.length ? { documents } : {}) }, { 'Idempotency-Key': key }, true),
   mine: (scope?: 'active') => call<{ bookings: CbBooking[]; hasMore: boolean }>(`/bookings${scope ? `?scope=${scope}` : ''}`),
   booking: (id: string) => call<{ booking: CbBooking }>(`/bookings/${encodeURIComponent(id)}`),
   submitProof: (id: string, proof: { imageUrl?: string | null; upiRef?: string | null }) =>
