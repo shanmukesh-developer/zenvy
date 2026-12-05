@@ -173,7 +173,7 @@ const toStats = (data: any): AdminStat[] => [
   { label: 'Delivered revenue', value: formatINR(data?.revenue ?? 0), hint: 'All delivered orders' },
   { label: 'Open order value', value: formatINR(data?.activeRevenue ?? 0), hint: `${data?.activeOrders || 0} open orders` },
   { label: 'Approved riders', value: String(data?.activeFleet ?? '0'), hint: 'Riders allowed to deliver' },
-  { label: 'Commission', value: formatINR(data?.commission ?? 0), hint: 'Estimated at 10%' },
+  { label: 'Commission', value: formatINR(data?.commission ?? 0), hint: 'Saved per order; older orders not counted' },
   { label: 'Local vendors', value: String(data?.localVendorCount ?? '0'), hint: 'Active stalls' },
 ];
 
