@@ -1419,6 +1419,12 @@ const initializeApp = async () => {
     inBootQueue(() => require('./scripts/test_data_v2_seed').runTestDataV2Seed())
       .then((r) => console.log('🧪 [TEST_DATA_V2]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [TEST_DATA_V2] failed:', err.message));
+    // 🧪 Owner-only test PG stays near SRM AP (owner, 6 Dec 2026), once (TEST_DATA_V3_PGS_DONE), isTestData like v2.
+    // Own markers, so an earlier v2 removal does not block it; Admin > Config > Test data removes them for good
+    // (TEST_DATA_V3_REMOVED). scripts/test_data_v3_pgs.js; DISABLE_TEST_DATA_V3=true skips it.
+    inBootQueue(() => require('./scripts/test_data_v3_pgs').runTestDataV3Pgs())
+      .then((r) => console.log('🧪 [TEST_DATA_V3]', JSON.stringify(r)))
+      .catch((err) => console.warn('⚠️ [TEST_DATA_V3] failed:', err.message));
     // 🎓 Campus (Friends) off once (CAMPUS_OFF_UNTIL_LAUNCH_V1_DONE; owner, 2 Nov 2026: launch it after Sankranti): the
     // admins' master switch, so the app hides Campus and its API answers FEATURE_OFF; nothing is deleted, and the
     // admins switch it back on from Admin > Friends app > Switches. scripts/campus_off_until_launch_v1.js;

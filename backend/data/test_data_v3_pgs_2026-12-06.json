@@ -1,0 +1,2883 @@
+{
+  "version": "test-data-v3-pgs-2026-12-06",
+  "note": "Owner-only test PG stays near SRM AP (isTestData, seen only by the tester phones in Admin > Config > Test data). Made-up names, no phone numbers; lat/lon approximate. Photos: Wikimedia Commons, free licences, credits per photo, each photo used once.",
+  "pgs": [
+    {
+      "key": "pg:sai-krishna-boys-hostel",
+      "name": "Sai Krishna Boys Hostel",
+      "genderType": "Boys",
+      "area": "Neerukonda",
+      "address": "Neerukonda village road, behind the bus shelter, Neerukonda, Amaravati",
+      "lat": 16.4585,
+      "lon": 80.5041,
+      "distanceFromCollege": 0.8,
+      "baseRent": 5500,
+      "securityDeposit": 5000,
+      "totalRooms": 24,
+      "description": "A simple, well-kept boys hostel in Neerukonda, a ten-minute walk from the SRM AP main gate. Two-, three- and four-sharing rooms with a cot, mattress, study table and steel cupboard for every bed. The mess serves Andhra home-style meals four times a day, with chicken on Wednesday dinner and biryani on Sunday.",
+      "amenities": [
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "RO drinking water",
+        "Power backup",
+        "Washing machine",
+        "CCTV at the entrance",
+        "Two-wheeler parking",
+        "Daily room cleaning"
+      ],
+      "highlights": [
+        "10 minutes walk to SRM AP",
+        "Four meals a day",
+        "Budget four-sharing rooms"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 10:30 pm.",
+            "Inform the warden before a late return."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Visitors in the ground-floor lounge, 9 am to 8 pm."
+          ]
+        },
+        {
+          "category": "smoking",
+          "rules": [
+            "No smoking or alcohol anywhere in the building."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:00"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "17:45"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:45",
+            "end": "21:30"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, palli chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, bendakaya fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, onion pakodi",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Pesarattu, upma, allam chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya vepudu, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, boiled sweet corn",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gongura pappu, cabbage poriyal, curd",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Poori, potato masala",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mudda pappu, avakaya, beerakaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, mirchi bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (paneer curry for veg), rice, chapati",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney, banana",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, white rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, punugulu",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, chana masala, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Plain dosa, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, vankaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Uggani, mirchi bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu charu, potato fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, veg samosa",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Veg fried rice, gobi manchurian",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita, gongura chutney",
+              "tag": "nonveg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd, fryums",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Unlimited rice, curd and pickle at lunch and dinner."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 5,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 5000,
+          "refundDays": 15,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping"
+        ],
+        "extraCharges": [
+          {
+            "item": "Electricity",
+            "amount": 300,
+            "unit": "month"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "key",
+        "guard": "night",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "From the SRM AP main gate, walk towards Neerukonda village; the hostel is behind the bus shelter on the right.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 800,
+            "walkMinutes": 10
+          },
+          {
+            "name": "Neerukonda bus stop",
+            "category": "bus_stop",
+            "distanceM": 150,
+            "walkMinutes": 2
+          },
+          {
+            "name": "Medical shop",
+            "category": "pharmacy",
+            "distanceM": 300,
+            "walkMinutes": 4
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/IITB_Hostel_room_in_hostel_1.JPG/1280px-IITB_Hostel_room_in_hostel_1.JPG",
+          "category": "ROOM",
+          "caption": "Room with a cot, table and cupboard for each bed",
+          "isCover": true,
+          "credit": {
+            "title": "IITB Hostel room in hostel 1.JPG",
+            "author": "Prateek Karandikar",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:IITB_Hostel_room_in_hostel_1.JPG"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Hostel_Building_of_LD_Engineering_college%2C_Ahmedabad.jpg/1280px-Hostel_Building_of_LD_Engineering_college%2C_Ahmedabad.jpg",
+          "category": "BUILDING",
+          "caption": "Hostel building",
+          "isCover": false,
+          "credit": {
+            "title": "Hostel Building of LD Engineering college, Ahmedabad.jpg",
+            "author": "Maulik Joshi",
+            "license": "CC BY-SA 3.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Hostel_Building_of_LD_Engineering_college,_Ahmedabad.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Vegetarian_Andhra_Meal.jpg/1280px-Vegetarian_Andhra_Meal.jpg",
+          "category": "MESS",
+          "caption": "Andhra meals from the mess",
+          "isCover": false,
+          "credit": {
+            "title": "Vegetarian Andhra Meal.jpg",
+            "author": "PriyaBooks",
+            "license": "CC BY 2.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Vegetarian_Andhra_Meal.jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "G01",
+          "sharingType": 4,
+          "pricePerBed": 5500,
+          "totalBeds": 4,
+          "availableBeds": 2,
+          "floorNumber": 0,
+          "hasAttachedBathroom": false,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "G02",
+          "sharingType": 4,
+          "pricePerBed": 5500,
+          "totalBeds": 4,
+          "availableBeds": 1,
+          "floorNumber": 0,
+          "hasAttachedBathroom": false,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "101",
+          "sharingType": 3,
+          "pricePerBed": 6500,
+          "totalBeds": 3,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "201",
+          "sharingType": 2,
+          "pricePerBed": 7500,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:sri-lakshmi-ladies-hostel",
+      "name": "Sri Lakshmi Ladies Hostel",
+      "genderType": "Girls",
+      "area": "Kuragallu",
+      "address": "Kuragallu main road, opposite the village panchayat office, Kuragallu, Amaravati",
+      "lat": 16.4651,
+      "lon": 80.5262,
+      "distanceFromCollege": 2.1,
+      "baseRent": 6000,
+      "securityDeposit": 6000,
+      "totalRooms": 16,
+      "description": "Ladies hostel on Kuragallu main road, about two kilometres from SRM AP, with a resident warden and biometric entry. Choose AC or non-AC two-sharing rooms, or a three-sharing room on a budget. Vegetarian Andhra meals, with eggs twice a week. Shared autos to the campus stop right outside.",
+      "amenities": [
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Resident warden",
+        "Biometric entry",
+        "CCTV",
+        "Geyser",
+        "RO drinking water",
+        "Washing machine"
+      ],
+      "highlights": [
+        "Resident warden",
+        "AC and non-AC rooms",
+        "Autos to campus at the gate"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 9:30 pm. Late entry only with the warden’s permission."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Parents and guardians may visit, 10 am to 7 pm, in the reception area."
+          ]
+        },
+        {
+          "category": "overnight",
+          "rules": [
+            "Tell the warden a day before any night away, with a guardian’s call."
+          ]
+        },
+        {
+          "category": "cooking",
+          "rules": [
+            "No cooking in the rooms. A kettle is allowed."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:00"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "17:45"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "21:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, coconut chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mamidikaya pappu, aloo fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, Marie biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Phulka, mixed veg curry, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Bread, omelette or jam, milk",
+              "tag": "egg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, cabbage fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, masala vada",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, paneer butter masala, jeera rice",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Pesarattu, allam pachadi",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, palakura pappu, dondakaya fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, sundal",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, tomato rasam, beans curry, curd",
+              "tag": "veg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Poori, chana curry",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Tamarind rice, curd rice, appadam, pickle",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, dal tadka, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Masala dosa, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, bendakaya pulusu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, cutlet",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg masala (paneer for veg), rice, phulka",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Veg pulao, raita, dal, papad",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, pani puri",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gutti vankaya curry, rasam, curd",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Veg biryani, mirchi ka salan, raita, sweet",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, kurma, curd rice",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Vegetarian kitchen; eggs on Tuesday breakfast and Friday dinner."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 5,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 6000,
+          "refundDays": 15,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping"
+        ],
+        "extraCharges": [
+          {
+            "item": "AC electricity",
+            "amount": 8,
+            "unit": "unit"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "biometric",
+        "guard": "24x7",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "Take any shared auto from the SRM AP main gate towards Kuragallu and get down at the panchayat office.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 2100
+          },
+          {
+            "name": "Shared auto stand",
+            "category": "bus_stop",
+            "distanceM": 50,
+            "walkMinutes": 1
+          },
+          {
+            "name": "Kirana and vegetable shop",
+            "category": "supermarket",
+            "distanceM": 200,
+            "walkMinutes": 3
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_A.jpg/1280px-Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_A.jpg",
+          "category": "ROOM",
+          "caption": "Two-sharing room with wardrobe",
+          "isCover": true,
+          "credit": {
+            "title": "Twin room in a German youth hostel with single beds and wardrobe A.jpg",
+            "author": "Profpcde",
+            "license": "CC0",
+            "source": "https://commons.wikimedia.org/wiki/File:Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_A.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Girls_Hostel%2C_SV_University_02.jpg/1280px-Girls_Hostel%2C_SV_University_02.jpg",
+          "category": "BUILDING",
+          "caption": "Hostel building",
+          "isCover": false,
+          "credit": {
+            "title": "Girls Hostel, SV University 02.jpg",
+            "author": "A.Murali",
+            "license": "CC0",
+            "source": "https://commons.wikimedia.org/wiki/File:Girls_Hostel,_SV_University_02.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/South_Indian_Breakast_Idli_Vada_Sambar_Chutney.JPG/1280px-South_Indian_Breakast_Idli_Vada_Sambar_Chutney.JPG",
+          "category": "MESS",
+          "caption": "Idli, vada and sambar for breakfast",
+          "isCover": false,
+          "credit": {
+            "title": "South Indian Breakast Idli Vada Sambar Chutney.JPG",
+            "author": "Saind147",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:South_Indian_Breakast_Idli_Vada_Sambar_Chutney.JPG"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "101",
+          "sharingType": 3,
+          "pricePerBed": 6000,
+          "totalBeds": 3,
+          "availableBeds": 1,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "102",
+          "sharingType": 2,
+          "pricePerBed": 7000,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "201",
+          "sharingType": 2,
+          "pricePerBed": 9000,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "202",
+          "sharingType": 2,
+          "pricePerBed": 9000,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:krishna-riverside-coliving",
+      "name": "Krishna Riverside Co-living",
+      "genderType": "Co-ed",
+      "area": "Undavalli",
+      "address": "Undavalli caves road, near the Krishna river bund, Undavalli, Tadepalli mandal",
+      "lat": 16.4968,
+      "lon": 80.5795,
+      "distanceFromCollege": 8.5,
+      "baseRent": 10000,
+      "securityDeposit": 15000,
+      "totalRooms": 20,
+      "description": "Modern co-living in Undavalli with separate floors for men and women, fully air-conditioned rooms and attached bathrooms. Good for students who also go to Vijayawada often: the city is fifteen minutes away and the SRM AP college bus stops nearby. Four Andhra meals a day.",
+      "amenities": [
+        "Air conditioning",
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Attached bathrooms",
+        "Geyser",
+        "Power backup",
+        "Housekeeping",
+        "Gym corner",
+        "CCTV"
+      ],
+      "highlights": [
+        "Every room air-conditioned",
+        "Separate floors for men and women",
+        "College bus stop nearby"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "Entry closes at 11 pm."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Visitors in the common lounge only, 9 am to 9 pm.",
+            "Men and women stay on separate floors."
+          ]
+        },
+        {
+          "category": "noise",
+          "rules": [
+            "Quiet hours from 11 pm to 7 am."
+          ]
+        },
+        {
+          "category": "smoking",
+          "rules": [
+            "No smoking or alcohol on the premises."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:30"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:30"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "18:00"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "22:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, palli chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, bendakaya fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, onion pakodi",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Pesarattu, upma, allam chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya vepudu, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, boiled sweet corn",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gongura pappu, cabbage poriyal, curd",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Poori, potato masala",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mudda pappu, avakaya, beerakaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, mirchi bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (paneer curry for veg), rice, chapati",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney, banana",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, white rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, punugulu",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, chana masala, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Plain dosa, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, vankaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Uggani, mirchi bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu charu, potato fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, veg samosa",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Veg fried rice, gobi manchurian",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita, gongura chutney",
+              "tag": "nonveg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd, fryums",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Separate veg and non-veg counters on non-veg days."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 3,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 15000,
+          "refundDays": 30,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 3
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping",
+          "maintenance"
+        ],
+        "extraCharges": [
+          {
+            "item": "AC electricity",
+            "amount": 9,
+            "unit": "unit"
+          },
+          {
+            "item": "Laundry",
+            "amount": 400,
+            "unit": "month"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "keycard",
+        "guard": "24x7",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "From Tadepalli, take the Undavalli caves road; the building is just before the river bund. The SRM AP college bus stops at the Undavalli centre.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 8500
+          },
+          {
+            "name": "College bus stop, Undavalli centre",
+            "category": "bus_stop",
+            "distanceM": 400,
+            "walkMinutes": 5
+          },
+          {
+            "name": "Medical shop",
+            "category": "pharmacy",
+            "distanceM": 350,
+            "walkMinutes": 5
+          },
+          {
+            "name": "ATM",
+            "category": "atm",
+            "distanceM": 500,
+            "walkMinutes": 6
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_B.jpg/1280px-Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_B.jpg",
+          "category": "ROOM",
+          "caption": "Air-conditioned two-sharing room",
+          "isCover": true,
+          "credit": {
+            "title": "Twin room in a German youth hostel with single beds and wardrobe B.jpg",
+            "author": "Profpcde",
+            "license": "CC0",
+            "source": "https://commons.wikimedia.org/wiki/File:Twin_room_in_a_German_youth_hostel_with_single_beds_and_wardrobe_B.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Corridor_in_Hostel_9%2C_Infosys_Mysore.JPG/1280px-Corridor_in_Hostel_9%2C_Infosys_Mysore.JPG",
+          "category": "COMMON_AREA",
+          "caption": "Corridor on the rooms floor",
+          "isCover": false,
+          "credit": {
+            "title": "Corridor in Hostel 9, Infosys Mysore.JPG",
+            "author": "Prateek Karandikar",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Corridor_in_Hostel_9,_Infosys_Mysore.JPG"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Andhra_Thali_%2830641685308%29.jpg/1280px-Andhra_Thali_%2830641685308%29.jpg",
+          "category": "MESS",
+          "caption": "Lunch thali from the mess",
+          "isCover": false,
+          "credit": {
+            "title": "Andhra Thali (30641685308).jpg",
+            "author": "Mike Prince from Bangalore, India",
+            "license": "CC BY 2.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Andhra_Thali_(30641685308).jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "101",
+          "sharingType": 2,
+          "pricePerBed": 10000,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "102",
+          "sharingType": 2,
+          "pricePerBed": 10000,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "201",
+          "sharingType": 1,
+          "pricePerBed": 13500,
+          "totalBeds": 1,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "202",
+          "sharingType": 1,
+          "pricePerBed": 13500,
+          "totalBeds": 1,
+          "availableBeds": 0,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:green-valley-boys-pg",
+      "name": "Green Valley Boys PG",
+      "genderType": "Boys",
+      "area": "Mandadam",
+      "address": "Mandadam to Velagapudi road, near the water tank, Mandadam, Amaravati",
+      "lat": 16.5032,
+      "lon": 80.5187,
+      "distanceFromCollege": 4.8,
+      "baseRent": 5000,
+      "securityDeposit": 3000,
+      "totalRooms": 14,
+      "description": "The most affordable rooms on this list: a quiet boys PG in Mandadam with three- and four-sharing non-AC rooms, three meals a day and a common study hall. About five kilometres from SRM AP by the Velagapudi road; most residents ride a cycle or two-wheeler to campus.",
+      "amenities": [
+        "Wi-Fi",
+        "Mess (3 meals)",
+        "RO drinking water",
+        "Study hall",
+        "Two-wheeler parking",
+        "Washing area"
+      ],
+      "highlights": [
+        "Rent from ₹5,000 with food",
+        "Common study hall",
+        "Quiet village area"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 10 pm."
+          ]
+        },
+        {
+          "category": "cleanliness",
+          "rules": [
+            "Residents keep their own room tidy; common areas are cleaned daily."
+          ]
+        },
+        {
+          "category": "electricity",
+          "rules": [
+            "Switch off fans and lights when you leave the room."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:00"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "21:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, pappu, potato fry, rasam, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, sambar, cabbage curry, curd",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Upma, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, beans fry, rasam, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Plain dosa, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya fry, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (veg kurma for veg), rice",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Poori, potato curry",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, vankaya curry, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Pongal, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, cabbage fry, rasam, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Idli, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu, curd",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, majjiga pulusu, potato fry",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Uggani, bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita",
+              "tag": "nonveg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Tiffin packed on request for early classes."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 7,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 3000,
+          "refundDays": 10,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "electricity"
+        ],
+        "extraCharges": []
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "key",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "From SRM AP, go towards Velagapudi and turn left at the Mandadam junction; the PG is next to the water tank.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 4800
+          },
+          {
+            "name": "Mandadam bus stop",
+            "category": "bus_stop",
+            "distanceM": 250,
+            "walkMinutes": 3
+          },
+          {
+            "name": "Tiffin centre",
+            "category": "restaurant",
+            "distanceM": 300,
+            "walkMinutes": 4
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Hostel_6-bed_dorm_room%2C_Kuching%2C_Malaysia.jpg/1280px-Hostel_6-bed_dorm_room%2C_Kuching%2C_Malaysia.jpg",
+          "category": "ROOM",
+          "caption": "Four-sharing room with bunk beds",
+          "isCover": true,
+          "credit": {
+            "title": "Hostel 6-bed dorm room, Kuching, Malaysia.jpg",
+            "author": "Sgroey",
+            "license": "CC BY 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Hostel_6-bed_dorm_room,_Kuching,_Malaysia.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Engineers_Hostel_on_Hostel_Avenue%2C_Durgapur%2C_West_Bengal%2C_India_-_panoramio.jpg/1280px-Engineers_Hostel_on_Hostel_Avenue%2C_Durgapur%2C_West_Bengal%2C_India_-_panoramio.jpg",
+          "category": "BUILDING",
+          "caption": "PG building and courtyard",
+          "isCover": false,
+          "credit": {
+            "title": "Engineers Hostel on Hostel Avenue, Durgapur, West Bengal, India - panoramio.jpg",
+            "author": "sanjeew singh",
+            "license": "CC BY-SA 3.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Engineers_Hostel_on_Hostel_Avenue,_Durgapur,_West_Bengal,_India_-_panoramio.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Andhra_Combo_Meal.JPG/1280px-Andhra_Combo_Meal.JPG",
+          "category": "MESS",
+          "caption": "Sunday lunch on a banana leaf",
+          "isCover": false,
+          "credit": {
+            "title": "Andhra Combo Meal.JPG",
+            "author": "Anjanadevib",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Andhra_Combo_Meal.JPG"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "1",
+          "sharingType": 4,
+          "pricePerBed": 5000,
+          "totalBeds": 4,
+          "availableBeds": 3,
+          "floorNumber": 0,
+          "hasAttachedBathroom": false,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Semi Furnished"
+        },
+        {
+          "roomNumber": "2",
+          "sharingType": 4,
+          "pricePerBed": 5000,
+          "totalBeds": 4,
+          "availableBeds": 1,
+          "floorNumber": 0,
+          "hasAttachedBathroom": false,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Semi Furnished"
+        },
+        {
+          "roomNumber": "5",
+          "sharingType": 3,
+          "pricePerBed": 5800,
+          "totalBeds": 3,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Semi Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:sri-venkateswara-womens-hostel",
+      "name": "Sri Venkateswara Women’s Hostel",
+      "genderType": "Girls",
+      "area": "Nidamarru",
+      "address": "Nidamarru main road, near the temple arch, Nidamarru, Mangalagiri mandal",
+      "lat": 16.4523,
+      "lon": 80.5412,
+      "distanceFromCollege": 3.6,
+      "baseRent": 6200,
+      "securityDeposit": 5000,
+      "totalRooms": 18,
+      "description": "Women’s hostel in Nidamarru run by a family who live on the ground floor. Single, two- and three-sharing non-AC rooms with fans, cupboards and attached bathrooms on the upper floors. Vegetarian Andhra meals cooked in-house, and the hostel van drops residents at the SRM AP gate at 8:15 am.",
+      "amenities": [
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Morning van to campus",
+        "Resident owner family",
+        "CCTV",
+        "RO drinking water",
+        "Washing machine",
+        "Hot water (solar)"
+      ],
+      "highlights": [
+        "Morning van to SRM AP",
+        "Family-run, home food",
+        "Single rooms available"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 9 pm."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Parents may visit any day, 10 am to 6 pm.",
+            "No male visitors beyond the reception."
+          ]
+        },
+        {
+          "category": "laundry",
+          "rules": [
+            "Washing machine slots are shared on a weekly chart."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:15",
+            "end": "08:30"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "17:45"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "21:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, coconut chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mamidikaya pappu, aloo fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, Marie biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Phulka, mixed veg curry, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Bread, omelette or jam, milk",
+              "tag": "egg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, cabbage fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, masala vada",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, paneer butter masala, jeera rice",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Pesarattu, allam pachadi",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, palakura pappu, dondakaya fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, sundal",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, tomato rasam, beans curry, curd",
+              "tag": "veg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Poori, chana curry",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Tamarind rice, curd rice, appadam, pickle",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, dal tadka, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Masala dosa, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, bendakaya pulusu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, cutlet",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg masala (paneer for veg), rice, phulka",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Veg pulao, raita, dal, papad",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, pani puri",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gutti vankaya curry, rasam, curd",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Veg biryani, mirchi ka salan, raita, sweet",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, kurma, curd rice",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Home-style cooking by the owner family; lunch box packed for students with long labs."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 5,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 5000,
+          "refundDays": 15,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "electricity"
+        ],
+        "extraCharges": [
+          {
+            "item": "Van to campus",
+            "amount": 600,
+            "unit": "month"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "key",
+        "guard": "night",
+        "fireExtinguishers": true,
+        "firstAid": true,
+        "wardenAvailability": "The owner family lives on the ground floor."
+      },
+      "locationGuide": {
+        "howToReach": "From SRM AP, go towards Mangalagiri; Nidamarru is the next village after Kuragallu. The hostel is just past the temple arch.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 3600
+          },
+          {
+            "name": "Nidamarru bus stop",
+            "category": "bus_stop",
+            "distanceM": 200,
+            "walkMinutes": 3
+          },
+          {
+            "name": "Medical shop",
+            "category": "pharmacy",
+            "distanceM": 250,
+            "walkMinutes": 3
+          },
+          {
+            "name": "ATM",
+            "category": "atm",
+            "distanceM": 600,
+            "walkMinutes": 8
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Room_of_APJ_Hostel.jpg/1280px-Room_of_APJ_Hostel.jpg",
+          "category": "ROOM",
+          "caption": "Two-sharing room with cupboards",
+          "isCover": true,
+          "credit": {
+            "title": "Room of APJ Hostel.jpg",
+            "author": "The social view",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Room_of_APJ_Hostel.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Girls_Hostel_Building.jpg/1280px-Girls_Hostel_Building.jpg",
+          "category": "BUILDING",
+          "caption": "Hostel building",
+          "isCover": false,
+          "credit": {
+            "title": "Girls Hostel Building.jpg",
+            "author": "ManoBV16",
+            "license": "CC0",
+            "source": "https://commons.wikimedia.org/wiki/File:Girls_Hostel_Building.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Andhra_meals_in_restaurant.jpg/1280px-Andhra_meals_in_restaurant.jpg",
+          "category": "MESS",
+          "caption": "Andhra lunch from the kitchen",
+          "isCover": false,
+          "credit": {
+            "title": "Andhra meals in restaurant.jpg",
+            "author": "SnapMeUp",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Andhra_meals_in_restaurant.jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "101",
+          "sharingType": 3,
+          "pricePerBed": 6200,
+          "totalBeds": 3,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "102",
+          "sharingType": 2,
+          "pricePerBed": 7200,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "201",
+          "sharingType": 1,
+          "pricePerBed": 9500,
+          "totalBeds": 1,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:tadepalli-comfort-stay",
+      "name": "Tadepalli Comfort Stay",
+      "genderType": "Co-ed",
+      "area": "Tadepalli",
+      "address": "Near the Tadepalli bus stand, off the Vijayawada–Guntur highway, Tadepalli",
+      "lat": 16.4806,
+      "lon": 80.6004,
+      "distanceFromCollege": 11,
+      "baseRent": 8500,
+      "securityDeposit": 14000,
+      "totalRooms": 22,
+      "description": "Serviced rooms in Tadepalli for students who prefer town life: AC single and twin rooms, a non-AC twin option, and four meals a day. Separate wings for men and women. Buses and the SRM AP college bus leave from the stand next door; Vijayawada is ten minutes across the river.",
+      "amenities": [
+        "Air conditioning",
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Attached bathrooms",
+        "Geyser",
+        "Lift",
+        "Power backup",
+        "Housekeeping",
+        "Laundry service"
+      ],
+      "highlights": [
+        "AC single rooms",
+        "Next to the bus stand",
+        "Separate wings for men and women"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "Entry closes at 11 pm."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Visitors in the lobby only, 9 am to 9 pm."
+          ]
+        },
+        {
+          "category": "overnight",
+          "rules": [
+            "Overnight guests are not allowed."
+          ]
+        },
+        {
+          "category": "smoking",
+          "rules": [
+            "No smoking or alcohol in the rooms."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:00",
+            "end": "09:30"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:30"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "18:00"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "22:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, palli chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, bendakaya fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, onion pakodi",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Pesarattu, upma, allam chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya vepudu, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, boiled sweet corn",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gongura pappu, cabbage poriyal, curd",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Poori, potato masala",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mudda pappu, avakaya, beerakaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, mirchi bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (paneer curry for veg), rice, chapati",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney, banana",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, white rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, punugulu",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, chana masala, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Plain dosa, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, vankaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Uggani, mirchi bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu charu, potato fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, veg samosa",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Veg fried rice, gobi manchurian",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita, gongura chutney",
+              "tag": "nonveg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd, fryums",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Breakfast from 7 am for students who take the early college bus."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 1,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 14000,
+          "refundDays": 30,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 3
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping",
+          "laundry",
+          "maintenance"
+        ],
+        "extraCharges": [
+          {
+            "item": "AC electricity",
+            "amount": 9,
+            "unit": "unit"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "keycard",
+        "guard": "24x7",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "Get down at the Tadepalli bus stand; the building is in the lane behind it. The SRM AP college bus leaves from the stand.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 11000
+          },
+          {
+            "name": "Tadepalli bus stand",
+            "category": "bus_stop",
+            "distanceM": 120,
+            "walkMinutes": 2
+          },
+          {
+            "name": "Supermarket",
+            "category": "supermarket",
+            "distanceM": 400,
+            "walkMinutes": 5
+          },
+          {
+            "name": "ATM",
+            "category": "atm",
+            "distanceM": 150,
+            "walkMinutes": 2
+          },
+          {
+            "name": "Clinic",
+            "category": "hospital",
+            "distanceM": 700,
+            "walkMinutes": 9
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Single_dorm_room%2C_UVA.jpg/1280px-Single_dorm_room%2C_UVA.jpg",
+          "category": "ROOM",
+          "caption": "AC single room with study desk",
+          "isCover": true,
+          "credit": {
+            "title": "Single dorm room, UVA.jpg",
+            "author": "Packer1028",
+            "license": "CC0",
+            "source": "https://commons.wikimedia.org/wiki/File:Single_dorm_room,_UVA.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Dorm_room%2C_Bonn%2C_September_2021_1.jpg/1280px-Dorm_room%2C_Bonn%2C_September_2021_1.jpg",
+          "category": "BATHROOM",
+          "caption": "Wardrobe and wash basin in the room",
+          "isCover": false,
+          "credit": {
+            "title": "Dorm room, Bonn, September 2021 1.jpg",
+            "author": "Ibrahim Husain Meraj",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Dorm_room,_Bonn,_September_2021_1.jpg"
+          }
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Pesarattu_with_ginger_chutney.jpg",
+          "category": "MESS",
+          "caption": "Pesarattu with allam chutney for breakfast",
+          "isCover": false,
+          "credit": {
+            "title": "Pesarattu with ginger chutney.jpg",
+            "author": "Ashok Kumar P S",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Pesarattu_with_ginger_chutney.jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "A101",
+          "sharingType": 2,
+          "pricePerBed": 8500,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "A201",
+          "sharingType": 2,
+          "pricePerBed": 11000,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "A301",
+          "sharingType": 1,
+          "pricePerBed": 14000,
+          "totalBeds": 1,
+          "availableBeds": 1,
+          "floorNumber": 3,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "B201",
+          "sharingType": 1,
+          "pricePerBed": 14000,
+          "totalBeds": 1,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:amaravati-scholars-boys-hostel",
+      "name": "Amaravati Scholars Boys Hostel",
+      "genderType": "Boys",
+      "area": "Neerukonda",
+      "address": "Neerukonda–Kuragallu link road, Neerukonda, Amaravati",
+      "lat": 16.4561,
+      "lon": 80.5098,
+      "distanceFromCollege": 1.4,
+      "baseRent": 6800,
+      "securityDeposit": 8000,
+      "totalRooms": 30,
+      "description": "Large boys hostel on the Neerukonda–Kuragallu link road with a reading room open till 1 am, AC and non-AC rooms and an Andhra mess. Popular with first-year students: seniors stay here too, and the warden runs a monthly room inspection to keep things clean.",
+      "amenities": [
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Reading room (till 1 am)",
+        "Indoor games",
+        "RO drinking water",
+        "Power backup",
+        "CCTV",
+        "Two-wheeler parking"
+      ],
+      "highlights": [
+        "Reading room till 1 am",
+        "AC and non-AC rooms",
+        "15 minutes walk to SRM AP"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 10:30 pm; the reading room stays open inside."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Visitors in the lobby, 9 am to 8 pm."
+          ]
+        },
+        {
+          "category": "noise",
+          "rules": [
+            "Quiet hours after 11 pm on the room floors."
+          ]
+        },
+        {
+          "category": "smoking",
+          "rules": [
+            "No smoking or alcohol in the hostel."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:00"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "17:45"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "20:00",
+            "end": "21:30"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, palli chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, bendakaya fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, onion pakodi",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Pesarattu, upma, allam chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya vepudu, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, boiled sweet corn",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gongura pappu, cabbage poriyal, curd",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Poori, potato masala",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mudda pappu, avakaya, beerakaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, mirchi bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (paneer curry for veg), rice, chapati",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney, banana",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, white rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, punugulu",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, chana masala, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Plain dosa, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, vankaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Uggani, mirchi bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu charu, potato fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, veg samosa",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Veg fried rice, gobi manchurian",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita, gongura chutney",
+              "tag": "nonveg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd, fryums",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Mess committee of residents reviews the menu every month."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 5,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 8000,
+          "refundDays": 15,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping"
+        ],
+        "extraCharges": [
+          {
+            "item": "AC electricity",
+            "amount": 8,
+            "unit": "unit"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "biometric",
+        "guard": "night",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "From the SRM AP main gate, take the link road towards Kuragallu; the hostel is on the left after the first bend.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 1400,
+            "walkMinutes": 15
+          },
+          {
+            "name": "Tea and tiffin stall",
+            "category": "restaurant",
+            "distanceM": 100,
+            "walkMinutes": 1
+          },
+          {
+            "name": "Medical shop",
+            "category": "pharmacy",
+            "distanceM": 600,
+            "walkMinutes": 8
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Endicott_College_Stoneridge_Hall_empty_dorm_room.jpg/1280px-Endicott_College_Stoneridge_Hall_empty_dorm_room.jpg",
+          "category": "ROOM",
+          "caption": "Two-sharing room before move-in",
+          "isCover": true,
+          "credit": {
+            "title": "Endicott College Stoneridge Hall empty dorm room.jpg",
+            "author": "Sdkb",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Endicott_College_Stoneridge_Hall_empty_dorm_room.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Teachers%27_dormitory%2C_University_of_Chittagong_%2801%29.jpg/1280px-Teachers%27_dormitory%2C_University_of_Chittagong_%2801%29.jpg",
+          "category": "BUILDING",
+          "caption": "Hostel building and garden",
+          "isCover": false,
+          "credit": {
+            "title": "Teachers' dormitory, University of Chittagong (01).jpg",
+            "author": "Moheen Reeyad",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Teachers%27_dormitory,_University_of_Chittagong_(01).jpg"
+          }
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/2/27/Andhra_Meal_at_Domlur%2C_Bangalore.jpg",
+          "category": "MESS",
+          "caption": "Andhra meals on a banana leaf",
+          "isCover": false,
+          "credit": {
+            "title": "Andhra Meal at Domlur, Bangalore.jpg",
+            "author": "Titodutta",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Andhra_Meal_at_Domlur,_Bangalore.jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "105",
+          "sharingType": 3,
+          "pricePerBed": 6800,
+          "totalBeds": 3,
+          "availableBeds": 1,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "106",
+          "sharingType": 3,
+          "pricePerBed": 6800,
+          "totalBeds": 3,
+          "availableBeds": 3,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "204",
+          "sharingType": 2,
+          "pricePerBed": 8000,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "301",
+          "sharingType": 2,
+          "pricePerBed": 10500,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 3,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    },
+    {
+      "key": "pg:sri-sai-girls-residency",
+      "name": "Sri Sai Girls Residency",
+      "genderType": "Girls",
+      "area": "Kuragallu",
+      "address": "Kuragallu, near the SRM AP east side road, Amaravati",
+      "lat": 16.4613,
+      "lon": 80.5224,
+      "distanceFromCollege": 1.8,
+      "baseRent": 6500,
+      "securityDeposit": 10000,
+      "totalRooms": 20,
+      "description": "Newer girls residency close to SRM AP with AC single and twin rooms, attached bathrooms and a 24-hour security guard. A three-sharing non-AC room is available for a lower rent. Andhra meals with chicken on Wednesday and Sunday biryani.",
+      "amenities": [
+        "Air conditioning",
+        "Wi-Fi",
+        "Mess (4 meals)",
+        "Attached bathrooms",
+        "Geyser",
+        "24-hour guard",
+        "Biometric entry",
+        "Housekeeping",
+        "Power backup"
+      ],
+      "highlights": [
+        "AC single rooms",
+        "24-hour security guard",
+        "Close to SRM AP"
+      ],
+      "houseRules": [
+        {
+          "category": "gate",
+          "rules": [
+            "The gate closes at 9:30 pm."
+          ]
+        },
+        {
+          "category": "visitors",
+          "rules": [
+            "Visitors in the reception, 10 am to 7 pm."
+          ]
+        },
+        {
+          "category": "overnight",
+          "rules": [
+            "Night outs need a guardian’s message to the warden."
+          ]
+        },
+        {
+          "category": "electricity",
+          "rules": [
+            "Irons and heaters only in the utility room."
+          ]
+        }
+      ],
+      "mess": {
+        "meals": [
+          {
+            "key": "breakfast",
+            "label": "Breakfast",
+            "start": "07:30",
+            "end": "09:00"
+          },
+          {
+            "key": "lunch",
+            "label": "Lunch",
+            "start": "12:30",
+            "end": "14:00"
+          },
+          {
+            "key": "snacks",
+            "label": "Snacks",
+            "start": "17:00",
+            "end": "17:45"
+          },
+          {
+            "key": "dinner",
+            "label": "Dinner",
+            "start": "19:30",
+            "end": "21:00"
+          }
+        ],
+        "days": {
+          "mon": {
+            "breakfast": {
+              "menu": "Idli, sambar, palli chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, tomato pappu, bendakaya fry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, onion pakodi",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, aloo kurma, rice, majjiga",
+              "tag": "veg"
+            }
+          },
+          "tue": {
+            "breakfast": {
+              "menu": "Pesarattu, upma, allam chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, dondakaya vepudu, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, boiled sweet corn",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, gongura pappu, cabbage poriyal, curd",
+              "tag": "veg"
+            }
+          },
+          "wed": {
+            "breakfast": {
+              "menu": "Poori, potato masala",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, mudda pappu, avakaya, beerakaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, mirchi bajji",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chicken curry (paneer curry for veg), rice, chapati",
+              "tag": "nonveg"
+            }
+          },
+          "thu": {
+            "breakfast": {
+              "menu": "Upma, coconut chutney, banana",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Lemon rice, white rice, palakura pappu, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, punugulu",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Chapati, chana masala, rice, curd",
+              "tag": "veg"
+            }
+          },
+          "fri": {
+            "breakfast": {
+              "menu": "Plain dosa, sambar, chutney",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Rice, sambar, vankaya curry, rasam, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Coffee, biscuits",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Egg curry (dal fry for veg), rice, chapati",
+              "tag": "egg"
+            }
+          },
+          "sat": {
+            "breakfast": {
+              "menu": "Uggani, mirchi bajji",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Pulihora, rice, pappu charu, potato fry, curd",
+              "tag": "veg"
+            },
+            "snacks": {
+              "menu": "Tea, veg samosa",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Veg fried rice, gobi manchurian",
+              "tag": "veg"
+            }
+          },
+          "sun": {
+            "breakfast": {
+              "menu": "Idli, vada, sambar",
+              "tag": "veg"
+            },
+            "lunch": {
+              "menu": "Chicken biryani or veg biryani, raita, gongura chutney",
+              "tag": "nonveg"
+            },
+            "snacks": {
+              "menu": "Tea, cake",
+              "tag": "veg"
+            },
+            "dinner": {
+              "menu": "Rice, rasam, curd, fryums",
+              "tag": "veg"
+            }
+          }
+        },
+        "notes": "Separate veg plates on non-veg days."
+      },
+      "policies": {
+        "booking": {
+          "steps": "Book a bed in the app, visit the PG, then pay the first month and the deposit at move-in.",
+          "confirmation": "The PG confirms the bed within a day of your request."
+        },
+        "rent": {
+          "dueDay": 5,
+          "methods": [
+            "upi",
+            "cash"
+          ],
+          "notes": "Rent is paid for the month in advance."
+        },
+        "deposit": {
+          "amount": 10000,
+          "refundDays": 20,
+          "deductions": "Only for damage to the room or unpaid rent."
+        },
+        "stay": {
+          "noticeMonths": 1,
+          "lockInMonths": 0
+        },
+        "included": [
+          "food",
+          "wifi",
+          "water",
+          "housekeeping"
+        ],
+        "extraCharges": [
+          {
+            "item": "AC electricity",
+            "amount": 8,
+            "unit": "unit"
+          }
+        ]
+      },
+      "safety": {
+        "cctv": true,
+        "entry": "biometric",
+        "guard": "24x7",
+        "fireExtinguishers": true,
+        "firstAid": true
+      },
+      "locationGuide": {
+        "howToReach": "From the SRM AP main gate, go towards Kuragallu on the east side road; the residency is the cream building on the right.",
+        "nearby": [
+          {
+            "name": "SRM AP main gate",
+            "category": "college",
+            "distanceM": 1800,
+            "walkMinutes": 22
+          },
+          {
+            "name": "Shared auto stand",
+            "category": "bus_stop",
+            "distanceM": 150,
+            "walkMinutes": 2
+          },
+          {
+            "name": "Bakery",
+            "category": "restaurant",
+            "distanceM": 250,
+            "walkMinutes": 3
+          }
+        ]
+      },
+      "photos": [
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Room_with_bathroom_at_Kabalulumana_Hostel%2C_Mount_Isa%2C_2023%2C_01.jpg/1280px-Room_with_bathroom_at_Kabalulumana_Hostel%2C_Mount_Isa%2C_2023%2C_01.jpg",
+          "category": "ROOM",
+          "caption": "AC single room with study desk",
+          "isCover": true,
+          "credit": {
+            "title": "Room with bathroom at Kabalulumana Hostel, Mount Isa, 2023, 01.jpg",
+            "author": "Kgbo",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Room_with_bathroom_at_Kabalulumana_Hostel,_Mount_Isa,_2023,_01.jpg"
+          }
+        },
+        {
+          "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Chennai_Mathematical_Institute_hostel_main_corridor_at_night.JPG/1280px-Chennai_Mathematical_Institute_hostel_main_corridor_at_night.JPG",
+          "category": "COMMON_AREA",
+          "caption": "Ground-floor corridor",
+          "isCover": false,
+          "credit": {
+            "title": "Chennai Mathematical Institute hostel main corridor at night.JPG",
+            "author": "Prateek Karandikar",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Chennai_Mathematical_Institute_hostel_main_corridor_at_night.JPG"
+          }
+        },
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Yummy_Andhra_Thali.jpg",
+          "category": "MESS",
+          "caption": "Andhra thali from the mess",
+          "isCover": false,
+          "credit": {
+            "title": "Yummy Andhra Thali.jpg",
+            "author": "Archanapatil215",
+            "license": "CC BY-SA 4.0",
+            "source": "https://commons.wikimedia.org/wiki/File:Yummy_Andhra_Thali.jpg"
+          }
+        }
+      ],
+      "rooms": [
+        {
+          "roomNumber": "101",
+          "sharingType": 3,
+          "pricePerBed": 6500,
+          "totalBeds": 3,
+          "availableBeds": 2,
+          "floorNumber": 1,
+          "hasAttachedBathroom": true,
+          "hasAC": false,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "201",
+          "sharingType": 2,
+          "pricePerBed": 9800,
+          "totalBeds": 2,
+          "availableBeds": 1,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "202",
+          "sharingType": 2,
+          "pricePerBed": 9800,
+          "totalBeds": 2,
+          "availableBeds": 2,
+          "floorNumber": 2,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": false,
+          "furnishing": "Fully Furnished"
+        },
+        {
+          "roomNumber": "301",
+          "sharingType": 1,
+          "pricePerBed": 12500,
+          "totalBeds": 1,
+          "availableBeds": 1,
+          "floorNumber": 3,
+          "hasAttachedBathroom": true,
+          "hasAC": true,
+          "hasBalcony": true,
+          "furnishing": "Fully Furnished"
+        }
+      ]
+    }
+  ]
+}

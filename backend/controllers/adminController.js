@@ -1488,6 +1488,7 @@ exports.updateGlobalConfig = async (req, res) => {
       const t = await testView.loadTesters({ fresh: true });
       // Data that needs a tester's account (rides, vehicle listings) is added once the first one exists.
       require('../scripts/test_data_v2_seed').runTestDataV2Seed({ reason: 'testers saved' }).catch((err) => console.warn('[TEST_DATA_V2]', err.message));
+      require('../scripts/test_data_v3_pgs').runTestDataV3Pgs({ reason: 'testers saved' }).catch((err) => console.warn('[TEST_DATA_V3]', err.message));
       return res.json({ key, value: phones, created: createdT, matched: { customers: t.userIds.size, riders: t.riderIds.size } });
     }
     // Retention windows (cron/retentionCron.js): whole days, at least 1.

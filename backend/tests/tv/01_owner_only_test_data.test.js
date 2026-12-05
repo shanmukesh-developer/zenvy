@@ -202,8 +202,10 @@ test('store page, menu, stalls, catalogue, search and deals: the tester sees tes
 
 test('PG stays: two test PGs with rooms; the tester sees them on the PG home and page, others do not', async () => {
   const { M } = ctx;
-  assert.strictEqual(await M.PGHostel.count({ where: { isTestData: true } }), 2);
-  assert.strictEqual(await M.PGRoom.count({ where: { isTestData: true } }), 7);
+  // the v2 PGs (saving the tester phones also adds the v3 PGs, scripts/test_data_v3_pgs.js; tests/tv/02 covers those)
+  const v2PgIds = data().pgs.map((p) => storeId(p.key));
+  assert.strictEqual(await M.PGHostel.count({ where: { isTestData: true, id: v2PgIds } }), 2);
+  assert.strictEqual(await M.PGRoom.count({ where: { isTestData: true, hostelId: v2PgIds } }), 7);
   const green = await M.PGHostel.findOne({ where: { name: 'Greenfield Boys PG' } });
   assert.ok(Array.isArray(green.photos) && green.photos.length === 3 && green.photos[0].isCover);
   assert.ok(green.photos.every((ph) => /^https:\/\/(thumb|upload)\.wikimedia\.org\//.test(ph.url)));
@@ -279,7 +281,9 @@ test('removal: test orders, deals, items and stores go; the real store stays; th
   const back = await seed().allowTestDataV2Again();
   assert.strictEqual(back.stores, data().stores.length);
   assert.strictEqual(await M.Restaurant.count({ where: { isTestData: true } }), data().stores.length);
-  assert.strictEqual(await M.PGHostel.count({ where: { isTestData: true } }), 2);
+  // "Add again" also brings back the v3 test PGs (scripts/test_data_v3_pgs.js) the removal had marked removed.
+  assert.strictEqual(await M.PGHostel.count({ where: { isTestData: true } }), 2 + r('data/test_data_v3_pgs_2026-12-06.json').pgs.length);
+  assert.strictEqual(back.pgsV3.pgs, r('data/test_data_v3_pgs_2026-12-06.json').pgs.length);
   assert.strictEqual(await M.BikePool.count({ where: { isTestData: true } }), 15);
 });
 

@@ -292,6 +292,8 @@ const removeTestDataV2 = async ({ by = 'admin' } = {}) => {
   }
 
   await GlobalConfig.upsert({ key: REMOVED, value: { at: new Date().toISOString(), by, ...out }, description: 'Owner-only test data removed; the seed will not add it again' });
+  // The v3 test PGs (scripts/test_data_v3_pgs.js) went with the other test PGs above; keep them from coming back too.
+  await require('./test_data_v3_pgs').markV3Removed(GlobalConfig, by);
   try { require('../utils/responseCache').invalidateAll(); } catch { /* caches expire on their own */ }
   console.log(`🧹 [TEST_DATA_V2] Removed the owner-only test data (${by}):`, JSON.stringify(out.removed), out.errors.length ? out.errors : '');
   return out;
@@ -303,7 +305,11 @@ const allowTestDataV2Again = async () => {
   const GlobalConfig = M('GlobalConfig');
   if (!GlobalConfig) return { skipped: 'models not ready' };
   await GlobalConfig.destroy({ where: { key: { [Op.in]: [REMOVED, marker('stores'), marker('deals'), marker('pgs')] } } });
-  return runTestDataV2Seed({ reason: 'added again' });
+  const v3 = require('./test_data_v3_pgs');
+  await v3.clearV3Markers(GlobalConfig);
+  const out = await runTestDataV2Seed({ reason: 'added again' });
+  const pgsV3 = await v3.runTestDataV3Pgs({ reason: 'added again' });
+  return { ...out, pgsV3 };
 };
 
 module.exports = { runTestDataV2Seed, removeTestDataV2, allowTestDataV2Again, testDataStatus, idFor, REMOVED };
