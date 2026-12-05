@@ -297,7 +297,7 @@ function ReasonSheet({ title, body, reasons, confirm, onClose, onConfirm, busy, 
     <Sheet visible onClose={onClose} title={title}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.sm }}>
         <Text style={[font.body, { color: color.textSecondary }]}>{body}</Text>
-        {reasons.map((r) => <Chip key={r.code} label={r.label} selected={code === r.code} onPress={() => setCode(r.code)} tone="red" />)}
+        {reasons.filter((r) => r.code !== 'OTHER').map((r) => <Chip key={r.code} label={r.label} selected={code === r.code} onPress={() => setCode(r.code)} tone="red" />)}
         <Chip label="Other reason" selected={code === 'OTHER'} onPress={() => setCode('OTHER')} tone="red" />
         {code === 'OTHER' ? (
           <TextInput value={note} onChangeText={setNote} placeholder="Write the reason" placeholderTextColor={color.textMuted} maxLength={160} style={styles.input} accessibilityLabel="Reason" />

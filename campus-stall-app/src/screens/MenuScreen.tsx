@@ -2,6 +2,7 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FormMode, ItemForm } from '../components/ItemForm';
 import { NetImage } from '../components/NetImage';
 import { dietOf, rupees } from '../lib/model';
@@ -75,6 +76,7 @@ export default function MenuScreen() {
   const { menu, menuError, menuLoading, menuPending, refreshMenu, setStock, setCategoryStock, categoryPending, saveItem, deleteItem } = useMenu();
   const [q, setQ] = useState('');
   const [form, setForm] = useState<FormMode | null>(null);
+  const insets = useSafeAreaInsets();
 
   const categories = useMemo(() => {
     if (!menu) return [];
@@ -116,7 +118,7 @@ export default function MenuScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.top}>
+      <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
           <View style={styles.search}>
             <Ionicons name="search" size={20} color={color.textMuted} />

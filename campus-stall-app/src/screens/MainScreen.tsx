@@ -1,4 +1,4 @@
-// Logged-in shell: connection banner, the current tab, bottom nav. Tabs stay mounted once visited so scroll
+// Logged-in shell: the current tab, connection banner (above the nav, clear of the status bar), bottom nav. Tabs stay mounted once visited so scroll
 // positions survive tab switches. Payments waiting for review show as a badge on Bookings and a toast; a tapped
 // booking push opens that booking.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -71,6 +71,12 @@ export default function MainScreen({ navigation, route }: ScreenProps<'Main'>) {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <View style={{ flex: 1 }}>
+        {pane('bookings', <CampusScreen onSummary={onSummary} onOpenTab={go} />)}
+        {pane('menu', <MenuScreen />)}
+        {pane('earnings', <CampusEarningsScreen onOpen={(id) => navigation.navigate('CampusOrder', { bookingId: id })} />)}
+        {pane('settings', <StallSettingsScreen pushState={pushState} />)}
+      </View>
       {status === 'offline' || status === 'reconnecting' ? (
         <View style={[styles.conn, status === 'offline' && { backgroundColor: color.alertTint }]} accessibilityLiveRegion="polite">
           <Ionicons name="cloud-offline-outline" size={18} color={status === 'offline' ? color.alertDark : color.warning} />
@@ -79,17 +85,11 @@ export default function MainScreen({ navigation, route }: ScreenProps<'Main'>) {
           </Text>
         </View>
       ) : null}
-      <View style={{ flex: 1 }}>
-        {pane('bookings', <CampusScreen onSummary={onSummary} onOpenTab={go} />)}
-        {pane('menu', <MenuScreen />)}
-        {pane('earnings', <CampusEarningsScreen onOpen={(id) => navigation.navigate('CampusOrder', { bookingId: id })} />)}
-        {pane('settings', <StallSettingsScreen pushState={pushState} />)}
-      </View>
       <BottomNav value={tab} onChange={go} badges={{ bookings: review }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  conn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, backgroundColor: color.warningTint, paddingTop: space.xl },
+  conn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, backgroundColor: color.warningTint },
 });

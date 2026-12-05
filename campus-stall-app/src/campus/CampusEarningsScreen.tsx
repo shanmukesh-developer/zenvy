@@ -1,7 +1,7 @@
 // In-Campus Booking earnings (owner board vendor screen 6): real paid bookings only. Total paid by students,
 // number of orders, the ZCS commission (1.5 %, recorded on each booking) and what is yours, plus recent orders.
 // Students pay you directly by UPI: this is a record of what you received, not a payout from ZCS.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { campusApi, dateTimeIST, inr, type CbEarnings } from '../lib/campusApi';
@@ -25,15 +25,21 @@ export default function CampusEarningsScreen({ onBack, onOpen }: { onBack?: () =
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Only the newest request may write: a slow reply for the previous range must not land under the new tab.
+  const seq = useRef(0);
   const load = useCallback(async (pull = false) => {
+    const mine = ++seq.current;
     if (pull) setRefreshing(true);
     try {
-      setData(await campusApi.earnings(range));
+      const r = await campusApi.earnings(range);
+      if (mine !== seq.current) return;
+      setData(r);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(errorMessage(e, "Couldn't load earnings."));
     } finally {
-      setRefreshing(false);
+      if (mine === seq.current) setRefreshing(false);
     }
   }, [range]);
   useEffect(() => { setData(null); void load(); }, [load]);
