@@ -1,7 +1,7 @@
 // Shared building blocks: buttons, chips, badges, cards, sheets, empty / error states, skeletons.
 import React from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle,
+  ActivityIndicator, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -182,7 +182,11 @@ export function Sheet({ visible, onClose, title, children }: {
             <Text style={[font.h2, { color: color.text, flex: 1 }]} numberOfLines={2}>{title}</Text>
             <IconButton icon="close" label="Close" onPress={onClose} />
           </View>
-          {children}
+          {/* Scrolls when the content is taller than the sheet (many passengers in Start, SOS with the keyboard up),
+              so the action button at the end can always be reached. */}
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+            {children}
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

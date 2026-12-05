@@ -63,7 +63,9 @@ export default function PutOnChargeScreen({ navigation }: ScreenProps<'PutOnChar
 
   const stand = useMemo(() => stands.find((s) => standKey(s) === standId) || null, [stands, standId]);
   // A new stand pre-fills its set fare; the driver may change it inside the route range.
-  useEffect(() => { setFare(stand && stand.seatFare ? String(stand.seatFare) : ''); }, [stand]);
+  // Keyed on the stand id and its fare, not the object: a pull-to-refresh rebuilds `stands` and must not wipe the typed fare.
+  const standFare = stand ? stand.seatFare : null;
+  useEffect(() => { setFare(standFare ? String(standFare) : ''); }, [standId, standFare]);
   const problem = stand ? fareProblem(fare, stand.seatFareMin, stand.seatFareMax) : null;
   const vehicle = vehicles.find((v) => v.id === vehicleId) || null;
   const byPickup = useMemo(() => {

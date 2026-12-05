@@ -3,7 +3,7 @@
 // Saved as a DRAFT first (POST /trips or PATCH /trips/:id), then POST /trips/:id/publish. Client checks
 // mirror the server (lib/tripRules.ts validatePublish); the server's answer always wins. A failed publish
 // keeps the draft so nothing typed is lost.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { color, font, radius, space } from '../theme';
 import { Button, Card, Chip, EmptyState, ErrorStrip, SkeletonCard } from '../ui/kit';
@@ -101,7 +101,18 @@ function PublishForm({ routes, vehicles, drafts, settings, draft, isOnline, feat
   const [errors, setErrors] = useState<FormErrors>({});
 
   // Keep values inside the chosen auto / route limits.
-  useEffect(() => { setCapacity((c) => Math.min(Math.max(1, c), maxCap)); }, [maxCap]);
+  // A new trip starts at the chosen auto's full capacity. With 2+ autos none is picked at first (maxCap 1), so an
+  // untouched capacity / min-seats default follows the auto the driver then picks instead of staying at 1.
+  const prevMaxCap = useRef(maxCap);
+  useEffect(() => {
+    const prev = prevMaxCap.current;
+    prevMaxCap.current = maxCap;
+    setCapacity((c) => (!draft && c === prev ? maxCap : Math.min(Math.max(1, c), maxCap)));
+    if (!draft) {
+      const defMin = (cap: number) => Math.min(cap, route?.minSeatsToDepartDefault || cap);
+      setMinSeats((m) => (m === defMin(prev) ? defMin(maxCap) : m));
+    }
+  }, [maxCap]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setMinSeats((m) => Math.min(Math.max(1, m), capacity)); }, [capacity]);
   useEffect(() => {
     if (!route) return;

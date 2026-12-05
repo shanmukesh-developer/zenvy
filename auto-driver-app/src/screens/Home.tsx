@@ -44,7 +44,8 @@ export function TripSummaryCard({ trip, onPress }: { trip: Trip; onPress?: () =>
         <Badge text={trip.statusLabel} fg={tone.fg} bg={tone.bg} />
         {trip.mode === 'PRIVATE' ? <Badge text="FULL AUTO" fg={color.boarded} bg={color.boardedTint} /> : null}
         <View style={{ flex: 1 }} />
-        {charge && trip.line ? <Text style={[font.h2, { color: color.text }]}>{trip.onCharge ? 'On charge' : `Waiting · #${trip.line.position}`}</Text>
+        {/* GET /home sends no `line` (only the trip screen has it), so fall back to onCharge / plain Waiting. */}
+        {charge && (trip.line || trip.onCharge !== undefined) ? <Text style={[font.h2, { color: color.text }]}>{trip.onCharge ? 'On charge' : trip.line ? `Waiting · #${trip.line.position}` : 'Waiting'}</Text>
           : trip.queueNumber && !charge ? <Text style={[font.h2, { color: color.text }]}>Queue #{trip.queueNumber}</Text> : null}
       </View>
       <Text style={[font.h2, { color: color.text }]} numberOfLines={2}>{trip.route ? `${trip.route.origin} → ${trip.destination || trip.route.destination}` : trip.destination}</Text>

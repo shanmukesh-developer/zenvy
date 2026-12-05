@@ -246,7 +246,8 @@ export default function TripDetailScreen({ navigation, route }: ScreenProps<'Tri
           {trip.status === 'BOARDING' && !trip.boardedSeats ? <Banner tone="info" text="Check in at least one passenger (booking code + PIN) before you start." /> : null}
           {trip.cancelReason ? <Banner tone="error" text={`Reason: ${trip.cancelReason}`} /> : null}
           {trip.delayReason && trip.status === 'DELAYED' ? <Banner tone="warn" text={`Delay reason: ${trip.delayReason}`} /> : null}
-          {CHECK_IN_LIST.includes(trip.status) ? (
+          {/* A scheduled trip in DRIVER_CONFIRMED cannot check in yet (server: NOT_BOARDING until Start boarding). */}
+          {CHECK_IN_LIST.includes(trip.status) && (trip.status !== 'DRIVER_CONFIRMED' || trip.dispatchMode === 'ON_CHARGE') ? (
             <CheckInList bookings={bookings} onCheckIn={(code) => navigation.navigate('CheckIn', { tripId: trip.id, code })} running={trip.status === 'IN_PROGRESS'} />
           ) : null}
           {primary === 'start' ? <Button label="Check in by booking code" icon="keypad" variant="secondary" onPress={() => navigation.navigate('CheckIn', { tripId: trip.id })} /> : null}

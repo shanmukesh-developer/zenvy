@@ -62,7 +62,12 @@ export default function CheckInScreen({ navigation, route }: ScreenProps<'CheckI
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setShake((n) => n + 1);
       setPin('');
-      if (e instanceof ApiError && e.code === 'WRONG_PIN') setAttemptsLeft(Number(e.data?.attemptsLeft ?? 0));
+      if (e instanceof ApiError && e.code === 'WRONG_PIN') {
+        const left = Number(e.data?.attemptsLeft ?? 0);
+        setAttemptsLeft(left);
+        // The last wrong PIN locks the booking on the server but comes back as WRONG_PIN, not PIN_LOCKED.
+        if (left <= 0) setLocked('Too many wrong PINs for this booking. Try again in 15 minutes or ask the passenger to contact support.');
+      }
       if (e instanceof ApiError && e.code === 'PIN_LOCKED') setLocked(e.message);
       setError(e instanceof NetworkError ? 'No internet. The PIN must be checked by ZenWe. Try again when online.' : errorMessage(e));
     } finally {

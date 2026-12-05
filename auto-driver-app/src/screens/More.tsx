@@ -152,7 +152,7 @@ export function QueueScreen({ navigation }: ScreenProps<'Queue'>) {
             <Text style={[font.label, { color: color.textMuted }]}>YOUR QUEUE NUMBER</Text>
             <Text style={[font.big, { color: color.text, fontSize: 64, lineHeight: 70 }]}>#{cur.queueNumber}</Text>
             <Text style={[font.h3, { color: color.text, textAlign: 'center' }]}>{cur.pickup?.name || ''}</Text>
-            <Text style={[font.body, { color: color.textSecondary, textAlign: 'center' }]}>{cur.statusLabel} · {cur.confirmedSeats}/{cur.capacity} passengers · leaves {timeIst(cur.departureAt)} ({relative(cur.departureAt)})</Text>
+            <Text style={[font.body, { color: color.textSecondary, textAlign: 'center' }]}>{cur.statusLabel} · {cur.confirmedSeats}/{cur.capacity} passengers · {cur.departureAt ? `leaves ${timeIst(cur.departureAt)} (${relative(cur.departureAt)})` : 'leaves when full'}</Text>
             <Button label="Open trip" icon="open" variant="secondary" size="secondary" onPress={() => navigation.navigate('TripDetail', { tripId: cur.id })} />
           </Card>
         ) : <EmptyState icon="people" title="Not in a queue" body="ZenWe gives you a queue number when you publish a trip at a pickup point." />
@@ -320,7 +320,7 @@ export function SupportScreen({ navigation }: ScreenProps<'Support'>) {
       <TextInput value={text} onChangeText={(v) => setText(v.slice(0, 2000))} placeholder="What happened? (at least 5 characters)" placeholderTextColor={color.textMuted} multiline
         style={[font.body, { minHeight: 110, textAlignVertical: 'top', borderWidth: 2, borderColor: color.border, borderRadius: radius.md, padding: space.md, color: color.text, backgroundColor: color.surface }]} accessibilityLabel="Problem description" />
       {cur ? (
-        <Chip label={linkTrip ? `About my current trip (${timeIst(cur.departureAt)}) ✓` : 'Not about my current trip'} selected={linkTrip} onPress={() => setLinkTrip(!linkTrip)} />
+        <Chip label={linkTrip ? `About my current trip${cur.departureAt ? ` (${timeIst(cur.departureAt)})` : ''} ✓` : 'Not about my current trip'} selected={linkTrip} onPress={() => setLinkTrip(!linkTrip)} />
       ) : null}
       <Button label="Send to ZenWe" icon="send" onPress={send} loading={busy} disabled={!cat || text.trim().length < 5} />
       <Text style={[font.small, { color: color.textMuted }]}>ZenWe reads every report. For danger, call {EMERGENCY_NUMBER} first.</Text>
