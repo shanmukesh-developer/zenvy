@@ -75,18 +75,21 @@ const home = async (req, res) => {
     PGBooking.count({ where: { hostelId: { [Op.in]: ids }, status: 'Pending' } }),
     PGBooking.findAll({ where: { hostelId: { [Op.in]: ids }, status: 'Confirmed' }, attributes: ['id', 'checkInDate'] }),
     Complaint.count({ where: { hostelId: { [Op.in]: ids }, status: { [Op.in]: OPEN_COMPLAINTS } } }),
-    Rent.count({ where: { hostelId: { [Op.in]: ids }, month, status: RENT_STATUS.RECEIVED } }),
-  ]) : [[], [], 0, [], 0, 0];
+    Rent.findAll({ where: { hostelId: { [Op.in]: ids }, month, status: RENT_STATUS.RECEIVED }, attributes: ['bookingId'] }),
+  ]) : [[], [], 0, [], 0, []];
   const roomsBy = groupBy(rooms, 'hostelId');
   const pgBy = byIdMap(pgs);
   const listings = ids.map((id) => pgBy.get(id)).filter(Boolean).map((pg) => S.listingSummary(pg, roomsBy.get(String(pg.id)) || []));
   const totals = S.bedCounts(rooms);
-  const rentDueTenants = tenants.filter((b) => (ymdOf(b.checkInDate) || '').slice(0, 7) <= month).length;
+  // Due = current tenants (moved in by this month) with no rent received for it. A tenant who paid and then moved
+  // out this month still counts as received, but must not lower the due count of the tenants who are still here.
+  const paidSet = new Set(received.map((r) => String(r.bookingId)));
+  const rentDue = tenants.filter((b) => (ymdOf(b.checkInDate) || '').slice(0, 7) <= month && !paidSet.has(String(b.id))).length;
   res.json({
     owner: S.ownerSelf(req.owner, await listingBriefs(req.owner.id)),
     listings,
     totals,
-    counts: { pendingRequests: pending, tenants: tenants.length, openComplaints, rentReceived: received, rentDue: Math.max(0, rentDueTenants - received) },
+    counts: { pendingRequests: pending, tenants: tenants.length, openComplaints, rentReceived: received.length, rentDue },
     month,
   });
 };
