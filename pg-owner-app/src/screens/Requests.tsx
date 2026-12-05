@@ -3,7 +3,7 @@
 // bed) or decline with a reason the student sees. The student gets a push + in-app notification from the
 // server. Tabs: New / Accepted / Closed (declined, cancelled, moved out).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { color, font, radius, space } from '../theme';
@@ -186,11 +186,12 @@ function AcceptSheet({ booking, rooms, onClose, onDone }: { booking: Booking | n
   };
   return (
     <Sheet visible={!!booking} onClose={onClose} title={booking ? `Accept ${booking.student.firstName}?` : 'Accept'}>
-      <View style={{ gap: space.md }}>
+      <View style={{ gap: space.md, flexShrink: 1 }}>
         <Text style={[font.body, { color: color.textSecondary }]}>
           One bed is reserved and {booking?.student.firstName || 'the student'} is told right away. Pick the room:
         </Text>
-        <View style={{ gap: space.xs }}>
+        {/* The room list scrolls so the Accept button stays on screen in a PG with many rooms. */}
+        <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: space.xs }} keyboardShouldPersistTaps="handled">
           {choices.map((r) => {
             const on = r.id === roomId;
             return (
@@ -204,7 +205,7 @@ function AcceptSheet({ booking, rooms, onClose, onDone }: { booking: Booking | n
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
         {full ? <Banner tone="warn" text="This room is full. Pick a room with a free bed." /> : null}
         {error ? <Banner tone="error" text={error} /> : null}
         <Button label="Accept and reserve the bed" variant="success" icon="checkmark-circle-outline" onPress={submit} loading={busy} disabled={!roomId || full} />

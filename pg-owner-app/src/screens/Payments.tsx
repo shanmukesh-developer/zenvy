@@ -1,7 +1,7 @@
 // Rent & payments: a RECORD only. Rent is paid at the PG (ZCS takes no online payments), and the owner marks a
 // tenant's rent for a month as received: amount (defaults to the room rent), how it was paid, a note. Mistakes
 // can be undone (the entry is kept as undone). Month switcher + the recent ledger.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { color, font, radius, space } from '../theme';
@@ -38,16 +38,23 @@ export default function PaymentsTab(_props: TabProps) {
   const [undoing, setUndoing] = useState<RentRecord | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Only the newest request may write: a slow reply for the previous month (or PG) must not show under this one,
+  // or "Mark paid" would record rent for a tenant of another month.
+  const seq = useRef(0);
   const load = useCallback(async () => {
     if (!current) return;
+    const mine = ++seq.current;
     setLoading(true);
     try {
-      setData(await ownerApi.rent(month, current.id));
+      const r = await ownerApi.rent(month, current.id);
+      if (mine !== seq.current) return;
+      setData(r);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(errorMessage(e));
     } finally {
-      setLoading(false);
+      if (mine === seq.current) setLoading(false);
     }
   }, [month, current]);
   useEffect(() => { load(); }, [load]);

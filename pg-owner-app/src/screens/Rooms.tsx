@@ -32,8 +32,10 @@ export default function RoomsTab({ open }: TabProps) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // A fresh detail (another phone, a booking accepted) resets the draft.
-  useEffect(() => { setDraft({}); setSaveError(null); }, [detail]);
+  // New bed counts from the server (another phone, a booking accepted) reset the draft; a save on another tab
+  // (new detail object, same rooms) must not wipe unsaved edits here.
+  const roomsKey = JSON.stringify((detail?.rooms || []).map((r) => [r.id, r.availableBeds, r.isActive]));
+  useEffect(() => { setDraft({}); setSaveError(null); }, [roomsKey]);
 
   const rooms = useMemo(() => (detail?.rooms || []).filter((r) => r.isActive), [detail]);
   const byType = useMemo(() => {

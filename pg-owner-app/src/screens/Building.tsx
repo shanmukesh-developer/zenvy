@@ -91,7 +91,10 @@ function DescriptionSection({ detail, setDetail }: SectionProps) {
 function AmenitiesSection({ detail, setDetail }: SectionProps) {
   const [list, setList] = useState<string[]>(detail.amenities);
   const [custom, setCustom] = useState('');
-  useEffect(() => { setList(detail.amenities); }, [detail.amenities]);
+  // Keyed on the saved value, not the object: saving another section (or a refresh) hands back a new
+  // detail object, and that must not wipe an unsaved edit here.
+  const savedKey = JSON.stringify(detail.amenities);
+  useEffect(() => { setList(detail.amenities); }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useSaver(setDetail);
   const has = (a: string) => list.some((x) => x.toLowerCase() === a.toLowerCase());
   const toggle = (a: string) => setList((l) => (has(a) ? l.filter((x) => x.toLowerCase() !== a.toLowerCase()) : l.length < LIMITS.AMENITIES_MAX ? [...l, a] : l));
@@ -122,7 +125,8 @@ function RulesSection({ detail, setDetail }: SectionProps) {
   const toDraft = (groups: RuleGroup[]): G[] => groups.map((g) => ({ category: g.category, text: g.rules.join('\n') }));
   const [groups, setGroups] = useState<G[]>(toDraft(detail.houseRules));
   const [picking, setPicking] = useState(false);
-  useEffect(() => { setGroups(toDraft(detail.houseRules)); }, [detail.houseRules]);
+  const savedKey = JSON.stringify(detail.houseRules); // reset only when the saved rules change (see Amenities)
+  useEffect(() => { setGroups(toDraft(detail.houseRules)); }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useSaver(setDetail);
   const labelOf = (k: string) => detail.ruleCategories.find((c) => c.key === k)?.label || k;
   const payload = groups.map((g) => ({ category: g.category, rules: g.text.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, LIMITS.RULES_PER_GROUP) })).filter((g) => g.rules.length);
@@ -163,7 +167,8 @@ function PhotosSection({ detail, setDetail }: SectionProps) {
   const [category, setCategory] = useState<PhotoCategory>('ROOM');
   const [choosing, setChoosing] = useState(false);
   const [upError, setUpError] = useState<string | null>(null);
-  useEffect(() => { setPhotos(detail.photos); }, [detail.photos]);
+  const savedKey = JSON.stringify(detail.photos); // reset only when the saved photos change (see Amenities)
+  useEffect(() => { setPhotos(detail.photos); }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useSaver(setDetail);
   const dirty = JSON.stringify(photos.map((p) => [p.url, p.category, p.isCover])) !== JSON.stringify(detail.photos.map((p) => [p.url, p.category, p.isCover]));
 

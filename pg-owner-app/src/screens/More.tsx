@@ -63,7 +63,12 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
     }
   }, []);
   useEffect(() => { load(); }, [load]);
-  const target = (n: OwnerNotification) => (n.type === 'PG_OWNER_COMPLAINT' ? 'Complaints' : n.type === 'PG_OWNER_BOOKING' ? 'Requests' : null);
+  // Same routing as a tapped push (App.tsx): a student's cancellation opens the closed requests.
+  const open = (n: OwnerNotification) => {
+    if (n.type === 'PG_OWNER_COMPLAINT') navigation.navigate('Complaints');
+    else if (n.type === 'PG_OWNER_BOOKING_CANCELLED') navigation.navigate('Requests', { status: 'closed' });
+    else if (n.type === 'PG_OWNER_BOOKING') navigation.navigate('Requests', { status: 'Pending' });
+  };
   return (
     <Screen title="Notifications" onBack={() => navigation.goBack()} refreshing={loading && !!list} onRefresh={load}>
       {error && !list ? <ErrorStrip text={error} onRetry={load} busy={loading} /> : null}
@@ -72,11 +77,10 @@ export function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>
       {list?.length ? (
         <MenuGroup>
           {list.map((n, i) => {
-            const t = target(n);
             return (
               <MenuRow key={n.id} icon={n.type === 'PG_OWNER_COMPLAINT' ? 'chatbox-ellipses-outline' : 'mail-unread-outline'} title={n.title}
                 sub={`${n.body || ''}${n.body ? ' · ' : ''}${ago(n.createdAt)}`} badge={n.readAt ? 0 : 1} last={i === list.length - 1}
-                onPress={() => { if (t) navigation.navigate(t); }} />
+                onPress={() => open(n)} />
             );
           })}
         </MenuGroup>

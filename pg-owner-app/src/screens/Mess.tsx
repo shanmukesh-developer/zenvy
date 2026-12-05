@@ -74,7 +74,9 @@ export default function MessTab(_props: TabProps) {
   const [addingHoliday, setAddingHoliday] = useState(false);
 
   const serverJson = useMemo(() => JSON.stringify(toPayload(fromServer(detail?.messTimetable || null))), [detail]);
-  useEffect(() => { setDraft(fromServer(detail?.messTimetable || null)); setSaveError(null); }, [detail]);
+  // Reset only when the saved timetable changes: a save on another tab or a refresh hands back a new detail
+  // object, and that must not wipe unsaved mess edits (drafts are meant to survive a tab switch).
+  useEffect(() => { setDraft(fromServer(detail?.messTimetable || null)); setSaveError(null); }, [serverJson]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = JSON.stringify(toPayload(draft)) !== serverJson;
 
   const setMeal = (i: number, patch: Partial<MessMeal>) => setDraft((d) => ({ ...d, meals: d.meals.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
