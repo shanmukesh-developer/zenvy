@@ -407,7 +407,7 @@ export function DeliveryScreen({ orderId, onClose }: { orderId: string; onClose:
             {done.cash ? (
               <View style={styles.cashDone}>
                 <MaterialCommunityIcons name="cash" size={24} color={C.cash} />
-                <Text style={[T.h3, { color: C.cash }]}>Cash with you: {rupees(done.cash)}</Text>
+                <Text style={[T.h3, { color: C.cash }]}>Cash collected: {rupees(done.cash)}</Text>
               </View>
             ) : null}
             <View style={{ alignSelf: 'stretch', gap: S.md, marginTop: S.sm }}>

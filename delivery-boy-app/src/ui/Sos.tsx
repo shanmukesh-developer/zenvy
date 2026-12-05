@@ -17,17 +17,22 @@ export function SosButton() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  // The failure toast is drawn under this Modal sheet, so the sheet shows its own error.
+  const [failed, setFailed] = useState(false);
 
   const show = () => {
     setNote('');
+    setFailed(false);
     setOpen(true);
   };
 
   const send = async () => {
     if (busy) return;
     setBusy(true);
+    setFailed(false);
     try {
       if (await r.sendSos(note)) setOpen(false);
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -66,6 +71,11 @@ export function SosButton() {
           />
         </View>
         <View style={{ gap: S.md }}>
+          {failed ? (
+            <Text style={[T.body, { color: C.red, fontWeight: '700' }]} accessibilityLiveRegion="assertive">
+              SOS did not send. Try again, or call 112 now if you are in danger.
+            </Text>
+          ) : null}
           <Btn
             title={r.connected ? 'Send SOS' : 'No internet: call 112'}
             icon="alarm-light"

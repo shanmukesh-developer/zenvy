@@ -158,7 +158,7 @@ function Shell({ title, onClose, phone, children }: { title: string; onClose: ()
   const insets = useInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top, paddingHorizontal: S.lg }}>
+      <View style={{ paddingHorizontal: S.lg }}>{/* the app root already pads the status bar */}
         <ScreenHeader
           title={title}
           onBack={onClose}
