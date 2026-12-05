@@ -119,12 +119,20 @@ const ADDON_RE = /add-?ons?|extras?/i;
 
 /** Every stall that takes bookings: open first, then by name. Optional q (name / tag / item), category and college
  * (utils/campuses key: only stalls that serve the student's college). */
+// Colleges whose students can use In-Campus Booking (owner, 5 Dec 2026: "only SRM students have this feature";
+// restaurants, local stalls and everything else stay open to every college). An unknown college (older apps that
+// send none) counts as SRM, the only campus with counters.
+const BOOKING_COLLEGES = Object.freeze(['srmap']);
+const bookingCollegeOk = (collegeKey) => !collegeKey || BOOKING_COLLEGES.includes(collegeKey);
+
 const listStalls = async ({ q = '', category = '', campus = '', college = '' } = {}) => {
   const { Restaurant, MenuItem } = models();
   const where = await listWhere();
   if (campus) where.campus = String(campus).slice(0, 40);
   const campuses = require('../../../utils/campuses');
   const collegeKey = campuses.normalizeKey(college);
+  // In-Campus Booking is for SRM AP students only (owner, 5 Dec 2026): any other college sees no counters.
+  if (!bookingCollegeOk(collegeKey)) return [];
   const rows = (await Restaurant.findAll({ where, attributes: { include: imageColumns(), exclude: ['imageUrl', 'logoUrl'] } }))
     .filter((r) => campuses.storeServes(r, collegeKey));
   const ids = rows.map((r) => r.id);
@@ -182,4 +190,4 @@ const getStallWithMenu = async (id) => {
   return { store, stall: serializeStall(store, { rating: ratings.get(String(store.id)) || null, itemCount: menu.filter((m) => m.isAvailable).length }), menu };
 };
 
-module.exports = { STORE_ATTRS, prepMinutesOf, categoryOf, categoryLabel, takesBookings, openStateOf, listWhere, serializeStall, serializeItem, listStalls, getStallWithMenu, isVegOf };
+module.exports = { BOOKING_COLLEGES, bookingCollegeOk, STORE_ATTRS, prepMinutesOf, categoryOf, categoryLabel, takesBookings, openStateOf, listWhere, serializeStall, serializeItem, listStalls, getStallWithMenu, isVegOf };

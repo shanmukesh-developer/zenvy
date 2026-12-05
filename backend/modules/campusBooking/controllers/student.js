@@ -86,6 +86,9 @@ const create = async (req, res) => {
   if (prior) return sendOne(req, res, prior, 200);
   hit('book', req.user.id);
   const body = req.body || {};
+  // SRM AP only (owner, 5 Dec 2026). The app sends its college with the booking; none = an older app (SRM).
+  const college = require('../../../utils/campuses').normalizeKey(body.college || req.query.college);
+  if (!stalls.bookingCollegeOk(college)) throw fail(403, 'CAMPUS_BOOKING_SRM_ONLY', 'In-Campus Booking is only for SRM AP students.');
   const { booking, created } = await B.createBooking({ userId: req.user.id, stallId: body.stallId, items: body.items, note: body.note, documents: body.documents, idempotencyKey: key });
   if (created) notify.bookingChanged(booking, { action: 'created', push: false });
   return sendOne(req, res, booking, created ? 201 : 200);
