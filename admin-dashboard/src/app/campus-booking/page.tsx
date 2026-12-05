@@ -69,6 +69,8 @@ export default function CampusBookingPage() {
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Booking | null>(null);
+  const [detailError, setDetailError] = useState('');
+  const [detailTry, setDetailTry] = useState(0);
   const [editStall, setEditStall] = useState<CampusStall | null>(null);
 
   const load = useCallback(async () => {
@@ -97,13 +99,19 @@ export default function CampusBookingPage() {
   useLiveSync(['campus_booking', 'store'], () => liveRef.current(), { enabled: isAuthed });
 
   useEffect(() => {
-    if (!openId) { setDetail(null); return; }
+    if (!openId) { setDetail(null); setDetailError(''); return; }
     let alive = true;
+    // A failed fetch used to null the detail, and the drawer then said "Loading…" forever. Show the error with a
+    // Retry instead (a failed background refresh keeps the booking already on screen).
     adminRequest<{ booking: Booking }>(`/api/admin/campus-booking/bookings/${openId}`)
-      .then((r) => { if (alive) setDetail(r.booking); })
-      .catch(() => { if (alive) setDetail(null); });
+      .then((r) => { if (alive) { setDetail(r.booking); setDetailError(''); } })
+      .catch((e) => {
+        if (!alive) return;
+        setDetail((d) => (d && d.id === openId ? d : null));
+        setDetailError(e instanceof Error && e.message ? e.message : 'Could not load this booking.');
+      });
     return () => { alive = false; };
-  }, [openId, data]);
+  }, [openId, data, detailTry]);
 
   const columns: Column<Booking>[] = useMemo(() => [
     {
@@ -226,7 +234,12 @@ export default function CampusBookingPage() {
       )}
 
       <Drawer open={!!openId} onClose={() => setOpenId(null)} title={detail ? `Booking ${detail.ref}` : 'Booking'} description={detail ? `${detail.stall?.name || ''} · ${formatDateTime(detail.createdAt)}` : undefined} size="xl">
-        {detail ? <BookingDetail b={detail} /> : <p className="text-sm text-fg-muted">Loading…</p>}
+        {detail ? <BookingDetail b={detail} /> : detailError ? (
+          <div className="space-y-3">
+            <p className="text-sm text-danger-text">{detailError}</p>
+            <Button leftIcon={<IconRefresh size={14} />} onClick={() => { setDetailError(''); setDetailTry((n) => n + 1); }}>Retry</Button>
+          </div>
+        ) : <p className="text-sm text-fg-muted">Loading…</p>}
       </Drawer>
       <Drawer open={!!editStall} onClose={() => setEditStall(null)} title={editStall?.name || 'Stall'} description="In-Campus Booking: switch, UPI ID, QR and prep time" size="lg">
         {editStall ? <StallBookingSettings stall={editStall} onSaved={onSaved} /> : null}
