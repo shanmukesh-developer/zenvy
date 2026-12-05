@@ -231,6 +231,8 @@ const CAMPUS_LABEL_SIZE = Math.min(12, Math.floor(((CAT_CARD_W - 4) / 112) * 120
 
 function getGreeting() {
   const h = istHour();
+  // Students order late: midnight to 4 AM is still the night before, not "morning" (6 Dec 2026).
+  if (h < 4) return 'Good evening';
   if (h < 12) return 'Good morning';
   if (h < 17) return 'Good afternoon';
   return 'Good evening';
@@ -812,8 +814,12 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       // Light icons over the red hero; dark ones once the hero has scrolled away and the light page is under the clock.
-      StatusBar.setBarStyle(carouselVisible || isDark ? 'light-content' : 'dark-content', true);
-      return () => StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
+      const style = carouselVisible || isDark ? 'light-content' : 'dark-content';
+      StatusBar.setBarStyle(style, true);
+      // The root layout sets its own status-bar style after this screen's effect on start-up (parent effects run
+      // last), which left a dark clock on the red hero (6 Dec 2026): set it again a moment later.
+      const t = setTimeout(() => StatusBar.setBarStyle(style, true), 120);
+      return () => { clearTimeout(t); StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true); };
     }, [isDark, carouselVisible])
   );
 

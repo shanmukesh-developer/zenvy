@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Animated, Platform, StatusBar, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
+
+/** Dark backdrop -> light clock and icons (6 Dec 2026: the clock was dark on the dark green / red headers). */
+const isDarkColor = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 150;
+};
 
 /**
  * Opaque backdrop for the status-bar area on edge-to-edge screens whose header scrolls away.
@@ -18,6 +28,15 @@ export default function StatusBarScrim({ color, scrollY, from = 0, to = 12 }: {
   color: string; scrollY?: Animated.Value; from?: number; to?: number;
 }) {
   const insets = useSafeAreaInsets();
+  // An always-on backdrop decides the clock colour while its screen is focused: light icons on a dark header.
+  // Set again a moment later because the root layout's own status-bar effect runs after the screen's on start-up.
+  useFocusEffect(useCallback(() => {
+    if (scrollY) return undefined;
+    const style = isDarkColor(color) ? 'light-content' : 'dark-content';
+    StatusBar.setBarStyle(style, true);
+    const t = setTimeout(() => StatusBar.setBarStyle(style, true), 120);
+    return () => clearTimeout(t);
+  }, [color, scrollY]));
   const height = Math.round(Math.max(insets.top, Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0));
   if (height <= 0) return null;
   const opacity = scrollY
