@@ -844,7 +844,8 @@ export default function RestaurantDetail() {
               {restaurant.tags.slice(0, 4).map((t: any) => { const x = String(t || '').trim(); return x.charAt(0).toUpperCase() + x.slice(1); }).filter(Boolean).join('  ·  ')}
             </Text>
           )}
-          {(!!restaurant.nextSlotLabel || !!(user as any)?.hostelBlock) && (
+          {/* Local stalls deliver themselves (6 Dec 2026): no ZenWe rider meet point for them. */}
+          {(!!restaurant.nextSlotLabel || (!!(user as any)?.hostelBlock && !isLocalVendor)) && (
             <View style={st.infoChips}>
               {!!restaurant.nextSlotLabel && (
                 <View style={[st.infoChip, { borderColor: accent, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : mixHex(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#C8102E', '#FFFFFF', 0.92) }]}>
@@ -852,7 +853,7 @@ export default function RestaurantDetail() {
                   <Text style={[st.infoChipTxt, { color: accent }]} numberOfLines={1}>{String(restaurant.nextSlotLabel).replace(/^Today\s+/i, '')}</Text>
                 </View>
               )}
-              {!!(user as any)?.hostelBlock && (
+              {!!(user as any)?.hostelBlock && !isLocalVendor && (
                 <View style={[st.infoChip, { borderColor: border }]}>
                   <Ionicons name="walk" size={12} color={txtSec} />
                   <Text style={[st.infoChipTxt, { color: txtSec }]} numberOfLines={1}>Rider meets you at {String((user as any).hostelBlock).trim()} gate</Text>
@@ -884,7 +885,7 @@ export default function RestaurantDetail() {
 
           {isLocalVendor && (
             <View style={[st.localVendorBadge, { backgroundColor: quietFill }]}>
-              <Text style={[st.localVendorBadgeText, { color: txtSec }]}>Campus stall</Text>
+              <Text style={[st.localVendorBadgeText, { color: txtSec }]}>Local stall</Text>
             </View>
           )}
 
@@ -948,7 +949,8 @@ export default function RestaurantDetail() {
 
         {/* Campus night closure (9 PM to 6 AM): one clear banner, from the store's flag or the campus check */}
         {/* A store taking orders for its next slot says so itself below (one note, not two). */}
-        <NightClosureBanner reopensAt={restaurant.campusClosed ? (restaurant.opensAt || '06:00') : takesSlotOrders ? null : undefined} palette={notePalette} />
+        {/* Local stalls keep their own hours and deliver themselves: no campus delivery-slot banner (6 Dec 2026). */}
+        <NightClosureBanner reopensAt={isLocalVendor ? null : restaurant.campusClosed ? (restaurant.opensAt || '06:00') : takesSlotOrders ? null : undefined} palette={notePalette} />
         {!isOpen && !restaurant.campusClosed && (
           takesSlotOrders && restaurant.nextSlotLabel ? (
             <NoticeCard
