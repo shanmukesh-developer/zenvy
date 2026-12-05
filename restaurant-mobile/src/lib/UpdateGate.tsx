@@ -5,6 +5,7 @@
 // Checks GET /api/config/app-version on launch and whenever the app comes back to the foreground.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   checkForUpdate,
   dismissSoftPrompt,
@@ -37,6 +38,7 @@ export default function UpdateGate({ children }: { children: React.ReactNode }) 
   const [retrying, setRetrying] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const lastCheck = useRef(0);
+  const insets = useSafeAreaInsets();
 
   const runCheck = useCallback((force = false) => {
     const now = Date.now();
@@ -122,7 +124,7 @@ export default function UpdateGate({ children }: { children: React.ReactNode }) 
     <View style={styles.fill}>
       {children}
       {update.status === 'soft' && !softHidden && update.policy && (
-        <View style={styles.banner} accessibilityRole="alert">
+        <View style={[styles.banner, { top: insets.top + 8 }]} accessibilityRole="alert">
           <Text style={styles.bannerText} numberOfLines={2}>
             A new version{update.policy.latestVersion ? ` (${update.policy.latestVersion})` : ''} is available.
           </Text>
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
   error: { color: '#FCA5A5', fontSize: 12, marginTop: 8 },
   link: { color: '#9CA3AF', fontSize: 12, textAlign: 'center', marginTop: 16, textDecorationLine: 'underline' },
   banner: {
-    position: 'absolute', left: 12, right: 12, top: Platform.OS === 'ios' ? 54 : 36,
+    position: 'absolute', left: 12, right: 12, top: 36, // top is set from the status-bar inset at render
     backgroundColor: '#151821', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14,
     flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#262A36',
     elevation: 8, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
