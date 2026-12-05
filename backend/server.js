@@ -1492,6 +1492,11 @@ const initializeApp = async () => {
     inBootQueue(() => require('./utils/storeLoginCode').fillMissingLoginCodes())
       .then((r) => console.log('🔑 [STALL_LOGIN_CODES]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [STALL_LOGIN_CODES] failed:', err.message));
+    // 🕛 Food delivery windows 12–2 PM, 4–5:30 PM, 8–8:30 PM (owner, 6 Dec 2026), once over any saved food timetable
+    // (scripts/food_slots_dec6_v1.js; DISABLE_FOOD_SLOTS_DEC6=true skips it).
+    inBootQueue(() => require('./scripts/food_slots_dec6_v1').runFoodSlotsDec6Once())
+      .then((r) => console.log('🕛 [FOOD_SLOTS_DEC6]', JSON.stringify(r)))
+      .catch((err) => console.warn('⚠️ [FOOD_SLOTS_DEC6] failed:', err.message));
 
 
 

@@ -1,5 +1,5 @@
 // Delivery timing groups (owner, 14 Nov 2026; utils/deliveryGroups) on the real routes:
-//  - food: 12:30–1:00 PM (order by 11:30), 7:00–7:15 (by 6:30), 8:00–8:15 (by 7:15), 9:00–9:30 PM (by 8:15)
+//  - food (owner, 6 Dec 2026): 12–2 PM (order by 11 AM), 4–5:30 PM (by 3 PM), 8–8:30 PM (by 7 PM), both colleges
 //  - groceries & fruits: 12–2 PM, order by 7 AM the same day; bakeries, snacks & pickles: 4–6 PM, order by 2 PM
 //  - after a cutoff the next window (tomorrow's when today's are closed); a cake's longer lead still applies
 //  - the group comes from the product (admin), else the store (admin), else the store's type / name
@@ -20,39 +20,39 @@ const quoteItems = (user, ids) => H.api('POST', '/api/orders/quote', user.token,
 const place = (user, item, extra = {}) => H.api('POST', '/api/orders', user.token, H.orderBody(item.id, 'COD', extra));
 const view = (ds) => ds.slots.map((s) => `${s.open ? '+' : '-'}${s.label}`);
 
-test('food: the three evening windows, each with its own cutoff, today only (lunch removed 24 Nov 2026)', async () => {
+test('food: 12–2 PM, 4–5:30 PM and 8–8:30 PM, each booked 1 hour ahead, today only (owner, 6 Dec 2026)', async () => {
   const u = await H.mkUser();
   const { item } = await T.mkStore({ name: 'Chicken Dum Biryani' });
-  setNow(IST('2026-11-14T18:29:00'));
+  setNow(IST('2026-11-14T10:59:00'));
   let q = await quoteItems(u, [item.id]);
   assert.equal(q.status, 200, JSON.stringify(q.body));
   assert.equal(q.body.deliverySlots.group, 'food');
-  assert.deepEqual(view(q.body.deliverySlots), ['+Today 7:00–7:15 PM', '+Today 8:00–8:15 PM', '+Today 9:00–9:30 PM']);
+  assert.deepEqual(view(q.body.deliverySlots), ['+Today 12:00–2:00 PM', '+Today 4:00–5:30 PM', '+Today 8:00–8:30 PM']);
   assert.equal(q.body.deliverySlots.todayOnly, true);
-  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F2');
-  assert.equal(q.body.deliverySlots.slots[0].closesAtLabel, '6:30 PM');
-  setNow(IST('2026-11-14T18:30:00'));
+  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F1');
+  assert.equal(q.body.deliverySlots.slots[0].closesAtLabel, '11:00 AM');
+  setNow(IST('2026-11-14T11:00:00'));
   q = await quoteItems(u, [item.id]);
-  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F3'); // 6:30–7:15 PM -> 8:00–8:15
-  setNow(IST('2026-11-14T19:15:00'));
+  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F2'); // after 11 AM -> 4:00–5:30 PM
+  setNow(IST('2026-11-14T15:00:00'));
   q = await quoteItems(u, [item.id]);
-  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F4'); // 7:15–8:15 PM -> 9:00–9:30
-  setNow(IST('2026-11-14T20:15:00'));
+  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F3'); // after 3 PM -> 8:00–8:30 PM
+  setNow(IST('2026-11-14T19:00:00'));
   q = await quoteItems(u, [item.id]);
-  // After 8:15 PM: no food slot today, and none tomorrow (food is today only): the bill and the order say so.
+  // After 7 PM: no food slot today, and none tomorrow (food is today only): the bill and the order say so.
   assert.equal(q.status, 400, JSON.stringify(q.body));
   assert.match(q.body.message, /last food delivery slot has closed/);
   const shut = await place(u, item, {});
   assert.equal(shut.status, 400, JSON.stringify(shut.body));
   assert.match(shut.body.message, /last food delivery slot has closed/);
   // the order keeps the window
-  setNow(IST('2026-11-14T18:40:00'));
-  const r = await place(u, item, { deliverySlot: '2026-11-14|F3' });
+  setNow(IST('2026-11-14T11:30:00'));
+  const r = await place(u, item, { deliverySlot: '2026-11-14|F2' });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.deliverySlot, 'Sat 14 Nov, 8:00–8:15 PM');
-  const late = await place(u, item, { deliverySlot: '2026-11-14|F2' });
+  assert.equal(r.body.deliverySlot, 'Sat 14 Nov, 4:00–5:30 PM');
+  const late = await place(u, item, { deliverySlot: '2026-11-14|F1' });
   assert.equal(late.status, 409, JSON.stringify(late.body));
-  assert.match(late.body.message, /closed at 6:30 PM/);
+  assert.match(late.body.message, /closed at 11:00 AM/);
 });
 
 test('groceries & fruits by 7 AM for 12–2 PM; bakeries, snacks & pickles by 2 PM for 4–6 PM; else tomorrow', async () => {
@@ -133,32 +133,23 @@ test('the admin edits the windows (validated); the new windows apply at once', a
   await H.ctx.M('GlobalConfig').destroy({ where: { key: 'DELIVERY_GROUPS' } });
 });
 
-test('Amrita has its own two food windows (by 6 PM -> 7:15, by 7 PM -> 8:00); SRM and groceries unchanged', async () => {
+test('Amrita gets the same three food windows as SRM AP (owner, 6 Dec 2026); groceries use the shared windows', async () => {
   const u = await H.mkUser();
   const { item } = await T.mkStore({ name: 'Paneer Butter Masala' });
   const amritaQuote = () => H.api('POST', '/api/orders/quote', u.token, { ...H.orderBody(item.id, 'COD'), campus: 'amrita' });
-  setNow(IST('2026-11-14T17:59:00'));
+  setNow(IST('2026-11-14T14:59:00'));
   let q = await amritaQuote();
   assert.equal(q.status, 200, JSON.stringify(q.body));
-  assert.deepEqual(view(q.body.deliverySlots), ['+Today 7:15–7:30 PM', '+Today 8:00–8:15 PM']);
-  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|A1');
-  assert.equal(q.body.deliverySlots.slots[0].closesAtLabel, '6:00 PM');
-  assert.equal(q.body.deliverySlots.slots[1].closesAtLabel, '7:00 PM');
-  setNow(IST('2026-11-14T18:00:00'));
-  q = await amritaQuote();
-  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|A2'); // after 6 PM -> 8:00 PM
-  // An Amrita order keeps its window
-  const r = await place(u, item, { campus: 'amrita', deliveryAddress: 'Amrita - Amrita Main Gate', deliverySlot: '2026-11-14|A2' });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.deliverySlot, 'Sat 14 Nov, 8:00–8:15 PM');
-  // SRM AP at the same moment still gets its three windows.
+  assert.deepEqual(view(q.body.deliverySlots), ['-Today 12:00–2:00 PM', '+Today 4:00–5:30 PM', '+Today 8:00–8:30 PM']);
+  assert.equal(q.body.deliverySlots.defaultSlotId, '2026-11-14|F2');
   const srm = await quoteItems(u, [item.id]);
-  assert.deepEqual(view(srm.body.deliverySlots), ['+Today 7:00–7:15 PM', '+Today 8:00–8:15 PM', '+Today 9:00–9:30 PM']);
-  // After 7 PM Amrita has no food slot today (food is today only).
+  assert.deepEqual(view(srm.body.deliverySlots), view(q.body.deliverySlots));
+  const r = await place(u, item, { campus: 'amrita', deliveryAddress: 'Amrita - Amrita Main Gate', deliverySlot: '2026-11-14|F3' });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.deliverySlot, 'Sat 14 Nov, 8:00–8:30 PM');
   setNow(IST('2026-11-14T19:00:00'));
   q = await amritaQuote();
   assert.equal(q.status, 400, JSON.stringify(q.body));
-  // Groceries at Amrita use the shared windows.
   const { item: dal } = await T.mkStore({ name: 'Toor Dal 1 kg', store: { vendorType: 'GROCERY' } });
   setNow(IST('2026-11-14T06:00:00'));
   const g = await H.api('POST', '/api/orders/quote', u.token, { ...H.orderBody(dal.id, 'COD'), campus: 'amrita' });
