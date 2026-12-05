@@ -8,8 +8,8 @@ import {
   ScrollView,
   TextInput,
   Alert,
-  ActivityIndicator,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -139,7 +139,7 @@ export const NightQuestionModal: React.FC<NightQuestionModalProps> = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.badge}>
@@ -149,7 +149,7 @@ export const NightQuestionModal: React.FC<NightQuestionModalProps> = ({
           <View style={{ width: 32 }} />
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Question Card */}
           <View style={styles.questionCard}>
             <Text style={styles.countdownText}>LIVE TONIGHT</Text>

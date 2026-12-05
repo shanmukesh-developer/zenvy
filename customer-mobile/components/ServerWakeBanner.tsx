@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
+import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useServerWaking } from '../utils/serverWake';
 

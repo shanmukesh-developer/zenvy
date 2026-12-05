@@ -80,11 +80,11 @@ export default function RecentlyViewed({ accent = dietNow().acc }: { accent?: st
   return (
     <View style={s.container}>
       <View style={s.headerRow}>
-        <View>
-          <Text style={[s.sectionLabel, { color: accent }]}>Recently viewed</Text>
-          <Text style={[s.sectionTitle, { color: txt }]}>Pick up where you left off</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}>
+          <View style={[s.headBar, { backgroundColor: accent }]} />
+          <Text style={[s.sectionTitle, { color: txt }]} numberOfLines={1}>Recently viewed</Text>
         </View>
-        <TouchableOpacity onPress={handleClear} style={s.clearBtn}>
+        <TouchableOpacity onPress={handleClear} style={[s.clearBtn, { borderColor: accent }]} accessibilityRole="button" accessibilityLabel="Clear recently viewed">
           <Text style={[s.clearText, { color: accent }]}>Clear</Text>
         </TouchableOpacity>
       </View>
@@ -99,6 +99,8 @@ export default function RecentlyViewed({ accent = dietNow().acc }: { accent?: st
             key={item.id + idx}
             style={[s.card, { backgroundColor: cardBg, borderColor: border }]}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.type === 'product' ? 'Dish' : 'Store'}: ${item.name}. Open again`}
             onPress={() => {
               const { playSound } = require('../utils/sounds');
               playSound(item.type === 'restaurant' ? 'premiumRestaurantTransition' : 'click');
@@ -109,7 +111,13 @@ export default function RecentlyViewed({ accent = dietNow().acc }: { accent?: st
               }
             }}
           >
-            <Image source={{ uri: item.image || '' }} style={s.cardImg} />
+            <View>
+              <Image source={{ uri: item.image || '' }} style={s.cardImg} />
+              {/* what it is, at a glance */}
+              <View style={[s.kindTag, { backgroundColor: isDark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.92)' }]}>
+                <Text style={[s.kindTagTxt, { color: accent }]}>{item.type === 'product' ? 'Dish' : 'Store'}</Text>
+              </View>
+            </View>
             <View style={[s.cardContent, { backgroundColor: isDark ? '#17171C' : '#fff' }]}>
               <Text style={[s.cardName, { color: txt }]} numberOfLines={1}>{item.name}</Text>
               {!!(item.type === 'product' && item.restaurantName) && (
@@ -142,12 +150,16 @@ const s = StyleSheet.create({
     marginBottom: 1,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.2,
   },
+  headBar: { width: 4, height: 20, borderRadius: 2, marginRight: 10 },
   clearBtn: {
     paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   clearText: {
     fontSize: 12,
@@ -166,9 +178,11 @@ const s = StyleSheet.create({
   },
   cardImg: {
     width: '100%',
-    height: 104,
+    height: 112,
     resizeMode: 'cover',
   },
+  kindTag: { position: 'absolute', left: 8, top: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  kindTagTxt: { fontSize: 10.5, fontWeight: '900', letterSpacing: 0.2 },
   cardOverlay: {
     position: 'absolute',
     top: 0,
@@ -183,8 +197,8 @@ const s = StyleSheet.create({
     paddingBottom: 9,
   },
   cardName: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
     color: '#fff',
   },
   cardSub: {

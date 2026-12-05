@@ -7,7 +7,8 @@
  * the pay-by time passes.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Modal, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, Modal, TouchableOpacity } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { campusEventsApi, errorCopy, inr, type PaymentBlock, type RegStatus } from './campusEventsApi';

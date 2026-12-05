@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import * as Haptics from 'expo-haptics';
 import { PauseCircle, PlayCircle, EyeOff, Ban, FileText, Download, Trash2, ChevronRight, ShieldCheck, LifeBuoy, MapPinOff } from '../../../../components/lucide';
 import { FriendsScreenModal } from '../shared/FriendsSheet';

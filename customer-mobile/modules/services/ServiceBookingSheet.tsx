@@ -17,11 +17,11 @@ import {
   ScrollView,
   Platform,
   Alert,
-  ActivityIndicator,
   TextInput,
   Modal,
   Image,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { PressScale, ProgressBar, SlideIn } from '../others/motion';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -76,6 +76,11 @@ import {
   shortBookingRef,
   slotText,
   timeSlotsFor,
+  OWN_TIME_CHIP,
+  ownTimeHours,
+  ownTimeMinutes,
+  ownTimeText,
+  clockLabel,
 } from './serviceFlow';
 import { familyOf, hexAlpha, useServicePalette, type ServicePalette } from './serviceTheme';
 
@@ -135,7 +140,7 @@ const BOOKING_TITLE: Record<string, string> = {
   repairs: 'Book your repair', tailoring: 'Measurement & booking', print: 'Delivery & booking', laundry: 'Pickup & booking', general: 'Booking',
 };
 const SUCCESS_TITLE: Record<string, string> = {
-  repairs: 'Repair booked successfully!', tailoring: 'Booking confirmed!', print: 'Print job booked!', laundry: 'Pickup booked!', general: 'Booking sent!',
+  repairs: 'Repair booked', tailoring: 'Tailoring booked', print: 'Print job booked', laundry: 'Laundry pickup booked', general: 'Booking sent',
 };
 const PARTNER_NOUN: Record<string, string> = {
   repairs: 'technician', tailoring: 'tailor', print: 'print shop', laundry: 'laundry partner', general: 'partner',
@@ -188,6 +193,9 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   const [days, setDays] = useState<DayChip[]>(() => dayChips());
   const [dayKey, setDayKey] = useState<string>(() => dayChips()[0]?.key || '1');
   const [timeKey, setTimeKey] = useState<string>('');
+  // Laundry: the student's own pickup time (OWN_TIME_CHIP): hour 7-21 IST and minute 0/15/30/45.
+  const [ownHour, setOwnHour] = useState<number | null>(null);
+  const [ownMinute, setOwnMinute] = useState<number | null>(null);
   const [hostelBlock, setHostelBlock] = useState<string>(u?.hostelBlock || '');
   const [roomNumber, setRoomNumber] = useState<string>(cleanRoom(u?.roomNumber || u?.roomNo));
   const [contactPhone, setContactPhone] = useState<string>(u?.phone || '');
@@ -208,7 +216,10 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
   const day = days.find((d) => d.key === dayKey) || days[0];
-  const times = useMemo(() => (day ? timeSlotsFor(day.offset) : []), [day]);
+  const ownTimeOk = family === 'laundry';
+  const times = useMemo(() => (day ? [...timeSlotsFor(day.offset), ...(ownTimeOk && ownTimeHours(day.offset).length ? [OWN_TIME_CHIP] : [])] : []), [day, ownTimeOk]);
+  const ownHours = useMemo(() => (day ? ownTimeHours(day.offset) : []), [day]);
+  const ownMinutes = useMemo(() => (day && ownHour !== null ? ownTimeMinutes(day.offset, ownHour) : []), [day, ownHour]);
   const time = times.find((t) => t.key === timeKey) || times[0];
 
   const resetAnswers = (next: BookableItem | null, prefill: Answers = {}) => {
@@ -238,6 +249,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
     setDays(d);
     setDayKey(d[0]?.key || '1');
     setTimeKey('');
+    setOwnHour(null);
+    setOwnMinute(null);
     bookingKeyRef.current = newIdempotencyKey();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, item?.id, start]);
@@ -431,7 +444,18 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
       return;
     }
     // The chosen slot may have passed while the screen was open.
-    const freshTimes = day ? timeSlotsFor(day.offset) : [];
+    const freshTimes = day ? [...timeSlotsFor(day.offset), ...(ownTimeOk && ownTimeHours(day.offset).length ? [OWN_TIME_CHIP] : [])] : [];
+    const ownPicked = time?.key === OWN_TIME_CHIP.key;
+    if (ownPicked && (ownHour === null || ownMinute === null)) {
+      Alert.alert('Pick your pickup time', 'Choose the hour and the minutes you want the pickup.');
+      return;
+    }
+    if (ownPicked && day && !ownTimeMinutes(day.offset, ownHour as number).includes(ownMinute as number)) {
+      setOwnHour(null);
+      setOwnMinute(null);
+      Alert.alert('Pick another time', 'That time is too soon now. Pickups need at least 1 hour; choose a later time.');
+      return;
+    }
     if (!day || !time || !freshTimes.some((t) => t.key === time.key)) {
       const d = dayChips();
       setDays(d);
@@ -440,7 +464,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
       Alert.alert('Pick another time', 'That time slot has just passed. Choose a new day and time.');
       return;
     }
-    const pickupSlot = slotText(day, time);
+    const pickupSlot = ownPicked ? ownTimeText(day, ownHour as number, ownMinute as number) : slotText(day, time);
     const block = hostelBlock.trim();
     const room = cleanRoom(roomNumber);
     const extra: BookingDetail[] = [{ key: 'handover', label: handover.label, value: handoverValue }];
@@ -569,12 +593,17 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   // ── Small building blocks (plain functions or module components: an inner component type would
   // remount its TextInputs on every keystroke) ────────────────────────────────────────────────
   const fieldError = (id: string) => (errors[id] ? (
-    <Text style={[st.error, { color: p.error }]} accessibilityLiveRegion="polite">{errors[id]}</Text>
+    <View style={st.errorRow}>
+      <Ionicons name="alert-circle" size={14} color={p.error} style={{ marginTop: 1 }} />
+      <Text style={[st.error, { color: p.error, marginTop: 0, flex: 1 }]} accessibilityLiveRegion="polite">{errors[id]}</Text>
+    </View>
   ) : null);
 
   const input = (invalid: boolean, multiline?: boolean) => [
     st.input, multiline && st.multiline, { backgroundColor: p.field, borderColor: invalid ? p.error : p.line, color: p.text },
   ];
+  // Caret and selection wear the section accent in every field.
+  const caret = { selectionColor: p.accent, cursorColor: p.accent } as const;
 
   // ── Field renderers ───────────────────────────────────────────────────────────────────────
   const renderChoice = (f: ChoiceField) => {
@@ -606,6 +635,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                   <Ionicons name={fabricIcon(o.value)} size={24} color={on ? '#FFFFFF' : p.sub} />
                 </View>
                 <Text style={[st.swatchText, { color: on ? p.accent : p.text }]} numberOfLines={2}>{o.label}</Text>
+                {on ? <View style={[st.fitBadge, { backgroundColor: p.button }]}><Ionicons name="checkmark" size={12} color="#FFFFFF" /></View> : null}
               </PressScale>
             );
           })}
@@ -640,7 +670,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                 accessibilityLabel={hint ? `${o.label}, ${hint}` : o.label}
                 style={[st.optRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.line }]}>
                 {f.key === 'fileHandover' ? <Tile p={p} icon={handoverFileIcon(o.value)} color={on ? (p.isDark ? '#9CA3AF' : '#334155') : '#64748B'} size={36} /> : null}
-                <Text style={[st.optText, { color: p.text }]}>{o.label}</Text>
+                <Text style={[st.optText, { color: on ? p.accent : p.text }, on && { fontWeight: '700' }]}>{o.label}</Text>
                 {hint ? <Text style={[st.optHint, { color: p.sub }]}>{hint}</Text> : null}
                 {mode === 'checks' ? <Check p={p} on={on} /> : <Radio p={p} on={on} />}
               </PressScale>
@@ -659,6 +689,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                 style={[st.optCard, { borderColor: on ? p.accent : p.line, backgroundColor: on ? p.tint : p.card }]}>
                 <Text style={[st.optCardText, { color: on ? p.accent : p.text }]}>{o.label}</Text>
                 {hint ? <Text style={[st.optHint, { color: on ? p.accent : p.sub, marginLeft: 0, marginTop: 2 }]}>{hint}</Text> : null}
+                {on ? <View style={[st.fitBadge, { backgroundColor: p.button }]}><Ionicons name="checkmark" size={12} color="#FFFFFF" /></View> : null}
               </PressScale>
             );
           })}
@@ -671,7 +702,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
             const on = picked.includes(o.value);
             return (
               <PressScale key={o.value} onPress={() => toggle(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
-                style={[st.chip, { backgroundColor: on ? p.tint : p.field, borderColor: on ? p.accent : 'transparent' }]}>
+                style={[st.chip, { backgroundColor: on ? p.tint : p.field, borderColor: on ? p.accent : 'transparent' }, on && { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 14 }]}>
+                {on ? <Ionicons name="checkmark" size={15} color={p.accent} /> : null}
                 <Text style={[st.chipText, { color: on ? p.accent : p.text }]}>{o.label}</Text>
               </PressScale>
             );
@@ -690,6 +722,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           <View style={{ marginTop: 12 }}>
             <Text style={[st.subLabel, { color: p.sub }]}>{withText.withText.label}</Text>
             <TextInput
+              {...caret}
               value={String(answers[textKey(f.key)] ?? '')}
               onChangeText={(v) => setAnswer(textKey(f.key), v)}
               placeholder={withText.withText.placeholder}
@@ -709,6 +742,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   const renderText = (f: TextField) => (
     <Section p={p} key={f.key} onLayout={at(f.key)} title={f.label} helper={f.helper} invalid={!!errors[f.key]}>
       <TextInput
+              {...caret}
         value={String(answers[f.key] ?? '')}
         onChangeText={(v) => setAnswer(f.key, v)}
         placeholder={f.placeholder}
@@ -730,6 +764,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           <View key={f.key} style={{ flex: 1 }}>
             <Text style={[st.cardTitle, { color: p.text, marginBottom: 8 }]}>{f.label}</Text>
             <TextInput
+              {...caret}
               value={String(answers[f.key] ?? '')}
               onChangeText={(v) => setAnswer(f.key, v.replace(/[^0-9]/g, ''))}
               placeholder={f.placeholder}
@@ -754,14 +789,14 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
     return (
       <Section p={p} key={f.key} onLayout={at(f.key)} title={f.label} helper={f.helper} invalid={!!errors[f.key]}>
         <View style={st.stepperRow}>
-          <PressScale onPress={() => stepBy(-1)} disabled={n <= f.min} accessibilityRole="button" accessibilityLabel={`Decrease ${f.label.toLowerCase()}`}
+          <PressScale onPress={() => stepBy(-1)} haptic disabled={n <= f.min} accessibilityRole="button" accessibilityState={{ disabled: n <= f.min }} accessibilityLabel={`Decrease ${f.label.toLowerCase()}`}
             style={[st.stepBtn, { backgroundColor: p.field, opacity: n <= f.min ? 0.4 : 1 }]}>
             <Ionicons name="remove" size={20} color={p.text} />
           </PressScale>
           <Text style={[st.stepValue, { color: p.text }]} accessibilityLiveRegion="polite" accessibilityLabel={`${n} ${unit}`}>
             {n}{unit ? <Text style={{ color: p.sub, fontWeight: '600', fontSize: 14 }}> {unit}</Text> : null}
           </Text>
-          <PressScale onPress={() => stepBy(1)} disabled={n >= f.max} accessibilityRole="button" accessibilityLabel={`Increase ${f.label.toLowerCase()}`}
+          <PressScale onPress={() => stepBy(1)} haptic disabled={n >= f.max} accessibilityRole="button" accessibilityState={{ disabled: n >= f.max }} accessibilityLabel={`Increase ${f.label.toLowerCase()}`}
             style={[st.stepBtn, { backgroundColor: p.tint, opacity: n >= f.max ? 0.4 : 1 }]}>
             <Ionicons name="add" size={20} color={p.accent} />
           </PressScale>
@@ -799,7 +834,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   const listItems = start?.kind === 'list' ? start.itemIds.map((id) => catalogue.find((c) => c.id === id)).filter(Boolean) as BookableItem[] : [];
 
   const heading = (title: string, sub?: string) => (
-    <View style={{ marginBottom: 16 }}>
+    <View style={{ marginBottom: 18 }}>
+      <View style={[st.h1Bar, { backgroundColor: p.accent }]} />
       <Text style={[st.h1, { color: p.text }]} accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[st.h1Sub, { color: p.sub }]}>{sub}</Text> : null}
     </View>
@@ -812,8 +848,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
       <View>
         {heading("Select your device type", "We will show the repairs for it.")}
         {devices.map((d) => (
-          <PressScale key={d.kind} onPress={() => { setDevice(d.kind); push('issue'); }}
-            accessibilityRole="button" accessibilityLabel={`${d.title}, ${d.sub}`}
+          <PressScale key={d.kind} haptic onPress={() => { setDevice(d.kind); push('issue'); }}
+            accessibilityRole="button" accessibilityLabel={`${d.title}, ${d.sub}`} accessibilityHint="Shows the repairs for this device"
             style={[st.deviceCard, { backgroundColor: p.card }, p.shadow]}>
             <View style={[st.deviceArt, { backgroundColor: p.tint }]}>
               <Ionicons name={d.icon} size={40} color={p.accent} />
@@ -822,12 +858,12 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
               <Text style={[st.deviceTitle, { color: p.text }]}>{d.title}</Text>
               <Text style={[st.rowSub, { color: p.sub }]}>{d.sub}</Text>
             </View>
-            <View style={[st.chevCircle, { backgroundColor: p.raised }]}>
-              <Ionicons name="chevron-forward" size={18} color={p.sub} />
+            <View style={[st.chevCircle, { backgroundColor: p.tint }]}>
+              <Ionicons name="chevron-forward" size={18} color={p.accent} />
             </View>
           </PressScale>
         ))}
-        <View style={[st.trust, { backgroundColor: p.tint }]}>
+        <View style={[st.trust, { backgroundColor: p.tint, borderColor: hexAlpha(p.accent, 0.22) }]}>
           <Ionicons name="shield-checkmark-outline" size={20} color={p.accent} />
           <Text style={[st.trustText, { color: p.text }]}>The technician checks your device and confirms the price before any work. Pay after the repair.</Text>
         </View>
@@ -847,6 +883,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
             const viaDiagnosis = it.locked.length > 0 || it.prefill.problems !== undefined;
             return (
               <PressScale key={it.id}
+                haptic
                 onPress={() => { setIssue(it); chooseItem(it.item, it.prefill, it.locked); }}
                 accessibilityRole="button"
                 accessibilityLabel={`${it.title}, ${it.sub}. ${viaDiagnosis ? `Inspection ${price.main}` : price.main}`}
@@ -858,7 +895,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={[st.rowPrice, { color: p.text }]}>{price.main.replace(/^From /, '')}</Text>
-                  <Text style={[st.rowPriceNote, { color: p.sub }]}>{viaDiagnosis ? 'inspection' : 'starting'}</Text>
+                  <Text style={[st.rowPriceNote, { color: viaDiagnosis ? p.accent : p.sub }]}>{viaDiagnosis ? 'inspection' : 'starting'}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={p.muted} />
               </PressScale>
@@ -882,7 +919,12 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
         {heading(start.title, start.subtitle || 'Choose a service to continue.')}
         {groups.map((g) => (
           <View key={g.store || 'all'} style={{ marginBottom: 14 }}>
-            {g.store ? <Text style={[st.groupLabel, { color: p.sub }]}>{g.store}</Text> : null}
+            {g.store ? (
+              <View style={st.groupHead}>
+                <Ionicons name="storefront-outline" size={14} color={p.sub} />
+                <Text style={[st.groupLabel, { color: p.sub, marginBottom: 0, marginLeft: 0 }]} accessibilityRole="header">{g.store}</Text>
+              </View>
+            ) : null}
             <View style={[st.listCard, { backgroundColor: p.card }, p.shadow]}>
               {g.items.map((it, i) => {
                 const ic = itemIcon(shelfId, it.name);
@@ -899,7 +941,9 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                       {it.desc ? <Text style={[st.rowSub, { color: p.sub }]} numberOfLines={2} ellipsizeMode="tail">{it.desc}</Text> : null}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={[st.rowPrice, { color: p.text }]}>{paused ? 'Paused' : price.main}</Text>
+                      {paused ? (
+                        <View style={[st.pill, { backgroundColor: p.raised }]}><Text style={[st.pillText, { color: p.sub }]}>Paused</Text></View>
+                      ) : <Text style={[st.rowPrice, { color: p.text }]}>{price.main}</Text>}
                       {!paused && price.note ? <Text style={[st.rowPriceNote, { color: p.sub }]}>{price.note}</Text> : null}
                     </View>
                     <Ionicons name="chevron-forward" size={18} color={p.muted} />
@@ -955,8 +999,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           </Text>
         </View>
         {canChange ? (
-          <PressScale onPress={back} accessibilityRole="button" accessibilityLabel={step === 'booking' ? 'Edit details' : 'Change service'} style={st.textBtn}>
-            <Text style={{ color: p.accent, fontWeight: '700', fontSize: 14 }}>{step === 'booking' ? 'Edit' : 'Change'}</Text>
+          <PressScale onPress={back} accessibilityRole="button" accessibilityLabel={step === 'booking' ? 'Edit details' : 'Change service'} style={[st.editPill, { backgroundColor: p.tint }]} hitSlop={6}>
+            <Text style={{ color: p.accent, fontWeight: '700', fontSize: 13 }}>{step === 'booking' ? 'Edit' : 'Change'}</Text>
           </PressScale>
         ) : null}
       </View>
@@ -997,7 +1041,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
               </PressScale>
             </View>
           ) : (
-            <PressScale onPress={pickPdf} accessibilityRole="button" accessibilityLabel="Choose a PDF file"
+            <PressScale onPress={pickPdf} haptic accessibilityRole="button" accessibilityLabel="Choose a PDF file" accessibilityHint="Opens your files"
               style={[st.dropZone, { borderColor: errors.fileHandover ? p.error : p.accent, backgroundColor: p.tint }]}>
               <Ionicons name="cloud-upload-outline" size={24} color={p.accent} />
               <Text style={{ color: p.accent, fontWeight: '700', fontSize: 14, marginTop: 4 }}>Choose a PDF</Text>
@@ -1020,7 +1064,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
               </PressScale>
             </View>
           ) : (
-            <PressScale onPress={pickPhoto} accessibilityRole="button"
+            <PressScale onPress={pickPhoto} haptic accessibilityRole="button" accessibilityHint="Opens your photos"
               accessibilityLabel={`Add ${form.photo.label.replace(/ \(optional\)$/, '').toLowerCase()}`}
               style={[st.dropZone, { borderColor: p.accent, backgroundColor: p.tint }]}>
               <Ionicons name="camera-outline" size={24} color={p.accent} />
@@ -1036,7 +1080,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
   const renderDetails = () => (
     <View>
       {serviceSummary()}
-      <View style={[st.how, { backgroundColor: p.tint }]}>
+      <View style={[st.how, { backgroundColor: p.tint, borderColor: hexAlpha(p.accent, 0.22) }]}>
         <Ionicons name="information-circle-outline" size={18} color={p.accent} />
         <Text style={[st.howText, { color: p.text }]}>{form.howItWorks}</Text>
       </View>
@@ -1055,7 +1099,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           {handover.options.map((o) => {
             const on = handoverValue === o.value;
             return (
-              <PressScale key={o.value} onPress={() => setHandoverValue(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
+              <PressScale key={o.value} haptic onPress={() => setHandoverValue(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
                 style={[st.handover, { borderColor: on ? p.accent : p.line, backgroundColor: on ? p.tint : p.card }]}>
                 <Ionicons name={o.icon} size={18} color={on ? p.accent : p.sub} />
                 <Text style={[st.handoverText, { color: on ? p.accent : p.text }]} numberOfLines={2}>{o.label}</Text>
@@ -1070,8 +1114,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           {days.map((d) => {
             const on = day?.key === d.key;
             return (
-              <PressScale key={d.key} onPress={() => { setDayKey(d.key); setTimeKey(''); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${d.top}, ${d.long}`}
-                style={[st.dayChip, { borderColor: on ? p.button : p.line, backgroundColor: on ? p.button : p.card }]}>
+              <PressScale key={d.key} haptic onPress={() => { setDayKey(d.key); setTimeKey(''); setOwnHour(null); setOwnMinute(null); }} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${d.top}, ${d.long}`}
+                style={[st.dayChip, { borderColor: on ? p.button : p.line, backgroundColor: on ? p.button : p.card }, on && p.shadow]}>
                 <Text style={[st.dayTop, { color: on ? '#FFFFFF' : p.text }]}>{d.top}</Text>
                 <Text style={[st.dayBottom, { color: on ? 'rgba(255,255,255,0.85)' : p.sub }]}>{d.bottom}</Text>
               </PressScale>
@@ -1083,40 +1127,80 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           {times.map((t) => {
             const on = time?.key === t.key;
             return (
-              <PressScale key={t.key} onPress={() => setTimeKey(t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
+              <PressScale key={t.key} haptic onPress={() => setTimeKey(t.key)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
                 style={[st.timeChip, { borderColor: on ? p.accent : p.line, backgroundColor: on ? p.tint : p.card }]}>
-                <Text style={[st.timeText, { color: on ? p.accent : p.text }]}>{t.label}</Text>
+                {on ? <Ionicons name={t.key === OWN_TIME_CHIP.key ? 'time' : 'checkmark-circle'} size={16} color={p.accent} /> : t.key === OWN_TIME_CHIP.key ? <Ionicons name="time-outline" size={16} color={p.sub} /> : null}
+                <Text style={[st.timeText, { color: on ? p.accent : p.text }]} numberOfLines={1}>{t.label}</Text>
               </PressScale>
             );
           })}
         </View>
+        {time?.key === OWN_TIME_CHIP.key && (
+          <View style={{ marginTop: 14 }}>
+            <Text style={[st.subLabel, { color: p.sub }]}>Pickup hour</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }} accessibilityRole="radiogroup">
+              {ownHours.map((h) => {
+                const on = ownHour === h;
+                return (
+                  <PressScale key={h} onPress={() => { setOwnHour(h); setOwnMinute((m) => (m !== null && day && ownTimeMinutes(day.offset, h).includes(m) ? m : null)); }}
+                    accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={clockLabel(h, 0).replace(':00', '')}
+                    style={[st.ownChip, { borderColor: on ? p.button : p.line, backgroundColor: on ? p.button : p.card }]}>
+                    <Text style={[st.timeText, { color: on ? '#FFFFFF' : p.text }]}>{clockLabel(h, 0).replace(':00', '')}</Text>
+                  </PressScale>
+                );
+              })}
+            </ScrollView>
+            {ownHour !== null && (
+              <>
+                <Text style={[st.subLabel, { color: p.sub, marginTop: 12 }]}>Minutes</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
+                  {ownMinutes.map((m) => {
+                    const on = ownMinute === m;
+                    return (
+                      <PressScale key={m} onPress={() => setOwnMinute(m)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={clockLabel(ownHour, m)}
+                        style={[st.ownChip, { flex: 1, borderColor: on ? p.accent : p.line, backgroundColor: on ? p.tint : p.card }]}>
+                        <Text style={[st.timeText, { color: on ? p.accent : p.text }]}>{`:${String(m).padStart(2, '0')}`}</Text>
+                      </PressScale>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+            {ownHour !== null && ownMinute !== null && (
+              <View style={[st.ownConfirm, { backgroundColor: p.tint }]} accessible accessibilityLiveRegion="polite">
+                <Ionicons name="checkmark-circle" size={16} color={p.accent} />
+                <Text style={[st.subLabel, { color: p.accent, marginBottom: 0, flex: 1 }]}>{`Pickup at ${clockLabel(ownHour, ownMinute)}, ${day?.long || ''}`}</Text>
+              </View>
+            )}
+          </View>
+        )}
       </Section>
 
       <Section p={p} onLayout={(e) => { const y = e.nativeEvent.layout.y; fieldY.current.hostelBlock = y; fieldY.current.roomNumber = y; fieldY.current.contactPhone = y; }} title={form.whereLabel} invalid={!!(errors.hostelBlock || errors.roomNumber || errors.contactPhone)}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Text style={[st.subLabel, { color: p.sub }]}>Hostel block</Text>
-            <TextInput value={hostelBlock} onChangeText={setHostelBlock} placeholder="e.g. Ganga" placeholderTextColor={p.muted} maxLength={60} autoCapitalize="words" accessibilityLabel="Hostel block" style={input(!!errors.hostelBlock)} />
+            <TextInput {...caret} value={hostelBlock} onChangeText={setHostelBlock} placeholder="e.g. Ganga" placeholderTextColor={p.muted} maxLength={60} autoCapitalize="words" accessibilityLabel="Hostel block" style={input(!!errors.hostelBlock)} />
             {fieldError('hostelBlock')}
           </View>
           <View style={{ width: 120 }}>
             <Text style={[st.subLabel, { color: p.sub }]}>Room number</Text>
-            <TextInput value={roomNumber} onChangeText={setRoomNumber} placeholder="e.g. 412" placeholderTextColor={p.muted} maxLength={12} accessibilityLabel="Room number" style={input(!!errors.roomNumber)} />
+            <TextInput {...caret} value={roomNumber} onChangeText={setRoomNumber} placeholder="e.g. 412" placeholderTextColor={p.muted} maxLength={12} accessibilityLabel="Room number" style={input(!!errors.roomNumber)} />
             {fieldError('roomNumber')}
           </View>
         </View>
         <Text style={[st.subLabel, { color: p.sub, marginTop: 12 }]}>Mobile number</Text>
-        <TextInput value={contactPhone} onChangeText={(v) => setContactPhone(v.replace(/[^0-9+]/g, ''))} placeholder="10-digit mobile number" placeholderTextColor={p.muted} keyboardType="phone-pad" maxLength={13} accessibilityLabel="Mobile number" style={input(!!errors.contactPhone)} />
+        <TextInput {...caret} value={contactPhone} onChangeText={(v) => setContactPhone(v.replace(/[^0-9+]/g, ''))} placeholder="10-digit mobile number" placeholderTextColor={p.muted} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={13} accessibilityLabel="Mobile number" style={input(!!errors.contactPhone)} />
         {errors.contactPhone ? fieldError('contactPhone') : (
           <Text style={[st.helper, { color: p.sub, marginTop: 6 }]}>The {PARTNER_NOUN[family]} calls this number before the {form.visitNoun}.</Text>
         )}
       </Section>
 
       <Section p={p} title={family === 'tailoring' ? 'Any special instructions? (optional)' : family === 'repairs' ? 'Additional details (optional)' : form.notes.label}>
-        <TextInput value={notes} onChangeText={setNotes} placeholder={form.notes.placeholder} placeholderTextColor={p.muted} maxLength={300} multiline accessibilityLabel={form.notes.label} style={input(false, true)} />
+        <TextInput {...caret} value={notes} onChangeText={setNotes} placeholder={form.notes.placeholder} placeholderTextColor={p.muted} maxLength={300} multiline accessibilityLabel={form.notes.label} style={input(false, true)} />
       </Section>
 
-      <View style={[st.card, { backgroundColor: p.card }, p.shadow]}>
+      <View style={[st.card, { backgroundColor: p.card, borderWidth: 1, borderColor: hexAlpha(p.accent, 0.24) }, p.shadow]}>
         <View style={st.estimateRow}>
           <View style={[st.estimateIcon, { backgroundColor: p.tint }]}><Ionicons name="receipt-outline" size={18} color={p.accent} /></View>
           <View style={{ flex: 1 }}>
@@ -1135,7 +1219,7 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
       </View>
 
       {form.notice ? (
-        <View style={[st.notice, { backgroundColor: p.warnBg }]}>
+        <View style={[st.notice, { backgroundColor: p.warnBg, borderColor: hexAlpha(p.warn, 0.28) }]} accessible accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={18} color={p.warn} />
           <Text style={[st.howText, { color: p.text }]}>{form.notice}</Text>
         </View>
@@ -1167,34 +1251,34 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
     return (
       <View style={{ alignItems: 'stretch' }}>
         <View style={{ alignItems: 'center', marginTop: 8, marginBottom: 20 }}>
-          <View style={[st.successHalo, { backgroundColor: p.tint }]}>
+          <View style={[st.successHalo, { backgroundColor: p.tint, borderColor: hexAlpha(p.accent, 0.18) }]}>
             <View style={[st.successDot, { backgroundColor: p.button }]}>
               <Ionicons name="checkmark" size={40} color="#FFFFFF" />
             </View>
           </View>
           <Text style={[st.h1, { color: p.text, textAlign: 'center', marginTop: 18 }]} accessibilityRole="header">{SUCCESS_TITLE[family]}</Text>
           <Text style={[st.h1Sub, { color: p.sub, textAlign: 'center', maxWidth: 320 }]}>
-            The {PARTNER_NOUN[family]} will call you on {result.phone} to confirm the time and the final price.
+            The {PARTNER_NOUN[family]} will call you on <Text style={{ color: p.text, fontWeight: '700' }}>{result.phone}</Text> to confirm the time and the final price.
           </Text>
         </View>
         <View style={[st.card, { backgroundColor: p.card, paddingVertical: 6 }, p.shadow]}>
           {rows.map(([k, v], i) => (
             <View key={k} style={[st.kv, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.line }]}>
               <Text style={[st.kvKey, { color: p.sub }]}>{k}</Text>
-              <Text style={[st.kvVal, { color: k === 'Booking ID' ? p.accent : p.text }]} numberOfLines={2}>{v}</Text>
+              <Text style={[st.kvVal, { color: k === 'Booking ID' ? p.accent : p.text }, k === 'Booking ID' && { letterSpacing: 0.6 }]} numberOfLines={2} selectable={k === 'Booking ID'}>{v}</Text>
             </View>
           ))}
         </View>
-        <PressScale accessibilityRole="button" accessibilityLabel="Track booking"
+        <PressScale accessibilityRole="button" accessibilityLabel="Track booking" haptic
           onPress={() => { onClose(); if (id) router.push(`/service-booking/${id}` as any); }}
-          style={[st.cta, { backgroundColor: p.button, marginTop: 8 }]}>
+          style={[st.cta, { backgroundColor: p.button, marginTop: 8 }, p.shadow]}>
           <Ionicons name="navigate-outline" size={18} color="#FFFFFF" />
           <Text style={st.ctaText}>Track booking</Text>
         </PressScale>
-        <PressScale accessibilityRole="button" accessibilityLabel="View my orders"
+        <PressScale accessibilityRole="button" accessibilityLabel="View my service bookings"
           onPress={() => { onClose(); router.push({ pathname: '/(tabs)/orders', params: { segment: 'services', bookingId: id } } as any); }}
           style={[st.cta, st.ctaOutline, { borderColor: p.accent, marginTop: 10 }]}>
-          <Text style={[st.ctaText, { color: p.accent }]}>View my orders</Text>
+          <Text style={[st.ctaText, { color: p.accent }]}>View my bookings</Text>
         </PressScale>
         <PressScale accessibilityRole="button" accessibilityLabel="Back to home"
           onPress={() => { onClose(); router.navigate('/(tabs)' as any); }} style={[st.textBtn, { alignSelf: 'center', marginTop: 6 }]}>
@@ -1224,13 +1308,15 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={back}>
       <View style={[st.screen, { backgroundColor: p.page }]}>
         <View style={[st.header, { paddingTop: Math.max(insets.top, 12) + 4, backgroundColor: p.page }]}>
-          <PressScale onPress={back} style={st.iconBtn} accessibilityRole="button"
-            accessibilityLabel={step === 'success' ? 'Close' : 'Back'}>
+          <PressScale onPress={back} style={st.iconBtn} accessibilityRole="button" hitSlop={6}
+            accessibilityLabel={step === 'success' ? 'Close' : stack.length > 1 ? 'Back to the previous step' : 'Close booking'}>
             <Ionicons name={step === 'success' ? 'close' : 'arrow-back'} size={24} color={p.text} />
           </PressScale>
-          <Text style={[st.headerTitle, { color: p.text }]} numberOfLines={1}>{headerTitle}</Text>
+          <Text style={[st.headerTitle, { color: p.text }]} numberOfLines={1} accessibilityRole="header">{headerTitle}</Text>
           {stepIndex >= 0 && step !== 'success' ? (
-            <Text style={[st.stepCount, { color: p.sub }]}>{`Step ${stepIndex + 1} of ${plan.length}`}</Text>
+            <View style={[st.stepPill, { backgroundColor: p.tint }]} accessible accessibilityLabel={`Step ${stepIndex + 1} of ${plan.length}`}>
+              <Text style={[st.stepCount, { color: p.accent }]}>{`${stepIndex + 1}/${plan.length}`}</Text>
+            </View>
           ) : <View style={{ width: 44 }} />}
         </View>
         {stepIndex >= 0 && step !== 'success' ? (
@@ -1253,14 +1339,17 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
           {step === 'details' || step === 'booking' ? (
             <View style={[st.footer, { backgroundColor: p.card, borderTopColor: p.line, paddingBottom: Math.max(insets.bottom, 12) }]}>
               {errorCount > 0 ? (
-                <Text style={[st.error, { color: p.error, textAlign: 'center', marginTop: 0, marginBottom: 8 }]} accessibilityLiveRegion="polite">
-                  {errorCount === 1 ? 'Fix the highlighted field to continue.' : `Fix the ${errorCount} highlighted fields to continue.`}
-                </Text>
+                <View style={[st.errorRow, { justifyContent: 'center', marginTop: 0, marginBottom: 8 }]}>
+                  <Ionicons name="alert-circle" size={14} color={p.error} style={{ marginTop: 1 }} />
+                  <Text style={[st.error, { color: p.error, marginTop: 0 }]} accessibilityLiveRegion="polite">
+                    {errorCount === 1 ? 'Fix the highlighted field to continue.' : `Fix the ${errorCount} highlighted fields to continue.`}
+                  </Text>
+                </View>
               ) : null}
               <View style={st.footerRow}>
                 <View style={{ marginRight: 14 }}>
                   <Text style={[st.footerLabel, { color: p.sub }]}>{form.pricing.kind === 'fixed' && form.priceLabel === 'Starting price' ? 'Price' : form.priceLabel}</Text>
-                  <Text style={[st.footerPrice, { color: p.text }]}>{footerPrice}</Text>
+                  <Text style={[st.footerPrice, { color: p.text }]} accessibilityLiveRegion="polite">{footerPrice}</Text>
                 </View>
                 <PressScale
                   onPress={step === 'details' ? continueFromDetails : submit}
@@ -1268,7 +1357,8 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
                   accessibilityRole="button"
                   accessibilityState={{ disabled: submitting, busy: submitting }}
                   accessibilityLabel={step === 'booking' ? `Confirm booking, ${footerPrice}` : ctaLabel}
-                  style={[st.cta, { flex: 1, backgroundColor: p.button, opacity: submitting ? 0.8 : 1 }]}
+                  haptic={!submitting}
+                  style={[st.cta, { flex: 1, backgroundColor: p.button, opacity: submitting ? 0.8 : 1 }, !submitting && p.shadow]}
                 >
                   {submitting ? <ActivityIndicator color="#FFFFFF" size="small" /> : (
                     <>
@@ -1290,8 +1380,13 @@ export default function ServiceBookingSheet({ visible, item, shelfId, shelfTitle
 
 function Section({ p, title, helper, children, invalid, onLayout }: { p: ServicePalette; title?: string; helper?: string; children?: React.ReactNode; invalid?: boolean; onLayout?: (e: LayoutChangeEvent) => void }) {
   return (
-    <View onLayout={onLayout} style={[st.card, { backgroundColor: p.card }, p.shadow, invalid && { borderWidth: 1, borderColor: p.error }]}>
-      {title ? <Text style={[st.cardTitle, { color: p.text }]}>{title}</Text> : null}
+    <View onLayout={onLayout} style={[st.card, { backgroundColor: p.card }, p.shadow, invalid && { borderWidth: 1.5, borderColor: p.error }]}>
+      {title ? (
+        <View style={st.cardHead}>
+          <View style={[st.cardBar, { backgroundColor: invalid ? p.error : p.accent }]} />
+          <Text style={[st.cardTitle, { color: p.text, flex: 1 }]} accessibilityRole="header">{title}</Text>
+        </View>
+      ) : null}
       {helper ? <Text style={[st.helper, { color: p.sub, marginBottom: 2 }]}>{helper}</Text> : null}
       <View style={title || helper ? { marginTop: 12 } : undefined}>{children}</View>
     </View>
@@ -1334,25 +1429,30 @@ const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 10, gap: 4 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  stepCount: { fontSize: 12, fontWeight: '600', minWidth: 44, textAlign: 'right', paddingRight: 10 },
+  stepCount: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  stepPill: { minWidth: 40, height: 26, borderRadius: 13, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   progress: { height: 3, marginHorizontal: 16, borderRadius: 2, overflow: 'hidden' },
   progressBar: { height: 3, borderRadius: 2 },
   body: { padding: 16, paddingTop: 18, width: '100%', maxWidth: 640, alignSelf: 'center' },
   h1: { fontSize: 22, fontWeight: '800', lineHeight: 28, letterSpacing: -0.2 },
+  h1Bar: { width: 28, height: 4, borderRadius: 2, marginBottom: 10 },
   h1Sub: { fontSize: 14, lineHeight: 20, marginTop: 4 },
   h2: { fontSize: 19, fontWeight: '800', lineHeight: 24, marginTop: 2 },
   kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
   card: { borderRadius: 18, padding: 16, marginBottom: 12 },
   cardTitle: { fontSize: 15, fontWeight: '700' },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardBar: { width: 4, height: 16, borderRadius: 2 },
   helper: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   subLabel: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
   error: { fontSize: 13, fontWeight: '600', marginTop: 8 },
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 8 },
   // device / issue / list
   deviceCard: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 20, padding: 16, marginBottom: 12, minHeight: 112 },
   deviceArt: { width: 80, height: 80, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   deviceTitle: { fontSize: 17, fontWeight: '800' },
   chevCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  trust: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 14, marginTop: 8 },
+  trust: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 14, marginTop: 8, borderWidth: 1 },
   trustText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   listCard: { borderRadius: 18, paddingHorizontal: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 72 },
@@ -1362,22 +1462,24 @@ const st = StyleSheet.create({
   rowPrice: { fontSize: 14, fontWeight: '800' },
   rowPriceNote: { fontSize: 11, fontWeight: '600', marginTop: 1 },
   groupLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8, marginLeft: 4 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, marginLeft: 4 },
   footnote: { fontSize: 12, lineHeight: 17, marginTop: 12, marginHorizontal: 4 },
   // summary
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   summaryArt: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   heroImg: { width: '100%', height: 180 },
   priceLine: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  bigPrice: { fontSize: 20, fontWeight: '800' },
+  bigPrice: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   pillText: { fontSize: 12, fontWeight: '700' },
   textBtn: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  how: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 14, padding: 12, marginBottom: 12 },
-  howText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '500' },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 14, padding: 12, marginBottom: 12 },
+  editPill: { minHeight: 32, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  how: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 14, padding: 12, marginBottom: 12, borderWidth: 1 },
+  howText: { flex: 1, fontSize: 13, lineHeight: 18.5, fontWeight: '500' },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 14, padding: 12, marginBottom: 12, borderWidth: 1 },
   // options
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, justifyContent: 'center' },
+  chip: { minHeight: 44, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, justifyContent: 'center' },
   chipText: { fontSize: 14, fontWeight: '600' },
   optRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8 },
   optText: { flex: 1, fontSize: 15, fontWeight: '500' },
@@ -1399,10 +1501,10 @@ const st = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  stepBtn: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  stepValue: { fontSize: 20, fontWeight: '800', minWidth: 36, textAlign: 'center' },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontSize: 20, fontWeight: '800', minWidth: 36, textAlign: 'center', fontVariant: ['tabular-nums'] },
   // files
-  dropZone: { minHeight: 96, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
+  dropZone: { minHeight: 104, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, padding: 10 },
   thumb: { width: 52, height: 52, borderRadius: 10, backgroundColor: '#00000010' },
   docThumb: { alignItems: 'center', justifyContent: 'center' },
@@ -1413,16 +1515,18 @@ const st = StyleSheet.create({
   handoverRow: { flexDirection: 'row', gap: 10 },
   handover: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, borderRadius: 14, borderWidth: 1.5, paddingHorizontal: 12 },
   handoverText: { flex: 1, fontSize: 14, fontWeight: '700' },
-  dayChip: { minWidth: 88, minHeight: 60, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 14 },
+  dayChip: { minWidth: 88, minHeight: 60, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 14 },
   dayTop: { fontSize: 14, fontWeight: '800' },
   dayBottom: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   timeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  timeChip: { width: '48.5%', minHeight: 46, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  timeChip: { width: '48.5%', minHeight: 46, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, flexDirection: 'row', gap: 6 },
   timeText: { fontSize: 14, fontWeight: '700' },
+  ownChip: { minWidth: 64, minHeight: 44, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  ownConfirm: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
   estimateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   estimateIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   // success
-  successHalo: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center' },
+  successHalo: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center', borderWidth: 8 },
   successDot: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
   kv: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12, gap: 12 },
   kvKey: { width: 112, fontSize: 13, fontWeight: '600' },
@@ -1431,7 +1535,7 @@ const st = StyleSheet.create({
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 12 },
   footerRow: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 640, alignSelf: 'center' },
   footerLabel: { fontSize: 12, fontWeight: '600' },
-  footerPrice: { fontSize: 18, fontWeight: '800' },
+  footerPrice: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   cta: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, flexDirection: 'row', gap: 8 },
   ctaOutline: { backgroundColor: 'transparent', borderWidth: 1.5 },
   ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },

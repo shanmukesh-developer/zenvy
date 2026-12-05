@@ -2,7 +2,8 @@
 // the last step sends it for admin review. Photos / documents go through the campus media upload
 // (documents are private: only you and Zenvy admins can see them).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Platform, ActivityIndicator, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Platform, Image } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 import { formatINR } from '../../utils/format';

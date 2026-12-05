@@ -2,7 +2,8 @@
 // first, 20 per page). Each row: what it was (label), +/- amount in green / red, date, the balance right
 // after it, and a link to the order / booking / registration it belongs to. Real server data only.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, Platform } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, readJson, NETWORK_ERROR_MESSAGE } from '../utils/auth';
 import { ENDPOINTS } from '../constants/api';
-import { formatINR, formatISTDateTime } from '../utils/format';
+import { formatINR, formatISTDateTime, formatISTDate } from '../utils/format';
 import { useTopInset } from '../utils/useTopInset';
 import { STATUS, shadow as othersShadow } from '../modules/others/othersTheme';
 import { useDietLight } from '../components/local/dietLightTheme';
@@ -33,6 +34,15 @@ const PAGE = 20;
 
 const inr = (n: number) => formatINR(Math.abs(Number(n) || 0));
 const when = (iso: string) => formatISTDateTime(iso, { year: true });
+
+// "Today" / "Yesterday" / "12 Nov 2026" headings, so a long history reads by day (India time).
+const dayLabel = (iso: string) => {
+  const day = formatISTDate(iso, { year: true });
+  if (!day) return '';
+  if (day === formatISTDate(new Date(), { year: true })) return 'Today';
+  if (day === formatISTDate(new Date(Date.now() - 86400000), { year: true })) return 'Yesterday';
+  return day;
+};
 
 // Server-supplied links are only followed when they point at a screen the app has.
 const ALLOWED_LINK_PREFIXES = ['/tracking/', '/campus-events/', '/rentals/', '/auto-ride/', '/pg/', '/mega-basket', '/wallet-history', '/rewards', '/(tabs)'];
@@ -99,7 +109,7 @@ export default function WalletHistoryScreen() {
     heroA: fill,
     heroB: isDark ? mixHex(d.acc, '#000000', 0.6) : mixHex(d.acc, '#000000', 0.22),
     card: d.card,
-    hair: 'transparent',
+    hair: isDark ? d.edge : d.line,
     bg: d.page,
   };
   // Credit / debit in contrast-safe green and red (WCAG AA on white and on dark cards).
@@ -112,8 +122,11 @@ export default function WalletHistoryScreen() {
   const renderItem = ({ item, index }: { item: WalletTx; index: number }) => {
     const credit = item.amount >= 0;
     const link = safeLink(item.ref && item.ref.link);
+    const day = dayLabel(item.createdAt);
+    const showDay = !!day && (index === 0 || dayLabel(rows[index - 1]?.createdAt) !== day);
     return (
       <FadeInUp index={index}>
+      {showDay ? <Text style={[s.dayHead, { color: colors.textSecondary }]} accessibilityRole="header">{day}</Text> : null}
       <View style={[s.row, shadow, { backgroundColor: dp.card, borderColor: dp.hair }]} accessible accessibilityLabel={`${item.label}, ${credit ? 'added' : 'paid'} ${inr(item.amount)}, ${when(item.createdAt)}, balance after ${inr(item.balanceAfter)}`}>
         <View style={[s.badge, { backgroundColor: credit ? stt.successTint : stt.errorTint }]}>
           <Ionicons name={credit ? 'arrow-down' : 'arrow-up'} size={18} color={credit ? GREEN : RED} />
@@ -121,18 +134,20 @@ export default function WalletHistoryScreen() {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[s.label, { color: colors.text }]} numberOfLines={2}>{item.label}</Text>
           <Text style={[s.meta, { color: colors.textSecondary }]}>{when(item.createdAt)}</Text>
-          {item.note ? <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={2}>{item.note}</Text> : null}
+          {item.note ? <Text style={[s.meta, { color: colors.textSecondary, fontStyle: 'italic' }]} numberOfLines={2}>{item.note}</Text> : null}
           {item.ref && item.ref.label ? (
             link ? (
-              <PressScale onPress={() => router.push(link as any)} accessibilityRole="link" hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
-                <Text style={[s.link, { color: dp.ink }]}>{item.ref.label} ›</Text>
+              <PressScale style={[s.linkPill, { backgroundColor: dp.tint }]} onPress={() => router.push(link as any)} accessibilityRole="link" accessibilityLabel={`Open ${item.ref.label}`} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+                <Text style={[s.link, { color: dp.ink }]} numberOfLines={1}>{item.ref.label}</Text>
+                <Ionicons name="chevron-forward" size={12} color={dp.ink} />
               </PressScale>
-            ) : <Text style={[s.meta, { color: colors.textSecondary }]}>{item.ref.label}</Text>
+            ) : <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={1}>{item.ref.label}</Text>
           ) : null}
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
+        <View style={s.amountCol}>
           <Text style={[s.amount, { color: credit ? GREEN : RED }]}>{credit ? '+' : '−'}{inr(item.amount)}</Text>
-          <Text style={[s.meta, { color: colors.textSecondary }]}>Balance {inr(item.balanceAfter)}</Text>
+          <Text style={[s.kind, { color: credit ? GREEN : RED }]}>{credit ? 'Added' : 'Paid'}</Text>
+          <Text style={[s.meta, s.tabular, { color: colors.textSecondary }]}>Bal. {inr(item.balanceAfter)}</Text>
         </View>
       </View>
       </FadeInUp>
@@ -141,30 +156,70 @@ export default function WalletHistoryScreen() {
 
   const header = (
     <View>
-      <LinearGradient colors={[dp.heroA, dp.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <View style={s.heroIcon}>
-          <Ionicons name="wallet-outline" size={22} color="#FFFFFF" />
+      <LinearGradient colors={[dp.heroA, dp.heroB]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, shadow]}>
+        <View style={s.heroTop}>
+          <View style={s.heroIcon}>
+            <Ionicons name="wallet-outline" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.heroLabel}>ZenWe Wallet balance</Text>
+            <Text
+              style={s.heroValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              accessibilityLabel={shownBalance !== null ? `Balance ${inr(shownBalance)}` : 'Balance not available'}
+            >
+              {shownBalance !== null ? inr(shownBalance) : '—'}
+            </Text>
+          </View>
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.heroLabel}>Wallet balance</Text>
-          <Text style={s.heroValue}>{shownBalance !== null ? inr(shownBalance) : '—'}</Text>
+        <View style={s.heroPillRow}>
+          <View style={s.heroPill}>
+            <Ionicons name="lock-closed-outline" size={11} color="#FFFFFF" />
+            <Text style={s.heroPillText}>Order credit only</Text>
+          </View>
+          <View style={s.heroPill}>
+            <Ionicons name="return-down-back-outline" size={11} color="#FFFFFF" />
+            <Text style={s.heroPillText}>Refunds land here</Text>
+          </View>
         </View>
       </LinearGradient>
       <View style={[s.note, { backgroundColor: dp.tint }]}>
         <Ionicons name="information-circle-outline" size={18} color={dp.ink} />
         <Text style={[s.noteText, { color: colors.text }]}>Your wallet is credit for orders: refunds land here and wallet payments leave from here. It cannot be withdrawn or sent to others.</Text>
       </View>
-      <Text style={[s.section, { color: colors.text }]}>Recent activity</Text>
+      <View style={s.sectionRow}>
+        <View style={[s.sectionBar, { backgroundColor: d.acc }]} />
+        <Text style={[s.section, { color: isDark ? colors.text : d.dk }]} accessibilityRole="header">Recent activity</Text>
+      </View>
     </View>
   );
+
+  const footer = loadingMore ? (
+    <ActivityIndicator color={dp.solid} style={{ marginTop: 12 }} accessibilityLabel="Loading more activity" />
+  ) : error ? (
+    <PressScale style={[s.footerRetry, { borderColor: RED }]} onPress={hasMore ? onEnd : onRefresh}accessibilityRole="button" accessibilityLabel={`${error} Try again`}>
+      <Ionicons name="refresh" size={14} color={RED} />
+      <Text style={[s.meta, { color: RED, marginTop: 0, fontWeight: '600' }]} numberOfLines={2}>{error} Tap to try again.</Text>
+    </PressScale>
+  ) : rows.length > 0 && !hasMore ? (
+    <View style={s.endRow}>
+      <View style={[s.endLine, { backgroundColor: dp.hair }]} />
+      <Text style={[s.endText, { color: colors.textSecondary }]}>That's all your wallet activity</Text>
+      <View style={[s.endLine, { backgroundColor: dp.hair }]} />
+    </View>
+  ) : null;
 
   return (
     <View style={[s.container, { paddingTop: topPad, backgroundColor: dp.bg }]}>
       <View style={s.header}>
         <PressScale style={[s.backBtn, shadow, { backgroundColor: dp.card, borderColor: dp.hair }]} onPress={goBack} accessibilityRole="button" accessibilityLabel="Back">
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </PressScale>
-        <Text style={[s.title, { color: colors.text }]} accessibilityRole="header">My wallet</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.kicker, { color: d.acc }]}>Refunds & payments</Text>
+          <Text style={[s.title, { color: colors.text }]} accessibilityRole="header">My wallet</Text>
+        </View>
       </View>
 
       {!user ? (
@@ -172,7 +227,7 @@ export default function WalletHistoryScreen() {
           <StateCard kind="signin" section="deals" title="Sign in to see your wallet" message="Your balance and every refund or payment show here." actionLabel="Sign in" onAction={() => router.push('/login' as any)} />
         </View>
       ) : loading ? (
-        <View style={s.stateWrap}><SkeletonList count={1} height={92} /><SkeletonList count={4} height={72} style={{ marginTop: 24 }} /></View>
+        <View style={s.stateWrap}><SkeletonList count={1} height={112} /><SkeletonList count={4} height={76} style={{ marginTop: 24 }} hint={false} /></View>
       ) : error && rows.length === 0 ? (
         <View style={s.stateWrap}>
           <StateCard kind="error" section="deals" title="Could not load your wallet" message={error} actionLabel="Try again"
@@ -183,18 +238,22 @@ export default function WalletHistoryScreen() {
           data={rows}
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48, gap: 12 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={dp.solid} />}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 48, gap: 10 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={dp.solid} colors={[dp.solid]} />}
           onEndReached={onEnd}
           onEndReachedThreshold={0.4}
           ListHeaderComponent={header}
           ListEmptyComponent={
             <View style={[s.empty, shadow, { backgroundColor: dp.card, borderColor: dp.hair }]}>
-              <Ionicons name="receipt-outline" size={22} color={dp.ink} />
-              <Text style={[s.meta, { color: colors.textSecondary, flex: 1, marginTop: 0 }]}>No wallet activity yet. Refunds and wallet payments will show here.</Text>
+              <View style={[s.emptyIcon, { backgroundColor: dp.tint }]}>
+                <Ionicons name="receipt-outline" size={24} color={dp.ink} />
+              </View>
+              <Text style={[s.emptyTitle, { color: colors.text }]}>No wallet activity yet</Text>
+              <Text style={[s.emptyText, { color: colors.textSecondary }]}>Refunds and wallet payments will show here.</Text>
             </View>
           }
-          ListFooterComponent={loadingMore ? <ActivityIndicator color={dp.solid} style={{ marginTop: 12 }} /> : error ? <Text style={[s.meta, { color: RED, textAlign: 'center' }]}>{error}</Text> : null}
+          ListFooterComponent={footer}
         />
       )}
     </View>
@@ -204,24 +263,40 @@ export default function WalletHistoryScreen() {
 const s = StyleSheet.create({
   container: { flex: 1, maxWidth: 600, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, gap: 12 },
-  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '800' },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, marginTop: 4 },
+  backBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
+  title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
+  hero: { padding: 18, borderRadius: 22, marginTop: 4 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '500' },
-  heroValue: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 2 },
+  heroLabel: { color: 'rgba(255,255,255,0.88)', fontSize: 13, fontWeight: '600' },
+  heroValue: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginTop: 2, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  heroPillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 },
+  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)' },
+  heroPillText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 14, marginTop: 12 },
-  noteText: { flex: 1, fontSize: 13, fontWeight: '400', lineHeight: 18 },
-  section: { fontSize: 17, fontWeight: '800', marginTop: 24, marginBottom: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  noteText: { flex: 1, fontSize: 13, fontWeight: '400', lineHeight: 19 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 24, marginBottom: 4 },
+  sectionBar: { width: 4, height: 18, borderRadius: 2 },
+  section: { fontSize: 17, fontWeight: '800' },
+  dayHead: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3, marginTop: 10, marginBottom: 8, marginLeft: 4 },
   stateWrap: { paddingHorizontal: 16, paddingTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1 },
   badge: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 14, fontWeight: '600' },
+  label: { fontSize: 14, fontWeight: '700', lineHeight: 19 },
   meta: { fontSize: 12, fontWeight: '400', marginTop: 2 },
-  link: { fontSize: 12, fontWeight: '600', marginTop: 4 },
-  amount: { fontSize: 15, fontWeight: '800' },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1 },
-  retry: { height: 44, paddingHorizontal: 24, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  retryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  linkPill: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, marginTop: 6 },
+  link: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  amountCol: { alignItems: 'flex-end', maxWidth: '38%' },
+  amount: { fontSize: 15.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  kind: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+  empty: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20, borderRadius: 18, borderWidth: 1 },
+  emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  emptyTitle: { fontSize: 15, fontWeight: '800' },
+  emptyText: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 },
+  footerRetry: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', marginTop: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
+  endRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
+  endLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  endText: { fontSize: 12, fontWeight: '600' },
 });

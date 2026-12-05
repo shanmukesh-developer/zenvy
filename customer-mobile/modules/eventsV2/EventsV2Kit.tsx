@@ -6,7 +6,8 @@
  *   Glass        dark glass card with a top highlight          Tag          small status pill (colour + words)
  */
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressScale, FadeInUp } from '../others/motion';
 import { BUTTON_ROLE } from '../../utils/pressRole';

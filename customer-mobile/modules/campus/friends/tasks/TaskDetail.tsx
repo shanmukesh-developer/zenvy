@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, RefreshControl, ActivityIndicator, Alert, Modal, StyleSheet, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl, Alert, Modal, StyleSheet, Pressable } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Image } from 'expo-image';
 import {
   MoreHorizontal,

@@ -8,13 +8,13 @@ import {
   TouchableOpacity,
   Dimensions,
   Platform,
-  ActivityIndicator,
   Alert,
   FlatList,
   Modal,
   TextInput,
   Share,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 // expo-image (memory + disk cache, downsampled CDN URLs) in place of react-native's Image
 import { CachedImage as Image } from '../../components/SafeImage';

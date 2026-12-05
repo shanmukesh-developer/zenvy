@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rankRelated } from '../../utils/relatedItems';
-import { View, Text, ScrollView, Platform, useWindowDimensions, Animated } from 'react-native';
+import { View, Text, ScrollView, Platform, useWindowDimensions, Animated, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PressScale, BounceOnChange } from '../../modules/others/motion';
@@ -58,6 +58,16 @@ type Props = {
   getImageUri: (uri?: string | null) => string | null;
 };
 
+/** Section title with the ZenWe 4 px brand bar (the Home / Groceries section signature). */
+function SecTitle({ text, color, bar, style }: { text: string; color: string; bar: string; style?: any }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }, style]}>
+      <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: bar }} />
+      <Text style={[s.secTitle, { color, marginBottom: 0, flex: 1 }]} accessibilityRole="header">{text}</Text>
+    </View>
+  );
+}
+
 export default function FoodV2ProductView(p: Props) {
   const { product, isDark } = p;
   const topPad = useTopInset(36, Platform.OS === 'web' ? 12 : 44);
@@ -84,6 +94,7 @@ export default function FoodV2ProductView(p: Props) {
     mint: FOOD.mint[m],
     mintInk: FOOD.mintInk[m],
     label: isDark ? '#A1A1AA' : '#748E99',
+    accent: isDark ? FOOD.off.dark : FOOD.primary,
   };
   const shadow = isDark ? { borderWidth: 1, borderColor: FOOD.line.dark } : Platform.select<any>({
     web: { boxShadow: '0px 1px 2px rgba(16,40,30,0.05), 0px 4px 14px rgba(16,40,30,0.07)' },
@@ -291,18 +302,28 @@ export default function FoodV2ProductView(p: Props) {
               </View>
             )}
             {!!stock && <View style={[s.metaBar, { backgroundColor: c.line }]} />}
-            {!!stock && <Text style={[s.metaText, { color: stock.color, fontWeight: '500' }]}>{stock.text}</Text>}
+            {!!stock && (
+              <View style={s.metaItem}>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: stock.color }} />
+                <Text style={[s.metaText, { color: stock.color, fontWeight: '600' }]}>{stock.text}</Text>
+              </View>
+            )}
           </View>
 
           <View style={s.priceRow}>
-            <Text style={[s.price, { color: c.price, fontSize: 26, fontWeight: '600' }]}>{formatINR(unitPrice)}</Text>
-            {!!shownMrp && <Text style={[s.was, { color: c.was }]}>{formatINR(shownMrp, { paise: 'never' })}</Text>}
-            {!!shownOff && <Text style={[s.off, { color: c.off }]}>{shownOff}% off</Text>}
+            <Text style={[s.price, { color: c.price, fontSize: 26, fontWeight: '700', letterSpacing: -0.3 }]}>{formatINR(unitPrice)}</Text>
+            {!!shownMrp && <Text style={[s.was, { color: c.was }]} accessibilityLabel={`MRP ${formatINR(shownMrp, { paise: 'never' })}`}>{formatINR(shownMrp, { paise: 'never' })}</Text>}
+            {/* % off as a soft green tag, so the saving reads at a glance next to the price. */}
+            {!!shownOff && (
+              <View style={[s.offTag, { backgroundColor: c.mint }]}>
+                <Text style={[s.off, { color: c.mintInk, fontSize: 13 }]}>{shownOff}% off</Text>
+              </View>
+            )}
           </View>
 
           <View style={[s.metaItem, { marginTop: 8 }]}>
             <Icon name="truck" size={14} color={c.slate} />
-            <Text style={[s.deliver, { color: c.slate, flex: 1 }]}>{storeShut && slotOrder && slotLabel ? `Next delivery: ${slotLabel}` : p.store?.time ? `Delivered in about ${p.store.time}` : 'Delivered to your hostel'} · Cash or Wallet</Text>
+            <Text style={[s.deliver, { color: c.slate, flex: 1 }]}>{storeShut && slotOrder && slotLabel ? `Next delivery: ${slotLabel}` : p.store?.time ? `Delivered in about ${p.store.time}` : 'Delivered to your hostel'} · Pay by cash or Wallet</Text>
           </View>
           {/* The fee is set on the server and can change with offers or Elite, so it is never guessed here. */}
           <Text style={[s.deliver, { color: c.slate, marginTop: 4, marginLeft: 19 }]}>Delivery fee shown in basket</Text>
@@ -325,11 +346,11 @@ export default function FoodV2ProductView(p: Props) {
           <View style={s.actionRow}>
             {canAdd && !customizable && (
               <View style={[s.stepper, { backgroundColor: c.mint }]}>
-                <PressScale style={s.stepBtn} onPress={dec} disabled={inCart === 0 && pickQty <= 1} accessibilityRole={BUTTON_ROLE} accessibilityLabel={inCart > 0 ? 'Remove one' : 'One less'}>
-                  <Icon name="remove" size={20} color={inCart === 0 && pickQty <= 1 ? c.was : c.mintInk} />
+                <PressScale style={s.stepBtn} scaleTo={0.9} onPress={dec} disabled={inCart === 0 && pickQty <= 1} accessibilityRole={BUTTON_ROLE} accessibilityState={{ disabled: inCart === 0 && pickQty <= 1 }} accessibilityLabel={inCart > 0 ? (inCart === 1 ? 'Remove from basket' : `Remove one. ${inCart} in basket`) : `One less. Quantity ${pickQty}`}>
+                  <Icon name={inCart === 1 ? 'trash' : 'remove'} size={inCart === 1 ? 18 : 20} color={inCart === 0 && pickQty <= 1 ? c.was : c.mintInk} />
                 </PressScale>
-                <BounceOnChange value={qtyShown}><Text style={[s.stepQty, { color: c.title }]}>{qtyShown}</Text></BounceOnChange>
-                <PressScale style={s.stepBtn} onPress={inc} disabled={qtyShown >= MAX_QTY} accessibilityRole={BUTTON_ROLE} accessibilityLabel={inCart > 0 ? 'Add one more' : 'One more'}>
+                <BounceOnChange value={qtyShown}><Text style={[s.stepQty, { color: c.title }]} accessibilityLiveRegion="polite">{qtyShown}</Text></BounceOnChange>
+                <PressScale style={s.stepBtn} scaleTo={0.9} onPress={inc} disabled={qtyShown >= MAX_QTY} accessibilityRole={BUTTON_ROLE} accessibilityState={{ disabled: qtyShown >= MAX_QTY }} accessibilityLabel={inCart > 0 ? `Add one more. ${inCart} in basket` : `One more. Quantity ${pickQty}`}>
                   <Icon name="add" size={20} color={qtyShown >= MAX_QTY ? c.was : c.mintInk} />
                 </PressScale>
               </View>
@@ -340,12 +361,18 @@ export default function FoodV2ProductView(p: Props) {
               </View>
             ) : inCart > 0 ? (
               <PressScale style={[s.cta, { backgroundColor: FOOD.cta }]} onPress={p.onOpenBasket} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`View basket, ${plural(inCart, 'item')} of this product`}>
+                <Icon name="checkmark-circle" size={17} color="#FFFFFF" />
                 <Text style={s.ctaText}>View basket</Text>
                 <Icon name="arrow-forward" size={17} color="#FFFFFF" />
               </PressScale>
             ) : (
-              <PressScale style={[s.cta, { backgroundColor: missing ? (isDark ? '#3F3F46' : '#9CA3AF') : FOOD.cta }]} onPress={add} disabled={!!missing} accessibilityRole={BUTTON_ROLE}>
-                <Text style={s.ctaText}>{missing || (customizable ? 'Customise and add' : 'Add to basket')}</Text>
+              <PressScale style={[s.cta, { backgroundColor: missing ? (isDark ? '#3F3F46' : '#9CA3AF') : FOOD.cta }]} onPress={add} disabled={!!missing} accessibilityRole={BUTTON_ROLE} accessibilityState={{ disabled: !!missing }}
+                accessibilityLabel={missing || (customizable ? 'Customise and add' : `Add ${pickQty} to basket, ${formatINR(Number(unitPrice) * pickQty)}`)}>
+                <Text style={s.ctaText} numberOfLines={1}>{missing || (customizable ? 'Customise and add' : 'Add to basket')}</Text>
+                {/* The line total for the chosen quantity (unit price x quantity); fees are added in the basket. */}
+                {!missing && !customizable && isAmount(unitPrice) && (
+                  <View style={s.ctaPrice}><Text style={s.ctaPriceText}>{formatINR(Number(unitPrice) * pickQty)}</Text></View>
+                )}
               </PressScale>
             )}
           </View>
@@ -353,15 +380,15 @@ export default function FoodV2ProductView(p: Props) {
 
         {/* ── Product details ── */}
         <View style={[s.section, { borderTopColor: c.line }]}>
-          <Text style={[s.secTitle, { color: c.title }]}>Product details</Text>
+          <SecTitle text="Product details" color={c.title} bar={c.accent} />
           {/* The admin's own layout (headings, lists, "Label: value" lines) when the text has line breaks. */}
           {product.description && isStructured(String(product.description))
             ? <FormattedDescription text={String(product.description)} color={c.slate} strong={c.title} />
             : !!description && <Text style={[s.desc, { color: c.slate }]}>{description}</Text>}
           {detailRows.length > 0 && (
             <View style={[s.table, { borderTopColor: c.line }]}>
-              {detailRows.map(([label, value]) => (
-                <View key={label} style={s.tRow}>
+              {detailRows.map(([label, value], i) => (
+                <View key={label} style={[s.tRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                   <Text style={[s.tLabel, { color: c.label }]}>{label}</Text>
                   <Text style={[s.tValue, { color: c.name }]}>{value}</Text>
                 </View>
@@ -379,9 +406,9 @@ export default function FoodV2ProductView(p: Props) {
 
         {extraRows.length > 0 && (
           <View style={[s.section, { borderTopColor: c.line }]}>
-            <Text style={[s.secTitle, { color: c.title }]}>More information</Text>
-            {extraRows.map(r => (
-              <View key={r.label} style={s.tRow}>
+            <SecTitle text="More information" color={c.title} bar={c.accent} />
+            {extraRows.map((r, i) => (
+              <View key={r.label} style={[s.tRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                 <Text style={[s.tLabel, { color: c.label }]}>{r.label}</Text>
                 <Text style={[s.tValue, { color: c.name }]}>{r.value}</Text>
               </View>
@@ -392,7 +419,7 @@ export default function FoodV2ProductView(p: Props) {
         {/* ── You may also like (same store) ── */}
         {related.length > 0 && (
           <View style={{ marginTop: 20 }}>
-            <Text style={[s.secTitle, { color: c.title, paddingHorizontal: 20 }]}>You may also like</Text>
+            <SecTitle text="You may also like" color={c.title} bar={c.accent} style={{ paddingHorizontal: 20 }} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.moreRail}>
               {related.map((rel: any) => {
                 const relId = String(rel.id || rel._id);
@@ -403,13 +430,14 @@ export default function FoodV2ProductView(p: Props) {
                 const relSaved = savedIds.includes(relId);
                 return (
                   <View key={relId} style={[s.moreCard, shadow, { width: relCardW, backgroundColor: c.card }]}>
-                    <PressScale style={[s.morePlate, { backgroundColor: isDark ? FOOD.plate.dark : FOOD.plate.light }]} onPress={() => p.onOpenProduct(relId)} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${rel.name}. Open details`}>
-                      <Image source={{ uri: relImg }} style={s.moreImg} resizeMode="contain" />
+                    <PressScale style={[s.morePlate, { backgroundColor: isDark ? FOOD.plate.dark : FOOD.plate.light }]} onPress={() => p.onOpenProduct(relId)} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${rel.name}${isAmount(rel.price) ? `, ${formatINR(rel.price)}` : ''}${relOff > 0 ? `, ${relOff}% off` : ''}. Open details`}>
+                      <Image source={{ uri: relImg }} style={s.moreImg} resizeMode="contain" accessibilityElementsHidden />
                     </PressScale>
                     <PressScale style={s.moreHeart} onPress={() => toggleRelatedSaved(rel, relId, relImg)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={relSaved ? `Remove ${rel.name} from saved items` : `Save ${rel.name}`}>
                       <Icon name={relSaved ? 'heart' : 'heart-outline'} size={18} color={relSaved ? FOOD.primary : c.slate} />
                     </PressScale>
                     <Text style={[s.moreName, { color: c.name }]} numberOfLines={2}>{rel.name}</Text>
+                    <Text style={[s.moreWeight, { color: c.slate }]} numberOfLines={1}>{rel.weight ? String(rel.weight) : ' '}</Text>
                     <View style={s.morePriceRow}>
                       {isAmount(rel.price) && <Text style={[s.morePrice, { color: c.price }]}>{formatINR(rel.price)}</Text>}
                       {relOff > 0 && <Text style={[s.moreOff, { color: c.off }]}>{relOff}% off</Text>}
@@ -453,7 +481,7 @@ export default function FoodV2ProductView(p: Props) {
         <View style={[s.section, { borderTopColor: c.line, marginTop: 20 }]}>
           <View style={s.revHead}>
             <View style={{ flex: 1 }}>
-              <Text style={[s.secTitle, { color: c.title, marginBottom: 2 }]}>Ratings and reviews</Text>
+              <SecTitle text="Ratings and reviews" color={c.title} bar={c.accent} style={{ marginBottom: 4 }} />
               {hasRating ? (
                 <View style={s.metaItem}>
                   <Icon name="star" size={14} color={FOOD.primary} />
@@ -466,7 +494,7 @@ export default function FoodV2ProductView(p: Props) {
                 </View>
               )}
             </View>
-            <PressScale style={[s.rateBtn, { borderColor: FOOD.primary }]} onPress={p.onRate} accessibilityRole={BUTTON_ROLE}>
+            <PressScale style={[s.rateBtn, { borderColor: isDark ? 'rgba(127,220,163,0.5)' : FOOD.primary }]} onPress={p.onRate} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Rate ${product.name}`}>
               <Text style={[s.rateBtnText, { color: isDark ? FOOD.off.dark : FOOD.primary }]}>Rate this item</Text>
             </PressScale>
           </View>

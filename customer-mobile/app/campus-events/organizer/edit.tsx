@@ -5,7 +5,8 @@
 // cancellation policy, entry window, waitlist + approval. Saves as a DRAFT; on a live event only changed fields are
 // sent (cosmetic ones apply at once, material ones go to admin review). Slots are managed on the event page.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Alert, TouchableOpacity, ActivityIndicator, BackHandler } from 'react-native';
+import { View, Text, ScrollView, Alert, TouchableOpacity, BackHandler } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';

@@ -27,6 +27,7 @@ import { useFoodV2 } from './useFoodV2';
 import { PulseBlock } from './FoodV2Motion';
 import { Icon } from './FoodV2Icons';
 import { BUTTON_ROLE } from '../../utils/pressRole';
+import { STATUS } from '../others/othersTheme';
 
 export function useFoodV2States() {
   const { router, isDark, m, topPad, winW, pageW, conn, cart, addToCart, updateQuantity, clearCart, mounted, c, shadow, greenGlow, stack, setStack, route, push, pop, homeKey, setHomeKey, reset, demo, setDemo, savedSheet, setSavedSheet, savedSample, setSavedSample, catalogue, setCatalogue, status, setStatus, storeHours, setStoreHours, fromNet, fetchCatalogue, saved, setSaved, loadSaved, savedIds, persistSaved, toggleSaved, qtyOf, closedLabel, addProduct, decProduct, storeIds, shopLines, shopCount, shopTotal, cartCount, query, setQuery, chip, setChip, chipsOpen, setChipsOpen, aisle, setAisle, savedChip, setSavedChip, openListing, openProduct, inStock, closedShare, allClosed, someClosed, earliestOpen, hasShelf, dealShelf, topDeal, fromPrice, upTo, failKind, forcedFail, isLoading, isFailed, isEmpty, sampleSaved, savedResolved, savedGroup, savedCounts, savedChips, clean, forceDark } = useFoodV2();
@@ -46,7 +47,7 @@ export function useFoodV2States() {
           </View>
         </View>
       ))}
-      <Text style={[s.loadText, { color: c.slate }]}>Loading products…</Text>
+      <Text style={[s.loadText, { color: c.slate }]} accessibilityLiveRegion="polite">Getting the shelves ready…</Text>
       <LoadingDots />
       <SlowLoadHint style={{ marginTop: 16, justifyContent: 'center' }} />
     </View>
@@ -54,20 +55,25 @@ export function useFoodV2States() {
 
   /** Offline / server starting / error card (utils/offlineStatus decides which). */
   const stateCard = (kind: 'offline' | 'waking' | 'error', onRetry: () => void) => {
+    // Same wording as the app-wide state cards (modules/others/motion StateCard).
     const copy = kind === 'offline'
-      ? { title: "You're offline", text: 'Check your internet connection and try again.' }
+      ? { title: 'You are offline', text: 'Check your internet connection and try again. Your basket is safe.' }
       : kind === 'waking'
-        ? { title: 'Server is starting…', text: 'Please wait a moment. This takes a few seconds the first time.' }
-        : { title: 'Something went wrong', text: "We couldn't load the products right now." };
+        ? { title: 'Waking the store up', text: 'The server is starting up. This takes a few seconds the first time.' }
+        : { title: 'Could not load the store', text: 'Something went wrong on our side. Try again in a moment.' };
+    const err = isDark ? STATUS.dark : STATUS.light;
     return (
-      <View style={[s.stateCard, { backgroundColor: c.card }]} accessibilityRole="summary">
-        {kind === 'offline' ? <Icon name="wifi-off" size={52} color={isDark ? '#A1A1AA' : '#3E5868'} />
-          : kind === 'waking' ? <Icon name="server" size={50} color={isDark ? '#A1A1AA' : '#5E7180'} />
-            : <Icon name="warning-outline" size={46} color="#E5484D" />}
+      <View style={[s.stateCard, { backgroundColor: c.card }, shadow]} accessibilityRole="summary" accessibilityLiveRegion="polite">
+        <View style={[s.stateIcon, { backgroundColor: kind === 'error' ? err.errorTint : c.soft }]}>
+          {kind === 'offline' ? <Icon name="wifi-off" size={36} color={isDark ? '#7FDCA3' : FOOD.primary} />
+            : kind === 'waking' ? <Icon name="server" size={34} color={isDark ? '#7FDCA3' : FOOD.primary} />
+              : <Icon name="warning-outline" size={34} color={err.error} />}
+        </View>
         <Text style={[s.stateTitle, { color: c.title }]} accessibilityRole="header">{copy.title}</Text>
         <Text style={[s.stateText, { color: c.slate }]}>{copy.text}</Text>
-        <PressScale style={[s.stateBtn, { backgroundColor: FOOD.cta }]} onPress={onRetry} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Retry">
-          <Text style={s.stateBtnText}>Retry</Text>
+        <PressScale style={[s.stateBtn, { backgroundColor: FOOD.cta, flexDirection: 'row', gap: 8 }, greenGlow]} onPress={onRetry} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Try again">
+          <Icon name="refresh" size={17} color="#FFFFFF" strokeWidth={2} />
+          <Text style={s.stateBtnText}>Try again</Text>
         </PressScale>
       </View>
     );
@@ -76,8 +82,8 @@ export function useFoodV2States() {
   const stockingUp = () => (
     <LinearGradient colors={['#04391F', '#021A10']} style={s.stock}>
       <StorefrontArt width={Math.min(220, pageW - 120)} />
-      <Text style={s.stockTitle} accessibilityRole="header">The store is stocking up</Text>
-      <Text style={s.stockText}>Nothing here yet. New products are added often.</Text>
+      <Text style={s.stockTitle} accessibilityRole="header">ZenWe Grocery is stocking up</Text>
+      <Text style={s.stockText}>The shelves are being filled right now. New products are added often, so check back soon.</Text>
     </LinearGradient>
   );
 

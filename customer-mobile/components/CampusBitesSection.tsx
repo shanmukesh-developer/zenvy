@@ -19,6 +19,7 @@ import { productOptions } from './ProductOptions';
 import { isCustomizable } from './CustomizeDrawer';
 import CampusBitesAdWindow from './CampusBitesAdWindow';
 import { StallCard, StallCardSkeleton, StallFilterChip, StallListMessage } from './StallCard';
+import { StaggeredSection } from './AnimatedSection';
 import { liveOpenState, takesSlotOrders } from '../utils/storeOpenNow';
 
 /**
@@ -194,6 +195,10 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
   const [rated4, setRated4] = useState(false);
   const { addToCart } = useCartActions();
   const [addedKey, setAddedKey] = useState<string | null>(null);
+  // The "Added" tick clears itself; the timer is dropped if the screen goes away first.
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (addedTimer.current) clearTimeout(addedTimer.current); }, []);
+  const [searchFocused, setSearchFocused] = useState(false);
   // Re-check open / closed every minute (a stall closing at 9 PM flips without a refetch).
   const [clockTick, setClockTick] = useState(0);
   useEffect(() => {
@@ -302,7 +307,8 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
     });
     if (added) {
       setAddedKey(itemId);
-      setTimeout(() => setAddedKey((k) => (k === itemId ? null : k)), 900);
+      if (addedTimer.current) clearTimeout(addedTimer.current);
+      addedTimer.current = setTimeout(() => setAddedKey((k) => (k === itemId ? null : k)), 1100);
     }
   };
 
@@ -327,6 +333,8 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
   // Restrained palette: ONE accent (gold in dark, the app's primary accent in light) for actions only;
   // everything else neutral theme colours.
   const accent = dietNow().acc;
+  // A soft wash of the accent (selected campus pill, the header icon well); 8-digit hex works for any accent colour.
+  const accentSoft = /^#[0-9a-f]{6}$/i.test(accent) ? `${accent}${isDark ? '24' : '14'}` : (isDark ? 'rgba(255,255,255,0.08)' : '#F4F4F5');
 
   // Nothing to show yet: skeleton while the first stall list (or the home list) is still loading.
   const waiting = allVendors.length === 0 && (stallsSWR.loading || (homeLoading && !stallsSWR.data));
@@ -362,13 +370,17 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
       placeholderTextColor={txtSec}
       value={stallSearch}
       onChangeText={setStallSearch}
+      onFocus={() => setSearchFocused(true)}
+      onBlur={() => setSearchFocused(false)}
       returnKeyType="search"
       autoCorrect={false}
+      autoCapitalize="none"
+      selectionColor={accent}
       accessibilityLabel="Search local stalls and dishes"
     />
   );
 
-  const stallCards = results.map(({ vendor, dishes, dishMatches }) => {
+  const stallCards = results.map(({ vendor, dishes, dishMatches }, idx) => {
     const isOpen = isVendorOpen(vendor);
     // Closed right now but taking orders for its next delivery slot (server takesSlotOrders).
     const orderable = isOpen || takesSlotOrders(vendor);
@@ -377,7 +389,7 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
     const promo = typeof vendor.promoOffer === 'string' && vendor.promoOffer.trim() ? vendor.promoOffer.trim() : null;
     const status = statusLine(vendor, isOpen);
     const name = vendor.name || 'Local stall';
-    return (
+    const card = (
       <StallCard
         key={idOf(vendor)}
         name={name}
@@ -399,12 +411,18 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
         onAdd={(m) => addStallItem(vendor, m, orderable)}
       />
     );
+    // Local tab: the first cards fade up one after another on arrival (StaggeredSection runs once and respects
+    // reduced motion); Home keeps its cards still inside the busy feed.
+    return isPage ? (
+      <StaggeredSection key={idOf(vendor)} delay={Math.min(idx, 5) * 50} direction="up" duration={380}>{card}</StaggeredSection>
+    ) : card;
   });
 
   const body = waiting ? (
-    <View accessibilityLabel="Loading local stalls">
+    <View accessibilityLabel="Loading local stalls" accessibilityRole="progressbar">
       <StallCardSkeleton />
       <StallCardSkeleton />
+      {isPage ? <StallCardSkeleton /> : null}
     </View>
   ) : noStallsYet ? (
     stallsSWR.error && !stallsSWR.data ? (
@@ -429,12 +447,15 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
           return (
             <TouchableOpacity
               key={c.code}
-              style={[s.campusPill, { backgroundColor: cardBg, borderColor: isActive ? accent : border }]}
+              activeOpacity={0.85}
+              style={[s.campusPill, { backgroundColor: isActive ? accentSoft : cardBg, borderColor: isActive ? accent : border }]}
               onPress={() => setSelectedCampus(c.code)}
               accessibilityRole={BTN_ROLE}
               accessibilityState={{ selected: isActive }}
+              accessibilityLabel={c.code === 'ALL' ? 'All campuses' : `${c.name} campus`}
             >
-              <Text style={[s.campusLabel, { color: isActive ? accent : txtSec }]} numberOfLines={1}>
+              {isActive ? <Ionicons name="checkmark" size={13} color={accent} /> : null}
+              <Text style={[s.campusLabel, { color: isActive ? accent : txtSec, fontWeight: isActive ? '700' : '500' }]} numberOfLines={1}>
                 {c.code === 'ALL' ? 'All' : c.name}
               </Text>
             </TouchableOpacity>
@@ -444,11 +465,11 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
     )}
     {!isPage && <View ref={listTopRef} />}
     {!isPage && (
-      <View style={[s.searchWrap, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark, true)]}>
-        <Ionicons name="search" size={16} color={txtSec} />
+      <View style={[s.searchWrap, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark, true), searchFocused && { borderColor: accent }]}>
+        <Ionicons name="search" size={16} color={searchFocused ? accent : txtSec} />
         {searchInput}
         {!!stallSearch && (
-          <TouchableOpacity onPress={() => setStallSearch('')} accessibilityLabel="Clear search" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity onPress={() => setStallSearch('')} accessibilityRole={BTN_ROLE} accessibilityLabel="Clear search" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close-circle" size={18} color={txtSec} />
           </TouchableOpacity>
         )}
@@ -460,6 +481,7 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
         inCard={!isPage}
         icon="search-outline"
         title={q ? `No stall or dish matches "${stallSearch.trim()}"` : (openOnly || rated4) ? 'No stalls match these filters' : 'No stalls listed for this campus yet'}
+        sub={q ? 'Try a shorter word, or a dish name.' : (openOnly || rated4) ? 'Turn a filter off to see more stalls.' : null}
         action={filtering ? 'Show all stalls' : undefined}
         onAction={clearFilters}
       />
@@ -472,7 +494,7 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
         {/* Search and filter chips: only with stalls to search */}
         {hasStalls && (
           <>
-            <View style={[s.bigSearch, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark, true)]}>
+            <View style={[s.bigSearch, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark, true), searchFocused && { borderColor: accent, borderWidth: 1.2 }]}>
               <Ionicons name="search" size={19} color={accent} />
               {searchInput}
               {!!stallSearch && (
@@ -482,7 +504,8 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
               )}
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={s.chipScroll} contentContainerStyle={s.chipRow}>
-              <StallFilterChip label="Open now" selected={openOnly} onPress={() => setOpenOnly((v) => !v)} />
+              {/* Real count of stalls open this minute, so the chip says what it will leave on screen */}
+              <StallFilterChip label={openCount > 0 ? `Open now · ${openCount}` : 'Open now'} selected={openOnly} onPress={() => setOpenOnly((v) => !v)} />
               {anyRated && <StallFilterChip label="Rated 4+" selected={rated4} onPress={() => setRated4((v) => !v)} />}
               {campusPills.length >= 2 && (
                 <>
@@ -496,6 +519,12 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
                     />
                   ))}
                 </>
+              )}
+              {filtering && (
+                <TouchableOpacity onPress={clearFilters} activeOpacity={0.8} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} style={s.clearAll} accessibilityRole={BTN_ROLE} accessibilityLabel="Clear search and filters">
+                  <Ionicons name="close" size={14} color={accent} />
+                  <Text style={[s.clearAllText, { color: accent }]}>Clear</Text>
+                </TouchableOpacity>
               )}
             </ScrollView>
           </>
@@ -511,16 +540,19 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
 
         {/* List heading: the live count and the stall rules, small and neutral */}
         <View ref={listTopRef} style={s.listHead}>
-          <Text style={[s.listTitle, { color: txt }]} accessibilityRole="header">Stalls near campus</Text>
-          {hasStalls && !!countLine && <Text style={[s.listCount, { color: txtSec }]}>{countLine}</Text>}
+          <View style={s.listTitleRow}>
+            <View style={[s.accentBar, { backgroundColor: accent }]} />
+            <Text style={[s.listTitle, { color: txt }]} accessibilityRole="header">{filtering ? 'Matching stalls' : 'Stalls near campus'}</Text>
+          </View>
+          {hasStalls && !!countLine && <Text style={[s.listCount, { color: txtSec }]} accessibilityLiveRegion="polite">{countLine}</Text>}
           {hasStalls && (
             <View style={s.factRow}>
               <View style={s.fact}>
-                <Ionicons name="cash-outline" size={13} color={txtSec} />
+                <Ionicons name="cash-outline" size={13} color={accent} />
                 <Text style={[s.factText, { color: txtSec }]}>Cash only</Text>
               </View>
               <View style={s.fact}>
-                <Ionicons name="time-outline" size={13} color={txtSec} />
+                <Ionicons name="bicycle-outline" size={13} color={accent} />
                 <Text style={[s.factText, { color: txtSec }]}>Delivered by the stall in about 30 min</Text>
               </View>
             </View>
@@ -529,7 +561,12 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
 
         {body}
 
-        {hasStalls && <Text style={[s.disclaimer, { color: txtSec }]}>Coupons don't apply to stall orders.</Text>}
+        {hasStalls && (
+          <View style={s.disclaimerRow}>
+            <Ionicons name="pricetag-outline" size={12} color={txtSec} />
+            <Text style={[s.disclaimer, { color: txtSec, marginTop: 0 }]}>Coupons don't apply to stall orders.</Text>
+          </View>
+        )}
       </View>
     );
   }
@@ -538,8 +575,8 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
     <View style={s.section}>
       {/* Header: one title in the Home section style, a short subtitle, the cash-only rule and the stall count */}
       <View style={s.header}>
-        <View style={[s.headerIcon, isDark ? { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: COLORS.borderDark } : { backgroundColor: '#FFF', ...surfaceLift(false, true) }]}>
-          <Ionicons name="storefront-outline" size={18} color={txt} />
+        <View style={[s.headerIcon, { backgroundColor: accentSoft, borderColor: 'transparent' }]}>
+          <Ionicons name="storefront-outline" size={18} color={accent} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.titleRow}>
@@ -562,9 +599,9 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
           <Text style={[s.pillText, { color: txtSec }]}>30 min delivery</Text>
         </View>
         {allVendors.length > 0 && (
-          <View style={[s.pill, pillStyle]} accessibilityLabel={`${allVendors.length} stalls, ${openCount} open now`}>
-            <Ionicons name="storefront-outline" size={12} color={txtSec} />
-            <Text style={[s.pillText, { color: txtSec }]}>{allVendors.length} {allVendors.length === 1 ? 'stall' : 'stalls'}</Text>
+          <View style={[s.pill, pillStyle]} accessible accessibilityLabel={`${allVendors.length} stalls, ${openCount} open now`}>
+            <View style={[s.liveDot, { backgroundColor: openCount ? accent : txtSec }]} />
+            <Text style={[s.pillText, { color: txtSec }]}>{`${allVendors.length} ${allVendors.length === 1 ? 'stall' : 'stalls'} · ${openCount} open`}</Text>
           </View>
         )}
       </View>
@@ -581,7 +618,10 @@ const CampusBitesSection = forwardRef<CampusBitesSectionHandle, CampusBitesSecti
 
       {/* Footer: the stall rule in one short line */}
       {hasStalls && (
-        <Text style={[s.disclaimer, { color: txtSec }]}>Stall orders are cash only. Coupons don't apply.</Text>
+        <View style={s.disclaimerRow}>
+          <Ionicons name="cash-outline" size={12} color={txtSec} />
+          <Text style={[s.disclaimer, { color: txtSec, marginTop: 0 }]}>Stall orders are cash only. Coupons don't apply.</Text>
+        </View>
       )}
     </View>
   );
@@ -598,14 +638,15 @@ const s = StyleSheet.create({
   headerIcon: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1, marginRight: 2 },
-  sectionSub: { alignSelf: 'stretch', flexShrink: 1, maxWidth: '100%', fontSize: 12, fontWeight: '500', letterSpacing: 0.2, marginTop: 8, marginBottom: 8, lineHeight: 17 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.1, marginRight: 2 },
+  sectionSub: { alignSelf: 'stretch', flexShrink: 1, maxWidth: '100%', fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginTop: 8, marginBottom: 10, lineHeight: 18 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
   pillText: { fontSize: 12, fontWeight: '500' },
   adWindow: { marginHorizontal: -16, marginBottom: 10 },
 
   campusScroll: { marginBottom: 12 },
-  campusPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, marginRight: 8, maxWidth: 200 },
+  campusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 13, minHeight: 34, borderRadius: 999, borderWidth: 1, marginRight: 8, maxWidth: 220 },
   campusLabel: { ...TYPE.chip },
 
   searchWrap: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 44, borderRadius: 12, borderWidth: 1, gap: 8, marginBottom: 12 },
@@ -613,20 +654,26 @@ const s = StyleSheet.create({
 
   // Local tab ('page'): big search, chips, banner, list heading.
   page: { paddingHorizontal: 16, marginBottom: 28 },
-  bigSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, marginBottom: 12 },
+  bigSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, marginBottom: 12 },
   bigSearchInput: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '500', paddingVertical: 0, ...WEB_NO_OUTLINE },
   // Edge to edge so the chips scroll under the screen edge; the padding leaves room for the chips' shadow.
   chipScroll: { marginHorizontal: -16, marginBottom: 14 },
   chipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   chipDivider: { width: 1, height: 20, marginHorizontal: 2 },
+  clearAll: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, height: 32 },
+  clearAllText: { fontSize: 12.5, fontWeight: '800' },
   bannerWrap: { marginBottom: 22 },
   adWindowPage: { marginHorizontal: -16, marginBottom: 18 },
   listHead: { marginBottom: 14 },
-  listTitle: { fontSize: 18, fontWeight: '700', letterSpacing: 0.1 },
-  listCount: { fontSize: 13, fontWeight: '500', marginTop: 3 },
-  factRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 6 },
+  listTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // ZenWe section title: the 4 px brand accent bar (as on Home).
+  accentBar: { width: 4, height: 20, borderRadius: 2 },
+  listTitle: { flexShrink: 1, fontSize: 18, fontWeight: '800', letterSpacing: -0.2 },
+  listCount: { fontSize: 13, fontWeight: '600', marginTop: 4, marginLeft: 14, fontVariant: ['tabular-nums'] },
+  factRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8, marginLeft: 14 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   factText: { fontSize: 12, fontWeight: '500' },
 
-  disclaimer: { fontSize: 12, fontWeight: '600', textAlign: 'center', marginTop: 4, lineHeight: 16 }
+  disclaimerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 8, paddingHorizontal: 8 },
+  disclaimer: { flexShrink: 1, fontSize: 12, fontWeight: '500', textAlign: 'center', marginTop: 4, lineHeight: 16 }
 });

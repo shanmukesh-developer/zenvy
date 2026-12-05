@@ -13,7 +13,7 @@ import { Image } from 'expo-image';
 import { PressScale } from '../../modules/others/motion';
 import { FOOD } from './foodV2Theme';
 import { ESSENTIAL_AISLES, LIST_TITLES, SEARCH, chipLabel, shelfItems, tileRows } from './FoodV2Data';
-import { useFoodV2Ui } from './FoodV2Ui';
+import { useFoodV2Ui, Enter } from './FoodV2Ui';
 import { useFoodV2States } from './FoodV2States';
 import { s } from './FoodV2Styles';
 import { useFoodV2 } from './useFoodV2';
@@ -35,7 +35,7 @@ const MORE: { key: string; label: string }[] = [
 
 export default function FoodV2Categories() {
   const { router, isDark, topPad, pageW, c, shadow, pop, catalogue, shopCount, openListing, tiles: allTiles } = useFoodV2();
-  const { headerBtn, basketBar } = useFoodV2Ui();
+  const { headerBtn, basketBar, head } = useFoodV2Ui();
   const { isLoading, isFailed, forcedFail, failKind, fetchCatalogue } = useFoodV2();
   const { loadingCard, stateCard, stockingUp } = useFoodV2States();
   const sc = useFoodScale();
@@ -54,7 +54,10 @@ export default function FoodV2Categories() {
           <PressScale onPress={pop} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Back" style={s.backBtn}>
             <Icon name="arrow-back" size={22} color="#FFFFFF" />
           </PressScale>
-          <Text style={[s.listTitle, { flex: 1 }]} numberOfLines={1} accessibilityRole="header">ZenWe Grocery</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.listTitle} numberOfLines={1} accessibilityRole="header">ZenWe Grocery</Text>
+            <Text style={s.listSub} numberOfLines={1}>{catalogue.length ? `${catalogue.length} product${catalogue.length === 1 ? '' : 's'} · delivered to campus` : 'Delivered to campus'}</Text>
+          </View>
           {headerBtn('search', 'Search ZenWe Grocery', () => openListing(SEARCH))}
           {headerBtn('cart-outline', 'Basket', () => router.push('/(tabs)/basket?basket=store' as any), shopCount)}
         </View>
@@ -68,32 +71,37 @@ export default function FoodV2Categories() {
               : isFailed ? <View style={{ paddingHorizontal: 16 }}>{stateCard(forcedFail || failKind, fetchCatalogue)}</View>
                 : <View style={{ paddingHorizontal: 12 }}>{stockingUp()}</View>
           )}
+          {tiles.length > 0 && head('Shop by aisle')}
           {tileRows(tiles, cols).map((row, ri) => (
           <View key={ri} style={[st.grid, ri > 0 && { marginTop: 10 }]}>
-            {row.map(t => {
+            {row.map((t, ti) => {
               const art = TILE_ART[t.key];
               const w = widthFor(row.length);
+              const n = shelfItems(t.key, catalogue).length;
               return (
-                <PressScale key={t.key} onPress={() => openListing(t.key)} scaleTo={0.97} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={t.label}>
-                  <View style={[st.tile, { backgroundColor: c.card }, shadow]}>
+                <Enter key={t.key} index={ri * 3 + ti}>
+                <PressScale onPress={() => openListing(t.key)} scaleTo={0.96} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${t.label}, ${n} item${n === 1 ? '' : 's'}`}>
+                  <View style={[st.tile, { backgroundColor: c.card }, shadow, !isDark && st.tileLine]}>
                     <View style={[st.plate, { backgroundColor: art ? art.tint[isDark ? 1 : 0] : c.tile }]}>
-                      {art ? <Image source={art.art} style={st.cut} contentFit="contain" accessibilityElementsHidden /> : <Image source={{ uri: t.img }} style={StyleSheet.absoluteFill} contentFit="cover" />}
+                      {art ? <Image source={art.art} style={st.cut} contentFit="contain" accessibilityElementsHidden /> : <Image source={{ uri: t.img }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityElementsHidden />}
                     </View>
-                    <Text style={[st.label, { color: isDark ? c.name : '#334651' }]} numberOfLines={2}>{t.label}</Text>
+                    <Text style={[st.label, { color: isDark ? c.name : '#1F3340' }]} numberOfLines={2}>{t.label}</Text>
+                    <Text style={[st.tileCount, { color: c.slate }]} numberOfLines={1}>{n} item{n === 1 ? '' : 's'}</Text>
                   </View>
                 </PressScale>
+                </Enter>
               );
             })}
           </View>
           ))}
           {more.length > 0 && (
-            <View style={{ marginTop: 22 }}>
-              <Text style={[s.headTitle, { color: c.title, paddingHorizontal: 16, marginBottom: 8 }]} accessibilityRole="header">More aisles</Text>
+            <View style={{ marginTop: 26 }}>
+              {head('More aisles')}
               <View style={[st.list, { backgroundColor: c.card }, shadow]}>
                 {more.map((m, i) => (
-                  <PressScale key={m.key} onPress={() => openListing(m.key)} style={[st.row, i > 0 && { borderTopWidth: 1, borderTopColor: c.line }]} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${m.label}, ${m.n} item${m.n === 1 ? '' : 's'}`}>
+                  <PressScale key={m.key} onPress={() => openListing(m.key)} scaleTo={0.99} style={[st.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${m.label}, ${m.n} item${m.n === 1 ? '' : 's'}`}>
                     <Text style={[st.rowText, { color: c.name }]} numberOfLines={1}>{m.label}</Text>
-                    <Text style={[st.rowCount, { color: c.slate }]}>{m.n}</Text>
+                    <View style={[st.countPill, { backgroundColor: c.soft }]}><Text style={[st.rowCount, { color: isDark ? '#7FDCA3' : FOOD.primary }]}>{m.n}</Text></View>
                     <Icon name="chevron-forward" size={16} color={c.slate} />
                   </PressScale>
                 ))}
@@ -109,12 +117,15 @@ export default function FoodV2Categories() {
 
 const st = StyleSheet.create({
   grid: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
-  tile: { borderRadius: 12, paddingBottom: 12 },
+  tile: { borderRadius: 14, paddingBottom: 10 },
+  tileLine: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(16,40,30,0.08)' },
+  tileCount: { fontSize: 11, fontWeight: '500', textAlign: 'center', marginTop: 2 },
   plate: { height: 84, margin: 6, marginBottom: 0, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   cut: { width: '86%', height: '92%' },
-  label: { fontSize: 12.5, fontWeight: '500', lineHeight: 16, minHeight: 32, marginTop: 8, paddingHorizontal: 8, textAlign: 'center' },
+  label: { fontSize: 12.5, fontWeight: '600', lineHeight: 16, marginTop: 8, paddingHorizontal: 8, textAlign: 'center' },
   list: { marginHorizontal: 16, borderRadius: 14, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 },
-  rowText: { flex: 1, fontSize: 14, fontWeight: '400' },
-  rowCount: { fontSize: 12.5 },
+  rowText: { flex: 1, fontSize: 14, fontWeight: '500' },
+  rowCount: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  countPill: { minWidth: 28, height: 22, borderRadius: 11, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
 });

@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
   Alert,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -186,7 +186,7 @@ export const RidePoolModal: React.FC<RidePoolModalProps> = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={CampusColors.ink} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
@@ -374,12 +374,12 @@ export const RidePoolModal: React.FC<RidePoolModalProps> = ({
             <View style={styles.modalSheet}>
               <View style={styles.sheetHeader}>
                 <Text style={styles.sheetTitle}>Offer Campus Ride</Text>
-                <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setCreateModalVisible(false)}>
                   <X size={20} color={CampusColors.muted} />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {/* Vehicle Selection */}
                 <Text style={styles.inputLabel}>Vehicle Type</Text>
                 <View style={styles.vehicleSelector}>

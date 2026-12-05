@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Platform } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Flag, VolumeX, Volume2, Ban, Link, Trash2 } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';

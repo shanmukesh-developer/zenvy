@@ -37,23 +37,25 @@ export default function FoodV2Saved({ sheet = false }: { sheet?: boolean }) {
     // One soft surface only: the white sheet itself (no card inside it).
     <View style={[s.emptyCard, { paddingVertical: 36 }]}>
       <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="heart-outline" size={32} color={FOOD.primary} />
+        <Icon name="heart-outline" size={32} color={isDark ? '#7FDCA3' : FOOD.primary} />
       </View>
-      <Text style={[s.emptyTitle, { color: c.title }]}>No saved items yet</Text>
-      <Text style={[s.emptyText, { color: c.slate }]}>Tap the heart icon on any product to save it here.</Text>
-      <PressScale style={[s.emptyBtn, { backgroundColor: FOOD.primary }]} onPress={() => { setSavedSheet(false); reset({ name: 'home' }); }} accessibilityRole={BUTTON_ROLE}>
-        <Text style={s.emptyBtnText}>Browse the campus store</Text>
+      <Text style={[s.emptyTitle, { color: c.title }]} accessibilityRole="header">No saved items yet</Text>
+      <Text style={[s.emptyText, { color: c.slate }]}>Tap the heart on any product to keep it here for your next grocery run.</Text>
+      <PressScale style={[s.emptyBtn, { backgroundColor: FOOD.primary }, greenGlow]} onPress={() => { setSavedSheet(false); reset({ name: 'home' }); }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Browse Groceries">
+        <Text style={s.emptyBtnText}>Browse Groceries</Text>
       </PressScale>
     </View>
   );
   const savedFallback = (f: Saved, w?: number) => (
-    <PressScale key={f.id} onPress={() => router.push(f.targetRoute as any)} style={[w ? s.card : s.row, { backgroundColor: c.card, width: w }, shadow]} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${f.title}, ${f.price}. Open details`}>
+    <PressScale key={f.id} onPress={() => router.push(f.targetRoute as any)} style={[w ? s.card : s.row, { backgroundColor: c.card, width: w }, shadow]} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${f.title}, ${f.price}, not in the store right now. Open details`}>
       <View style={w ? [s.cardPlate, { backgroundColor: c.plate }] : [s.rowPlate, { width: 74, height: 74, backgroundColor: c.plate }]}>
-        <Image source={{ uri: f.image || FALLBACK_IMG }} style={w ? s.cardImg : s.rowImg} resizeMode="contain" />
+        <Image source={{ uri: f.image || FALLBACK_IMG }} style={[w ? s.cardImg : s.rowImg, { opacity: 0.6 }]} resizeMode="contain" accessibilityElementsHidden />
       </View>
       <View style={w ? undefined : s.rowBody}>
-        <Text style={[w ? s.cardName : s.rowName, { color: c.name }]} numberOfLines={2}>{f.title}</Text>
-        <Text style={[s.price, { color: c.price, marginTop: 4 }]}>{f.price}</Text>
+        <Text style={[w ? s.cardName : s.rowName, { color: c.slate }]} numberOfLines={2}>{f.title}</Text>
+        {/* The item is no longer in today's catalogue: its saved price is history, so it is shown as such. */}
+        <Text style={[s.rowMeta, { color: c.slate, marginTop: 4 }]} numberOfLines={1}>Not in the store right now</Text>
+        {!!f.price && <Text style={[s.was, { color: c.was, marginTop: 2, textDecorationLine: 'none' }]}>Last seen at {f.price}</Text>}
       </View>
     </PressScale>
   );
@@ -68,7 +70,10 @@ export default function FoodV2Saved({ sheet = false }: { sheet?: boolean }) {
             <PressScale onPress={pop} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Back" style={s.backBtn}>
               <Icon name="arrow-back" size={24} color="#FFFFFF" />
             </PressScale>
-            <Text style={s.listTitle} accessibilityRole="header">Saved items</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[s.listTitle, { flex: 0 }]} accessibilityRole="header">Saved items</Text>
+              {savedResolved.length > 0 && <Text style={s.listSub} numberOfLines={1}>{savedResolved.length} saved{savedResolved.some(r => !r.p) ? ` · ${savedResolved.filter(r => !!r.p).length} in the store now` : ''}</Text>}
+            </View>
           </View>
           {savedResolved.length > 0 && (
             <ScrollView horizontal style={s.hScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRail}>
@@ -78,7 +83,7 @@ export default function FoodV2Saved({ sheet = false }: { sheet?: boolean }) {
           <View style={{ height: 10 }} />
         </LinearGradient>
         <View style={[s.inset, { backgroundColor: c.card }]}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8, paddingBottom: 40 }}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8, paddingBottom: shopCount > 0 ? 120 : 40 }}>
             {shown.length > 0 ? (
               <View style={s.grid}>
                 {shown.map(({ f, p }, i) => <Enter key={f.id} index={i}>{p ? productCard(p, w) : savedFallback(f, w)}</Enter>)}
@@ -86,6 +91,8 @@ export default function FoodV2Saved({ sheet = false }: { sheet?: boolean }) {
             ) : savedEmpty()}
           </ScrollView>
         </View>
+        {/* Items can be added from the saved grid now, so the basket bar follows here too. */}
+        {shopCount > 0 && basketBar()}
       </View>
     );
   };
@@ -95,10 +102,11 @@ export default function FoodV2Saved({ sheet = false }: { sheet?: boolean }) {
       <View style={s.sheetBackdrop}>
         <PressScale style={StyleSheet.absoluteFill} onPress={() => setSavedSheet(false)} accessibilityLabel="Close saved items" />
         <View style={[s.sheet, { backgroundColor: c.card }]}>
+          <View style={[s.sheetGrab, { backgroundColor: c.line }]} />
           <View style={s.sheetHead}>
-            <Text style={[s.sheetTitle, { color: c.title }]} accessibilityRole="header">Saved items</Text>
-            <PressScale onPress={() => setSavedSheet(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Close">
-              <Icon name="close" size={24} color={c.slate} />
+            <Text style={[s.sheetTitle, { color: c.title }]} accessibilityRole="header">Saved items{savedResolved.length ? ` (${savedResolved.length})` : ''}</Text>
+            <PressScale onPress={() => setSavedSheet(false)} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.chip }} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Close saved items">
+              <Icon name="close" size={20} color={c.slate} />
             </PressScale>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 24, gap: 10 }} showsVerticalScrollIndicator={false}>

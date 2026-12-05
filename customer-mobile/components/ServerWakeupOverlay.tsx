@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, Animated, TouchableOpacity, Platform } from 'react-native';
+import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { dietNow } from '../utils/themeNow';
 import SymbolIcon from './SymbolIcon';
 

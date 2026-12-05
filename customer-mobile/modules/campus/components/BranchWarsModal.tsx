@@ -6,8 +6,8 @@ import {
   Modal,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   X,
@@ -76,7 +76,7 @@ export const BranchWarsModal: React.FC<BranchWarsModalProps> = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={CampusColors.ink} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>

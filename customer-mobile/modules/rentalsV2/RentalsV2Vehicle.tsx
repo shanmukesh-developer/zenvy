@@ -109,11 +109,11 @@ export default function RentalsV2Vehicle() {
           </FadeInUp>
           <FadeInUp index={1}><FeatureRow features={item.features} category={item.category} /></FadeInUp>
 
-          <SectionTitle>Choose Rental Duration</SectionTitle>
+          <SectionTitle>Choose rental duration</SectionTitle>
           <Segmented items={DUR} value={dur} onChange={setDur} />
           {p.note ? <Text style={[v.muted, { marginTop: 8 }]}>{p.note}</Text> : null}
 
-          <SectionTitle>Pickup Location</SectionTitle>
+          <SectionTitle>Pickup location</SectionTitle>
           <InfoRow Icon={IPin} title={item.area === 'On campus' || !item.area ? 'Near SRM University' : item.area} sub={item.listing?.pickupLocation ? 'Exact spot shared once your request is accepted' : item.isDemoContent ? 'Sample listing · area shown for reference' : undefined} onPress={pickup} />
           {item.listing?.minHours ? <View style={{ marginTop: 10 }}><InfoRow Icon={IClock} title={`Minimum ${item.listing.minHours} hour${item.listing.minHours === 1 ? '' : 's'}`} sub={item.listing.kmLimitPerDay ? `${item.listing.kmLimitPerDay} km a day included${item.listing.extraPerKm ? ` · ${inr(item.listing.extraPerKm)} per extra km` : ''}` : undefined} /></View> : null}
 

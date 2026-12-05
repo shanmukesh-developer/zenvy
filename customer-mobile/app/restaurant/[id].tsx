@@ -6,11 +6,14 @@ import {
   ScrollView,
   TouchableOpacity,
   Platform,
-  ActivityIndicator,
   Alert,
   RefreshControl,
   TextInput,
+  Pressable,
+  Modal,
+  Animated,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -42,6 +45,8 @@ import { storeEtaText } from '../../utils/storeEta';
 import { isNewStore } from '../../utils/storeBadge';
 import { getLocalFavorites, toggleFavoriteStore, isFavoriteIn } from '../../utils/favorites';
 import { useTopInset } from '../../utils/useTopInset';
+import { isReduceMotionOn } from '../../utils/reduceMotion';
+import { PopOnChange, PopIn, SlideUpIn } from '../../components/ZenMotion';
 import { goHome } from '../../utils/goHome';
 import StatusBarScrim from '../../components/StatusBarScrim';
 import SymbolIcon from '../../components/SymbolIcon';
@@ -87,16 +92,20 @@ const dietKindOf = (item: any): 'veg' | 'egg' | 'nonveg' => {
   if (d === 'nonveg' || d === 'nonvegetarian') return 'nonveg';
   return isVegItem(item) ? 'veg' : 'nonveg';
 };
-type ShopFilterKey = 'all' | 'veg' | 'nonveg' | 'egg' | 'under99';
+type ShopFilterKey = 'all' | 'veg' | 'nonveg' | 'egg' | 'under99' | 'bestseller';
 const SHOP_FILTERS: { key: Exclude<ShopFilterKey, 'all'>; label: string; icon: keyof typeof Ionicons.glyphMap; tint: string }[] = [
   { key: 'veg', label: 'Veg', icon: 'leaf-outline', tint: '#16A34A' },
   { key: 'nonveg', label: 'Non-veg', icon: 'restaurant-outline', tint: '#DC2626' },
   { key: 'egg', label: 'Egg', icon: 'egg-outline', tint: '#D97706' },
   { key: 'under99', label: 'Under ₹99', icon: 'cash-outline', tint: '#EF4F5F' },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style Bestseller chip, from the tags the store/admin set
+  { key: 'bestseller', label: 'Bestseller', icon: 'star', tint: '#EF4F5F' },
 ];
+const isBestseller = (item: any) => Array.isArray(item?.tags) && item.tags.some((t: any) => /best\s*-?\s*sell/i.test(String(t || '')));
 const inShopFilter = (item: any, key: ShopFilterKey) => {
   if (key === 'all') return true;
   if (key === 'under99') { const n = Number(item?.price); return n > 0 && n < 99; }
+  if (key === 'bestseller') return isBestseller(item);
   return dietKindOf(item) === key;
 };
 
@@ -118,7 +127,7 @@ const MenuAddControl = React.memo(function MenuAddControl({ itemId, soldOut, cus
         <Text style={[st.menuAddBtnText, { color: '#6B7280' }]}>Sold out</Text>
       </View>
     ) : plainLine && !customizable ? (
-      <View style={[st.stepperWrap, { backgroundColor: tint, borderColor: tint }]}>
+      <PopIn><View style={[st.stepperWrap, { backgroundColor: tint, borderColor: tint }]}>
         <TouchableOpacity
           style={st.stepperActionBtn}
           onPress={() => updateQuantity(plainLine.cartKey, plainLine.quantity - 1)}
@@ -139,7 +148,7 @@ const MenuAddControl = React.memo(function MenuAddControl({ itemId, soldOut, cus
         >
           <SymbolIcon name="add" style={[st.stepperActionText, plainLine.quantity >= MAX_ITEM_QTY && { opacity: 0.4 }]} />
         </TouchableOpacity>
-      </View>
+      </View></PopIn>
     ) : (
       <CartPressable
         style={[
@@ -174,6 +183,7 @@ const RestaurantFloatingCart = React.memo(function RestaurantFloatingCart({ tint
   if (!(totalItems > 0)) return null;
   return (
     <FloatingPulse color={tint} style={st.floatingCartContainer}>
+      <SlideUpIn distance={60}>
       <DopaminePressable
         style={[st.floatingCart, { backgroundColor: tint, shadowColor: tint, width: '100%' }]}
         onPress={() => onOpen(kind)}
@@ -186,7 +196,8 @@ const RestaurantFloatingCart = React.memo(function RestaurantFloatingCart({ tint
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={st.badgeContainer}><Text style={st.badgeText}>{totalItems}</Text></View>
             <View>
-              <Text style={[st.floatingCartText, { color: '#fff' }]}>Item total {formatINR(totalPrice)}</Text>
+              <Text style={[st.floatingCartText, { color: '#fff' }]}>{plural(totalItems, 'item')} added</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700', marginTop: 1 }}>Item total {formatINR(totalPrice)}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -194,9 +205,52 @@ const RestaurantFloatingCart = React.memo(function RestaurantFloatingCart({ tint
           </View>
         </View>
       </DopaminePressable>
+      </SlideUpIn>
     </FloatingPulse>
   );
 });
+
+/** Loading placeholder shaped like the menu page; a soft pulse (still when the phone asks for reduced motion). */
+function MenuSkeleton({ isDark, page }: { isDark: boolean; page: string }) {
+  const pulse = useRef(new Animated.Value(0.55)).current;
+  useEffect(() => {
+    if (isReduceMotionOn()) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(pulse, { toValue: 0.55, duration: 650, useNativeDriver: Platform.OS !== 'web' }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  const block = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+  const card = isDark ? '#141417' : '#FFFFFF';
+  const B = ({ w, h, r = 8, style }: { w: any; h: number; r?: number; style?: any }) => <View style={[{ width: w, height: h, borderRadius: r, backgroundColor: block }, style]} />;
+  return (
+    <View style={[st.container, { backgroundColor: page }]} accessibilityLabel="Loading menu" accessibilityRole="progressbar">
+      <Animated.View style={{ opacity: pulse }}>
+        <B w="100%" h={230} r={0} />
+        <View style={[st.skCard, { backgroundColor: card }]}>
+          <B w={86} h={22} r={11} />
+          <B w="62%" h={22} style={{ marginTop: 12 }} />
+          <B w="44%" h={13} style={{ marginTop: 10 }} />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}><B w={110} h={24} r={12} /><B w={150} h={24} r={12} /></View>
+        </View>
+        <B w="92%" h={42} r={14} style={{ alignSelf: 'center', marginTop: 14 }} />
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 12 }}><B w={78} h={36} r={18} /><B w={104} h={36} r={18} /><B w={84} h={36} r={18} /></View>
+        <B w={150} h={20} style={{ marginLeft: 16, marginTop: 22 }} />
+        <View style={st.skGrid}>
+          {[0, 1, 2, 3].map((k) => (
+            <View key={k} style={{ width: '48.2%', marginBottom: 18 }}>
+              <B w="100%" h={150} r={20} />
+              <B w="80%" h={14} style={{ marginTop: 10 }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}><B w={52} h={16} /><B w={66} h={28} r={12} /></View>
+            </View>
+          ))}
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
 
 export default function RestaurantDetail() {
   // Real status-bar inset, never less than the old fixed padding (utils/useTopInset)
@@ -226,6 +280,38 @@ export default function RestaurantDetail() {
   const [menuSearch, setMenuSearch] = useState('');
   // Veg / Non-veg / Egg / Under ₹99 chips under the search (only the ones that split this menu).
   const [shopFilter, setShopFilter] = useState<ShopFilterKey>('all');
+  const [foldedCats, setFoldedCats] = useState<string[]>([]);
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style floating "Menu" button that jumps to a section
+  const [menuSheet, setMenuSheet] = useState(false);
+  // SECRET EXPERIMENT (4 Dec): the store card's offer line rotates between the store's REAL offers (1/2, 2/2)
+  const [offerIdx, setOfferIdx] = useState(0);
+  const offerSlide = useRef(new Animated.Value(0)).current;
+  const offerCountRef = useRef(0);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (offerCountRef.current < 2) return;
+      if (isReduceMotionOn()) { setOfferIdx((i) => i + 1); return; }
+      Animated.timing(offerSlide, { toValue: -1, duration: 200, useNativeDriver: true }).start(() => {
+        setOfferIdx((i) => i + 1);
+        offerSlide.setValue(1);
+        Animated.timing(offerSlide, { toValue: 0, duration: 260, useNativeDriver: true }).start();
+      });
+    }, 3500);
+    return () => clearInterval(id);
+  }, [offerSlide]);
+  const scrollRef = useRef<ScrollView>(null);
+  const menuBlockY = useRef(0);
+  const secY = useRef<Record<string, number>>({});
+  // SECRET EXPERIMENT (4 Dec): the compact top bar names the section you are scrolling through
+  const secLabels = useRef<Record<string, string>>({});
+  const [curSec, setCurSec] = useState('');
+  const searchY = useRef(0);
+  const searchRef = useRef<TextInput>(null);
+  // The MENU button steps aside while the list scrolls (it sits over the right column's Add buttons) and
+  // comes back 0.6 s after scrolling stops.
+  const menuBtnFade = useRef(new Animated.Value(1)).current;
+  const menuBtnHidden = useRef(false);
+  const menuBtnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [descOpen, setDescOpen] = useState(false);
   // Long menus (a mart can list hundreds of items) mount 20 at a time; more mount as the user nears
   // the end of the list. A category or search change starts again at 20.
@@ -239,13 +325,33 @@ export default function RestaurantDetail() {
     const ne = e?.nativeEvent || {};
     const past = (ne.contentOffset?.y || 0) > 200 - topPad;
     setPastHero((was) => (was === past ? was : past));
+    {
+      const y = (ne.contentOffset?.y || 0) + 140;
+      let best = '';
+      let bestY = -1;
+      for (const [k, sy] of Object.entries(secY.current)) {
+        const top = menuBlockY.current + sy;
+        if (top <= y && top > bestY) { bestY = top; best = secLabels.current[k] || ''; }
+      }
+      setCurSec((was) => (was === best ? was : best));
+    }
+    if (!menuBtnHidden.current) {
+      menuBtnHidden.current = true;
+      Animated.timing(menuBtnFade, { toValue: 0, duration: 140, useNativeDriver: true }).start();
+    }
+    if (menuBtnTimer.current) clearTimeout(menuBtnTimer.current);
+    menuBtnTimer.current = setTimeout(() => {
+      menuBtnHidden.current = false;
+      Animated.timing(menuBtnFade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+    }, 600);
     const nearEnd = (ne.contentOffset?.y || 0) + (ne.layoutMeasurement?.height || 0) > (ne.contentSize?.height || 0) - 900;
     if (nearEnd && !growingMenu.current) {
       growingMenu.current = true;
       setMenuLimit((n) => n + MENU_PAGE);
       setTimeout(() => { growingMenu.current = false; }, 250);
     }
-  }, [topPad]);
+  }, [topPad, menuBtnFade]);
+  useEffect(() => () => { if (menuBtnTimer.current) clearTimeout(menuBtnTimer.current); }, []);
   const [isFavorite, setIsFavorite] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
   const [customizingItem, setCustomizingItem] = useState<any>(null);
@@ -352,9 +458,11 @@ export default function RestaurantDetail() {
   const shopChips = useMemo(() => {
     const kinds = new Set(menu.map(dietKindOf));
     const cheap = menu.filter((m: any) => inShopFilter(m, 'under99')).length;
+    const best = menu.filter(isBestseller).length;
     return SHOP_FILTERS.filter((f) => (f.key === 'under99'
       ? cheap > 0 && cheap < menu.length
-      : kinds.size > 1 && kinds.has(f.key)));
+      : f.key === 'bestseller' ? best > 0 && best < menu.length
+      : kinds.size > 1 && kinds.has(f.key as 'veg' | 'nonveg' | 'egg')));
   }, [menu]);
   useEffect(() => {
     if (shopFilter !== 'all' && !shopChips.some((f) => f.key === shopFilter)) setShopFilter('all');
@@ -377,12 +485,8 @@ export default function RestaurantDetail() {
 
   if (loading) {
     return (
-      <View style={[st.container, st.center, { backgroundColor: isDark ? '#08090C' : diet.pageDeep, padding: 24 }]}>
-        <ActivityIndicator size="large" color={diet.acc} />
-        <Text style={{ color: isDark ? 'rgba(255,255,255,0.6)' : COLORS.textSecondary, fontSize: 12, fontWeight: '800', letterSpacing: 0.2, marginTop: 16 }}>
-          Loading menu…
-        </Text>
-      </View>
+      // SECRET EXPERIMENT (4 Dec): a skeleton shaped like the real page (photo, store card, search, diet pills, dish grid)
+      <MenuSkeleton isDark={isDark} page={isDark ? '#08090C' : diet.pageDeep} />
     );
   }
 
@@ -556,6 +660,104 @@ export default function RestaurantDetail() {
     return String(item.category || '').trim().toLowerCase() === activeCategory.toLowerCase();
   });
 
+  // SECRET EXPERIMENT (4 Dec): sections for the grid and the Menu sheet ("All", no search, 2+ categories)
+  const grouped = activeCategory === 'All' && !menuQ && categories.length > 2;
+  const menuGroups: { key: string; label: string; items: any[] }[] = (() => {
+    if (!grouped) return [];
+    const order = categories.slice(1).map((c) => c.toLowerCase());
+    const keyOf = (m: any) => String(m?.category || '').trim().toLowerCase();
+    const g = order.map((k) => ({ key: k, label: categories.find((c) => c.toLowerCase() === k) || k, items: filteredMenu.filter((m: any) => keyOf(m) === k) }));
+    const rest = filteredMenu.filter((m: any) => !order.includes(keyOf(m)));
+    if (rest.length) g.push({ key: '__other', label: 'More', items: rest });
+    // SECRET EXPERIMENT (4 Dec, idea 11): Swiggy-style "Recommended" first, from the store's own tags or real discounts
+    const recTag = (m: any) => Array.isArray(m?.tags) && m.tags.some((t: any) => /best\s*-?\s*sell|recommend|popular|must\s*try|signature|chef/i.test(String(t || '')));
+    const recOff = (m: any) => { const pp = Number(m?.price), o = Number(m?.originalPrice); return o > pp && pp > 0 && (1 - pp / o) >= 0.1; };
+    const rec = filteredMenu.filter((m: any) => (m.image || m.imageUrl) && (recTag(m) || recOff(m))).slice(0, 8);
+    if (rec.length >= 2) g.unshift({ key: '__rec', label: 'ZenWe picks', items: rec });
+    return g.filter((x) => x.items.length > 0);
+  })();
+  const jumpToSection = (key: string) => {
+    setMenuSheet(false);
+    setFoldedCats((f) => f.filter((x) => x !== key));
+    setMenuLimit(filteredMenu.length);
+    setTimeout(() => {
+      const y = menuBlockY.current + (secY.current[key] ?? 0);
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - 70), animated: true });
+    }, 280);
+  };
+  // Real discounts on this menu (price below the marked original price), for the offer strip
+  const dealCount = menu.filter((m: any) => Number(m.originalPrice) > Number(m.price) && Number(m.price) > 0).length;
+  const dealMax = menu.reduce((mx: number, m: any) => { const p = Number(m.price), o = Number(m.originalPrice); return o > p && p > 0 ? Math.max(mx, Math.round((1 - p / o) * 100)) : mx; }, 0);
+
+  // SECRET EXPERIMENT (4 Dec): one dish card of the Swiggy-style grid
+  const renderDish = (item: any, i: number) => {
+            const itemImg = item.image || item.imageUrl || null;
+            const isVeg = isVegItem(item);
+            const itemId = String(item._id || item.id || i);
+            const isAdded = addedId === itemId;
+            const soldOut = item.isAvailable === false;
+            const eliteLocked = !!item.isEliteOnly && !isUserElite;
+            const optionGroups = productOptions(item);
+            const variantGroup = optionGroups.find((g) => g.type === 'variant');
+            const customizable = isCustomizable(item) || optionGroups.length > 0;
+            // First useful tag: never one that just repeats the dish's category; a star only for bestseller-type tags.
+            const catLc = String(item.category || '').trim().toLowerCase();
+            const rawTag = Array.isArray(item.tags) ? item.tags.map((t: any) => String(t || '').trim()).find((t: string) => t && t.toLowerCase() !== catLc && !/^(pure\s*)?(veg|vegetarian|non[\s-]?veg|non[\s-]?vegetarian|egg|eggetarian)$/i.test(t)) || '' : '';
+            const tag = rawTag ? rawTag.charAt(0).toUpperCase() + rawTag.slice(1) : '';
+            const starTag = /best\s*-?\s*sell|recommend|popular|must\s*try|signature|chef/i.test(tag);
+
+            return (
+              <StaggeredSection key={itemId} delay={Math.min(i, 10) * 50} direction="up" style={st.gCell}>
+              <CardPressable
+                onPress={() => router.push(`/products/${itemId}` as any)}
+                style={[st.gCard, { backgroundColor: cardBg, borderColor: border }, (soldOut || eliteLocked) && { opacity: 0.6 }]}
+                accessibilityLabel={`${item.name}, ${formatINR(item.price)}`}
+              >
+                {itemImg ? (
+                  <SafeImage source={{ uri: itemImg }} style={[st.gImg, { borderColor: border }]} maxWidth={420} placeholderIcon="fast-food-outline" />
+                ) : (
+                  <View style={[st.gImg, { borderColor: border, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1F1F23' : '#F3F4F6' }]}>
+                    <Ionicons name={isFoodStore ? 'restaurant-outline' : 'cube-outline'} size={32} color={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)'} />
+                  </View>
+                )}
+                <View style={st.gMeta}>
+                  {isFoodStore && (
+                    <View style={[st.vegDot, { marginBottom: 0, borderColor: isVeg ? '#22C55E' : '#AF3F3F' }]}>
+                      {isVeg ? <View style={[st.vegDotInner, { backgroundColor: '#22C55E' }]} /> : <View style={st.nonVegTriangle} />}
+                    </View>
+                  )}
+                  {!!tag && (
+                    <View style={st.gTagRow}>
+                      {starTag && <Ionicons name="star" size={11} color={accent} />}
+                      <Text style={[st.gTag, { color: starTag ? accent : txtSec, fontWeight: starTag ? '800' : '700' }]} numberOfLines={1}>{tag.length > 16 ? `${tag.slice(0, 15)}…` : tag}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[st.gName, { color: txt }]} numberOfLines={2}>{item.name}</Text>
+                {variantGroup
+                  ? <Text style={[st.gSub, { color: txtSec }]} numberOfLines={1}>{(variantGroup.choices || []).map((c) => c.label).join(' · ')}</Text>
+                  : null}
+                <View style={st.gBottom}>
+                  <Text style={[st.gPrice, { color: txt }]}>{formatINR(variantGroup ? (fromPrice(optionGroups) ?? item.price) : item.price)}</Text>
+                  <MenuAddControl
+                    itemId={itemId}
+                    soldOut={soldOut}
+                    customizable={customizable}
+                    isAdded={isAdded}
+                    blocked={!orderable || eliteLocked || stallOffline}
+                    closed={!orderable || stallOffline}
+                    eliteLocked={eliteLocked}
+                    tint={accent}
+                    onAdd={() => handleAddToCart(item)}
+                  />
+                </View>
+                {/* SECRET EXPERIMENT (idea 13): like Swiggy, the note sits right under ADD */}
+                {customizable && !soldOut && <Text style={[st.gCustom, { color: txtSec }]}>Customisable</Text>}
+              </CardPressable>
+              </StaggeredSection>
+            );
+  };
+
   return (
     <View style={[st.container, { backgroundColor: isDark ? '#0A0A0B' : '#F9FAFB' }]}>
       {brand ? (
@@ -570,9 +772,10 @@ export default function RestaurantDetail() {
       )}
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         onScroll={onMenuScroll}
-        scrollEventThrottle={200}
+        scrollEventThrottle={48}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadRestaurant('refresh'); }} tintColor={accent} colors={[accent]} />}
       >
         {/* Hero Banner */}
@@ -605,7 +808,7 @@ export default function RestaurantDetail() {
             accessibilityRole="button"
             accessibilityLabel={isFavorite ? 'Remove from saved' : 'Save store'}
           >
-            <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={18} color={isFavorite ? '#EF4F5F' : '#6B7280'} />
+            <PopOnChange value={isFavorite} scale={1.4}><Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={18} color={isFavorite ? '#EF4F5F' : '#6B7280'} /></PopOnChange>
           </ActionPressable>
         </View>
 
@@ -616,16 +819,43 @@ export default function RestaurantDetail() {
               <View style={[st.statusBadge, { backgroundColor: isOpen ? '#10B981' : '#6B7280' }]}>
                 <Text style={st.statusBadgeText}>{isOpen ? 'Open now' : 'Closed'}</Text>
               </View>
-              {/* Same rule as Home (utils/storeBadge): a rating, else "New" only for a recently listed store */}
-              {(hasRating || isNewStore(restaurant)) && (
-                <Text style={{ color: txt, fontSize: 12, fontWeight: '700' }}>
-                  {hasRating ? `★ ${ratingNum.toFixed(1)}` : 'New'}
-                </Text>
-              )}
             </View>
+            {/* SECRET EXPERIMENT (idea 15): Swiggy-style green pill on the right. Same rule as Home (utils/storeBadge):
+                a real rating, else "New" only for a recently listed store */}
+            {(hasRating || isNewStore(restaurant)) && (
+              <View style={{ alignItems: 'center' }}>
+                <View style={[st.rPill, { backgroundColor: accent }]}>
+                  <Text style={st.rPillTxt}>{hasRating ? ratingNum.toFixed(1) : 'New'}</Text>
+                  {hasRating && <Ionicons name="star" size={12} color="#FFFFFF" />}
+                </View>
+                {hasRating && Number(restaurant.ratingCount) > 0 && <Text style={[st.rPillSub, { color: txtSec }]}>{plural(Number(restaurant.ratingCount), 'rating')}</Text>}
+              </View>
+            )}
           </View>
 
           <Text style={[st.infoCardName, { color: txt }]}>{restaurant.name}</Text>
+          {/* SECRET EXPERIMENT: the store's own cuisine tags, its next campus slot, and where the rider meets you */}
+          {Array.isArray(restaurant.tags) && restaurant.tags.length > 0 && (
+            <Text style={[st.infoCuisine, { color: txtSec }]} numberOfLines={1}>
+              {restaurant.tags.slice(0, 4).map((t: any) => { const x = String(t || '').trim(); return x.charAt(0).toUpperCase() + x.slice(1); }).filter(Boolean).join('  ·  ')}
+            </Text>
+          )}
+          {(!!restaurant.nextSlotLabel || !!(user as any)?.hostelBlock) && (
+            <View style={st.infoChips}>
+              {!!restaurant.nextSlotLabel && (
+                <View style={[st.infoChip, { borderColor: accent, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : mixHex(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#C8102E', '#FFFFFF', 0.92) }]}>
+                  <Ionicons name="time" size={12} color={accent} />
+                  <Text style={[st.infoChipTxt, { color: accent }]} numberOfLines={1}>{String(restaurant.nextSlotLabel).replace(/^Today\s+/i, '')}</Text>
+                </View>
+              )}
+              {!!(user as any)?.hostelBlock && (
+                <View style={[st.infoChip, { borderColor: border }]}>
+                  <Ionicons name="walk" size={12} color={txtSec} />
+                  <Text style={[st.infoChipTxt, { color: txtSec }]} numberOfLines={1}>Rider meets you at {String((user as any).hostelBlock).trim()} gate</Text>
+                </View>
+              )}
+            </View>
+          )}
           {/* The store's own intro: a clean 3-line preview, "More" opens the full text in the owner's layout
               (headings, lists, **bold**: stores paste Markdown). It used to print every line, marks and all. */}
           {!!(restaurant.description || restaurant.stallDescription) && (() => {
@@ -683,6 +913,26 @@ export default function RestaurantDetail() {
               </TouchableOpacity>
             )}
           </View>
+          {/* SECRET EXPERIMENT (4 Dec): Swiggy-style offer strip, from real menu prices or the store's own promo */}
+          {(() => {
+            // Only real offers: the store's own promo text, and its real cut prices.
+            const offers: { title: string; sub: string }[] = [];
+            if (restaurant.promoOffer) offers.push({ title: String(restaurant.promoOffer), sub: 'Offer from the store' });
+            if (dealCount > 0) offers.push({ title: `Up to ${dealMax}% off`, sub: `${dealCount === 1 ? 'On 1 dish' : `On ${dealCount} dishes`} · price already cut` });
+            offerCountRef.current = offers.length;
+            if (!offers.length) return null;
+            const o = offers[offerIdx % offers.length];
+            return (
+              <View style={[st.oStrip, { borderTopColor: border, overflow: 'hidden' }]}>
+                <View style={[st.oBadge, { backgroundColor: accent }]}><Ionicons name="ticket" size={20} color="#FFFFFF" /></View>
+                <Animated.View style={{ flex: 1, minWidth: 0, opacity: offerSlide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }), transform: [{ translateY: offerSlide.interpolate({ inputRange: [-1, 0, 1], outputRange: [-10, 0, 10] }) }] }}>
+                  <Text style={[st.oTitle, { color: txt }]} numberOfLines={1}>{o.title}</Text>
+                  <Text style={[st.oSub, { color: txtSec }]} numberOfLines={1}>{o.sub}</Text>
+                </Animated.View>
+                {offers.length > 1 && <Text style={[st.oCount, { color: accent }]}>{(offerIdx % offers.length) + 1}/{offers.length}</Text>}
+              </View>
+            );
+          })()}
           <FssaiLine number={restaurant.fssaiLicenseNumber} color={txtSec} />
         </View>
 
@@ -715,11 +965,12 @@ export default function RestaurantDetail() {
 
         {/* In-store search (shown once a menu is long enough to need it) */}
         {menu.length > 6 && (
-          <View style={[st.menuSearch, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark)]}>
+          <View onLayout={(e) => { searchY.current = e.nativeEvent.layout.y; }} style={[st.menuSearch, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark)]}>
             <Ionicons name="search-outline" size={16} color={txtSec} />
             <TextInput
               value={menuSearch}
               onChangeText={setMenuSearch}
+              ref={searchRef}
               placeholder={`Search in ${restaurant.name || 'this store'}`}
               placeholderTextColor={txtSec}
               style={[st.menuSearchInput, { color: txt }]}
@@ -738,23 +989,39 @@ export default function RestaurantDetail() {
         {/* Shop filters (Veg / Non-veg / Egg / Under ₹99): with the search and the categories; tap again to clear */}
         {shopChips.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 16 }}>
+            {/* SECRET EXPERIMENT (4 Dec): Swiggy-style. Veg / Non-veg / Egg are small toggles (food mark + switch);
+                Under ₹99 and Bestseller are plain outlined chips. Tap again to clear. */}
             {shopChips.map((f) => {
               const on = shopFilter === f.key;
-              const activeBg = accent;
+              const isDiet = f.key === 'veg' || f.key === 'nonveg' || f.key === 'egg';
               return (
                 <DopaminePressable
                   key={f.key}
-                  style={[st.categoryPill, st.shopChip, { backgroundColor: on ? activeBg : cardBg, borderColor: on ? activeBg : border }]}
+                  style={[st.tChip, { backgroundColor: on && isDiet ? f.tint : on ? mixHex(f.tint, '#FFFFFF', 0.88) : cardBg, borderColor: on ? f.tint : border }]}
                   onPress={() => setShopFilter(on ? 'all' : f.key)}
                   sound="tabSwitch"
                   activeScale={0.94}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`Filter: ${f.label}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${f.label} only`}
                 >
-                  <Ionicons name={f.icon} size={13} color={on ? '#FFF' : f.key === 'under99' ? accent : f.tint} />
-                  <Text style={[st.categoryText, { color: on ? '#FFF' : txt }]} maxFontSizeMultiplier={1.3}>{f.label}</Text>
-                  {on ? <Ionicons name="close" size={12} color="#FFF" /> : null}
+                  {isDiet ? (
+                    <>
+                      <View style={[st.tMark, { borderColor: on ? '#FFFFFF' : f.tint, backgroundColor: on ? '#FFFFFF' : 'transparent' }]}>
+                        {f.key === 'nonveg'
+                          ? <View style={[st.tTri, { borderBottomColor: f.tint }]} />
+                          : <View style={[st.tDot, { backgroundColor: f.tint }]} />}
+                      </View>
+                      <Text style={[st.categoryText, { color: on ? '#FFFFFF' : txt }]} maxFontSizeMultiplier={1.3}>{f.label}</Text>
+                      {on ? <Ionicons name="close" size={12} color="#FFFFFF" /> : null}
+                    </>
+                  ) : (
+                    <>
+                      {f.key === 'bestseller' ? <Ionicons name="star" size={12} color={accent} /> : null}
+                      <Text style={[st.categoryText, { color: on ? f.tint : txt }]} maxFontSizeMultiplier={1.3}>{f.label}</Text>
+                      {on ? <Ionicons name="close" size={12} color={f.tint} /> : null}
+                    </>
+                  )}
                 </DopaminePressable>
               );
             })}
@@ -762,7 +1029,8 @@ export default function RestaurantDetail() {
         )}
 
         {/* Category Filter Pills (hidden while searching: the search covers every category) */}
-        {categories.length > 2 && !menuQ && (
+        {/* SECRET EXPERIMENT (idea 16): no pills while "All" shows sections (the MENU button jumps instead), like Swiggy */}
+        {categories.length > 2 && !menuQ && !grouped && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.categoryScroll} contentContainerStyle={{ paddingHorizontal: 16 }}>
             {categories.map(cat => {
               const isActive = activeCategory === cat;
@@ -788,9 +1056,18 @@ export default function RestaurantDetail() {
         )}
 
         {/* Menu Items */}
-        <View style={{ padding: 16, paddingBottom: 100 }}>
-          <Text style={[st.menuTitle, { color: txt }]}>Menu</Text>
-          <Text style={[st.menuSub, { color: txtSec }]}>
+        <View style={{ padding: 16, paddingBottom: 120 }} onLayout={(e) => { menuBlockY.current = e.nativeEvent.layout.y; }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={[st.secBar, { backgroundColor: accent }]} />
+            <Text style={[st.menuTitle, { color: txt, flex: 1 }]}>Full menu</Text>
+            {grouped && menuGroups.length > 1 && (
+              <Pressable onPress={() => setMenuSheet(true)} style={({ pressed }) => [st.secBtn, { borderColor: accent }, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Menu sections">
+                <Ionicons name="list" size={15} color={accent} />
+                <Text style={[st.secBtnTxt, { color: accent }]}>Sections</Text>
+              </Pressable>
+            )}
+          </View>
+          <Text style={[st.menuSub, { color: txtSec, marginLeft: 14 }]}>
             {menuQ ? `${plural(filteredMenu.length, 'match', 'matches')} for "${menuSearch.trim()}"` : plural(filteredMenu.length, 'item')}{shopFilterLabel ? ` · ${shopFilterLabel}` : ''}{hiddenByDiet > 0 ? ` · ${hiddenByDiet} hidden by your food preferences` : ''}
           </Text>
 
@@ -836,89 +1113,36 @@ export default function RestaurantDetail() {
             </View>
           )}
 
-          {filteredMenu.slice(0, menuLimit).map((item: any, i: number) => {
-            const itemImg = item.image || item.imageUrl || null;
-            const isVeg = isVegItem(item);
-            const itemId = String(item._id || item.id || i);
-            const isAdded = addedId === itemId;
-            const soldOut = item.isAvailable === false;
-            const eliteLocked = !!item.isEliteOnly && !isUserElite;
-            const specs = parseJson(item.specs);
-            const kcal = Number(specs?.kcal);
-            const optionGroups = productOptions(item);
-            const variantGroup = optionGroups.find((g) => g.type === 'variant');
-            const customizable = isCustomizable(item) || optionGroups.length > 0;
-
-            return (
-              <StaggeredSection key={itemId} delay={Math.min(i, 10) * 60} direction="up">
-              <CardPressable
-                onPress={() => router.push(`/products/${itemId}` as any)}
-                style={[st.menuCard, { backgroundColor: cardBg, borderColor: border }, (soldOut || eliteLocked) && { opacity: 0.6 }]}
-              >
-                <View style={st.menuInfo}>
-                  {isFoodStore && (
-                    <View style={[st.vegDot, { borderColor: isVeg ? '#22C55E' : '#AF3F3F' }]}>
-                      {isVeg ? (
-                        <View style={[st.vegDotInner, { backgroundColor: '#22C55E' }]} />
-                      ) : (
-                        <View style={st.nonVegTriangle} />
-                      )}
-                    </View>
-                  )}
-                  <Text style={[st.menuItemName, { color: txt }]} numberOfLines={2}>{item.name}</Text>
-                  {/* Tags the store/admin set on the item (Admin > Menu > Tags, e.g. "Bestseller", "Spicy"); Rohan, 6 Nov:
-                      they were saved but never shown. Up to 3, short. */}
-                  {Array.isArray(item.tags) && item.tags.some((t: any) => String(t || '').trim()) ? (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 2 }}>
-                      {item.tags.map((t: any) => String(t || '').trim()).filter(Boolean).slice(0, 3).map((t: string) => (
-                        <View key={t} style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: isDark ? 'rgba(239,79,95,0.16)' : 'rgba(239,79,95,0.10)' }}>
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: accent }} numberOfLines={1} maxFontSizeMultiplier={1.2}>{t.length > 22 ? `${t.slice(0, 21)}…` : t}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 2, flexWrap: 'wrap' }}>
-                    <Text style={[st.menuItemPrice, { color: accent }]}>{formatINR(variantGroup ? (fromPrice(optionGroups) ?? item.price) : item.price)}</Text>
-                    {Number.isFinite(kcal) && kcal > 0 && (
-                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700' }}>· {Math.round(kcal)} kcal</Text>
-                    )}
-                    {eliteLocked && (
-                      <Text style={{ fontSize: 12, color: COLORS.gold, fontWeight: '900' }}>· Elite only</Text>
-                    )}
-                  </View>
-                  {item.description ? <Text style={{ fontSize: 12, color: txtSec, marginTop: 2 }} numberOfLines={2}>{plainDescription(String(item.description))}</Text> : null}
-                  {variantGroup
-                    ? <Text style={{ fontSize: 12, color: txtSec, fontWeight: '800', marginTop: 4 }} numberOfLines={1}>{(variantGroup.choices || []).map((c) => c.label).join(' · ')}</Text>
-                    : customizable && <Text style={{ fontSize: 12, color: txtSec, fontWeight: '800', marginTop: 4 }}>Customisable</Text>}
+          {/* SECRET EXPERIMENT (4 Dec): Swiggy-style 2-column dish grid. Big square photo, veg mark + first tag,
+              name, price and an outlined ADD under the photo. Our own colours and photos only. */}
+          {(() => {
+            // SECRET EXPERIMENT (4 Dec): Swiggy-style sections. With "All" and no search the dishes sit under
+            // "Category (count)" headers that fold; otherwise one plain grid.
+            if (!grouped) return <View style={st.gGrid}>{filteredMenu.slice(0, menuLimit).map(renderDish)}</View>;
+            let left = menuLimit;
+            secLabels.current = Object.fromEntries(menuGroups.map((g) => [g.key, g.label]));
+            return menuGroups.map((g) => {
+              const closed = foldedCats.includes(g.key);
+              const take = closed ? [] : g.items.slice(0, Math.max(0, left));
+              if (!closed) left -= take.length;
+              return (
+                <View key={g.key} style={st.secWrap} onLayout={(e) => { secY.current[g.key] = e.nativeEvent.layout.y; }}>
+                  <Pressable
+                    onPress={() => setFoldedCats((f) => (f.includes(g.key) ? f.filter((x) => x !== g.key) : [...f, g.key]))}
+                    style={[st.secHead, { borderTopColor: border }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: !closed }}
+                    accessibilityLabel={`${g.label}, ${g.items.length} items. ${closed ? 'Show' : 'Hide'}`}
+                  >
+                    <View style={[st.secBar, { backgroundColor: accent }]} />
+                    <Text style={[st.secTitle, { color: txt }]} numberOfLines={1}>{g.label} <Text style={{ color: txtSec, fontWeight: '700' }}>· {g.items.length}</Text></Text>
+                    <Ionicons name={closed ? 'chevron-down' : 'chevron-up'} size={20} color={txt} />
+                  </Pressable>
+                  {take.length > 0 && <View style={st.gGrid}>{take.map(renderDish)}</View>}
                 </View>
-
-                {/* Right image with floating ADD button */}
-                <View style={st.imgBtnContainer} pointerEvents="box-none">
-                  {itemImg ? (
-                    <SafeImage source={{ uri: itemImg }} style={st.menuItemImg} placeholderIcon="fast-food-outline" />
-                  ) : (
-                    <View style={[st.menuItemImg, { alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1F1F23' : '#F3F4F6' }]}>
-                      <Ionicons name={isFoodStore ? 'restaurant-outline' : 'cube-outline'} size={28} color={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)'} />
-                    </View>
-                  )}
-                  <View style={st.floatingAddWrap} pointerEvents="box-none">
-                    <MenuAddControl
-                      itemId={itemId}
-                      soldOut={soldOut}
-                      customizable={customizable}
-                      isAdded={isAdded}
-                      blocked={!orderable || eliteLocked || stallOffline}
-                      closed={!orderable || stallOffline}
-                      eliteLocked={eliteLocked}
-                      tint={accent}
-                      onAdd={() => handleAddToCart(item)}
-                    />
-                  </View>
-                </View>
-              </CardPressable>
-              </StaggeredSection>
-            );
-          })}
+              );
+            });
+          })()}
           {filteredMenu.length > menuLimit && (
             <View style={{ alignItems: 'center', paddingVertical: 12 }}>
               <ActivityIndicator size="small" color={accent} />
@@ -927,6 +1151,23 @@ export default function RestaurantDetail() {
         </View>
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      {/* SECRET EXPERIMENT (4 Dec): Swiggy-style round "Menu" button: lists the sections, a tap jumps there */}
+      {/* Sections lives in the menu heading and in the compact top bar (a floating pill covered dishes) */}
+      <Modal visible={menuSheet} transparent animationType="fade" onRequestClose={() => setMenuSheet(false)}>
+        <Pressable style={st.mBack} onPress={() => setMenuSheet(false)} accessibilityLabel="Close menu sections">
+          <Pressable style={[st.mSheet, { backgroundColor: /^#[0-9a-f]{6}$/i.test(accent) ? mixHex(accent, '#000000', 0.55) : '#2A0A0E' }]}>
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {menuGroups.map((g) => (
+                <Pressable key={g.key} onPress={() => jumpToSection(g.key)} style={st.mRow} accessibilityRole="button" accessibilityLabel={`${g.label}, ${g.items.length} ${g.items.length === 1 ? 'item' : 'items'}`}>
+                  <Text style={st.mRowTxt} numberOfLines={1}>{g.label}</Text>
+                  <Text style={st.mRowNum}>{g.items.length}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Floating Basket Bar (own component: re-renders alone when the basket changes) */}
       <RestaurantFloatingCart tint={accent} kind={basketKindOf({ isStall: isLocalVendor, vendorType: restaurant.vendorType })} onOpen={openBasket} />
@@ -944,6 +1185,33 @@ export default function RestaurantDetail() {
         />
       )}
       {pastHero ? <StatusBarScrim color={brand ? (brand.primaryColor || '#1A0000') : isDark ? colors.bg : diet.pageDeep} /> : null}
+      {/* SECRET EXPERIMENT (idea 12): Swiggy-style compact bar after the hero: back, store name, search */}
+      {pastHero && (
+        <View style={[st.cBar, { paddingTop: topPad + 6, backgroundColor: brand ? (brand.primaryColor || '#1A0000') : isDark ? '#141417' : '#FFFFFF', borderBottomColor: brand ? 'rgba(255,255,255,0.12)' : border }]}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as any))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back" style={st.cBtn}>
+            <Ionicons name="chevron-back" size={22} color={brand ? '#FFFFFF' : txt} />
+          </Pressable>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {/* Branded stores (own colours): the bar takes the brand colour with white text, so nothing is white on white */}
+            <Text style={[st.cName, { color: brand ? '#FFFFFF' : txt }]} numberOfLines={1}>{restaurant.name}</Text>
+            {grouped && !!curSec && <Text style={[st.cSec, { color: brand ? 'rgba(255,255,255,0.85)' : accent }]} numberOfLines={1}>{curSec}</Text>}
+          </View>
+          {grouped && menuGroups.length > 1 && (
+            <Pressable onPress={() => setMenuSheet(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Menu sections" style={[st.cSecBtn, { backgroundColor: brand ? 'rgba(255,255,255,0.16)' : accent }]}>
+              <Ionicons name="list" size={15} color="#FFFFFF" />
+              <Text style={st.cSecBtnTxt}>Sections</Text>
+            </Pressable>
+          )}
+          {menu.length > 6 && (
+            <Pressable
+              onPress={() => { scrollRef.current?.scrollTo({ y: Math.max(0, searchY.current - 90), animated: true }); setTimeout(() => searchRef.current?.focus(), 350); }}
+              hitSlop={10} accessibilityRole="button" accessibilityLabel={`Search in ${restaurant.name || 'this store'}`} style={st.cBtn}
+            >
+              <Ionicons name="search" size={20} color={brand ? '#FFFFFF' : txt} />
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -975,6 +1243,66 @@ const st = StyleSheet.create({
   brandTagText: { fontSize: 12, fontWeight: '900', color: '#fff', letterSpacing: 3 },
   menuTitle: { fontSize: 16, fontWeight: '900', letterSpacing: 0.2, marginBottom: 2 },
   menuSub: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2, marginBottom: 16 },
+  // SECRET EXPERIMENT (4 Dec): menu loading skeleton
+  skCard: { marginHorizontal: 16, marginTop: -40, borderRadius: 24, padding: 16 },
+  skGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 14 },
+  // SECRET EXPERIMENT (4 Dec): store card extras
+  infoCuisine: { fontSize: 13, fontWeight: '600', marginTop: 2, marginBottom: 6 },
+  infoChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
+  infoChip: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  infoChipTxt: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  // SECRET EXPERIMENT (4 Dec): ideas 12-15
+  cBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 95, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  cBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  cName: { fontSize: 17, fontWeight: '900', letterSpacing: -0.2 },
+  cSec: { fontSize: 12, fontWeight: '800', marginTop: 1 },
+  gCustom: { fontSize: 11, fontWeight: '700', textAlign: 'right', marginTop: 4 },
+  rPill: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#15803D', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  rPillTxt: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  rPillSub: { fontSize: 11, fontWeight: '700', marginTop: 3 },
+  // SECRET EXPERIMENT (4 Dec): offer strip + floating Menu button and sheet
+  oStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
+  oBadge: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  oBadgeTxt: { color: '#FFFFFF', fontSize: 17, fontWeight: '900', transform: [{ rotate: '-45deg' }] },
+  oTitle: { fontSize: 15.5, fontWeight: '900' },
+  oSub: { fontSize: 12.5, fontWeight: '700', marginTop: 1 },
+  oCount: { fontSize: 13, fontWeight: '900', marginLeft: 6 },
+  mBtnWrap: { position: 'absolute', right: 18, bottom: 104, zIndex: 90 },
+  mBtn: { height: 48, paddingHorizontal: 18, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, zIndex: 90, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  mBtnTxt: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '900', letterSpacing: 0.2 },
+  mBack: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-start', alignItems: 'flex-end', paddingRight: 14, paddingTop: 110 },
+  secBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  secBtnTxt: { fontSize: 13, fontWeight: '900' },
+  cSecBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, marginRight: 4 },
+  cSecBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
+  mSheet: { width: 270, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 18 },
+  mRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11, gap: 10 },
+  mRowTxt: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  mRowNum: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '700' },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style toggle chips and folding sections
+  tChip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, marginRight: 8 },
+  tMark: { width: 15, height: 15, borderWidth: 1.6, borderRadius: 3.5, alignItems: 'center', justifyContent: 'center' },
+  tDot: { width: 6.5, height: 6.5, borderRadius: 3.25 },
+  tTri: { width: 0, height: 0, borderLeftWidth: 4, borderRightWidth: 4, borderBottomWidth: 7, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+  tTrack: { width: 34, height: 18, borderRadius: 9, justifyContent: 'center', paddingHorizontal: 1 },
+  tKnob: { width: 16, height: 16, borderRadius: 8, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  secWrap: { marginTop: 4 },
+  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  secBar: { width: 4, height: 20, borderRadius: 2, marginRight: 10 },
+  secTitle: { flex: 1, fontSize: 18, fontWeight: '900', letterSpacing: -0.2 },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style 2-column dish grid
+  gGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 6 },
+  gCell: { width: '48.2%', marginBottom: 14 },
+  // flexGrow: the two cards of a row share the taller one's height; no fixed two-line name box (owner, 5 Dec: white gap under short names)
+  gCard: { width: '100%', flexGrow: 1, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 8, paddingBottom: 10, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  gImg: { width: '100%', aspectRatio: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  gMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 9, minHeight: 14 },
+  gTagRow: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
+  gTag: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  gName: { fontSize: 14.5, fontWeight: '700', lineHeight: 19, marginTop: 5 },
+  gSub: { fontSize: 11.5, fontWeight: '600', marginTop: 2 },
+  gBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 10, gap: 6 },
+  gPrice: { fontSize: 15, fontWeight: '800', flexShrink: 1 },
   menuCard: { flexDirection: 'row', padding: 12, borderRadius: 24, marginBottom: 12, borderWidth: 1, alignItems: 'center' },
   menuInfo: { flex: 1, paddingRight: 12 },
   vegDot: { width: 12, height: 12, borderWidth: 1.5, borderRadius: 3, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

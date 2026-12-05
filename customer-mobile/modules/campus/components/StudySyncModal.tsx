@@ -126,7 +126,7 @@ export const StudySyncModal: React.FC<StudySyncModalProps> = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={CampusColors.ink} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
@@ -141,7 +141,7 @@ export const StudySyncModal: React.FC<StudySyncModalProps> = ({
           )}
         </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* Timer Card */}
           <View style={styles.timerCard}>
             <View style={styles.sessionToggle}>
@@ -246,7 +246,7 @@ export const StudySyncModal: React.FC<StudySyncModalProps> = ({
                 returnKeyType="done"
                 maxLength={120}
               />
-              <TouchableOpacity style={styles.addTaskBtn} onPress={addTask}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Add goal" style={styles.addTaskBtn} onPress={addTask}>
                 <Plus size={18} color="#FFFFFF" />
               </TouchableOpacity>
             </View>

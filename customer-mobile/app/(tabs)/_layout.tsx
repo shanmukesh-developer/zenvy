@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { playSound, resumeAudio } from '../../utils/sounds';
 import { useTabBarTones } from '../../utils/tabBarTone';
 import LocalStoreIcon from '../../components/LocalStoreIcon';
+import { PopOnChange } from '../../components/ZenMotion';
 import { useNavAccent } from '../../components/local/dietLightTheme';
 import { useLaunchSections } from '../../utils/launchSections';
 
@@ -20,9 +21,9 @@ const CartBadge = React.memo(function CartBadge({ isDark }: { isDark: boolean })
   const totalItems = useCartTotalItems();
   if (!(totalItems > 0)) return null;
   return (
-    <View style={[styles.cartBadge, { borderColor: isDark ? '#09090B' : '#FFFFFF' }]}>
+    <PopOnChange value={totalItems} scale={1.35} style={[styles.cartBadge, { borderColor: isDark ? '#09090B' : '#FFFFFF' }]}>
       <Text style={styles.cartBadgeText} maxFontSizeMultiplier={1.3}>{totalItems > 99 ? '99+' : totalItems}</Text>
-    </View>
+    </PopOnChange>
   );
 });
 
@@ -44,7 +45,7 @@ const TabIcon = React.memo(function TabIcon({ name, focused, iconName, color, sh
       {/* In the layout (not absolute) with a fixed gap, so it can never touch the icon (owner, 10 Nov 2026);
           an invisible one on other tabs keeps every icon at the same height. */}
       <View style={[styles.activeIndicator, { backgroundColor: focused ? accent : 'transparent' }]} />
-      <View style={{ position: 'relative' }}>
+      <PopOnChange value={focused} when={focused} scale={1.22} style={{ position: 'relative' }}>
         {iconName === LOCAL_STORE_ICON ? (
           <LocalStoreIcon size={22} color={focused ? accent : color} filled={focused} style={focused ? styles.tabIconActive : styles.tabIcon} />
         ) : (
@@ -56,7 +57,7 @@ const TabIcon = React.memo(function TabIcon({ name, focused, iconName, color, sh
           />
         )}
         {showCartBadge && <CartBadge isDark={onDark} />}
-      </View>
+      </PopOnChange>
       <Text style={[styles.tabLabel, { color: focused ? accent : labelColor, fontWeight: focused ? '900' : '700' }]}
         // QA 5 Nov 2026: at 130% system font "Groceries" / "Services" were cut. Capped growth, one line, and the
         // label shrinks to fit its slot rather than clipping (5 tabs on a 360dp screen).

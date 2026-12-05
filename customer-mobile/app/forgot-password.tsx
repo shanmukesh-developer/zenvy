@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, ActivityIndicator, Alert, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, Alert, Keyboard } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +11,7 @@ import { usePhoneOtp, PhoneProof, isSmsSendFailure } from '../utils/phoneOtp';
 import { useTheme } from '../context/ThemeContext';
 import ZenvBadge from '../components/ZenvBadge';
 
+import { MOBILE_INPUT_MAX, tenDigitMobile } from '../utils/indianMobile';
 /**
  * Password reset: real SMS code (POST /send-otp purpose "reset_password", Firebase fallback on native),
  * then POST /reset-password { phone, newPassword, otp | firebaseToken }.
@@ -225,7 +227,7 @@ export default function ForgotPasswordScreen() {
                   placeholder="10-digit mobile number"
                   placeholderTextColor={isDark ? '#71717A' : '#94A3B8'}
                   value={phone}
-                  onChangeText={(t) => { setPhone(t.replace(/\D/g, '').slice(0, 10)); if (error) setError(''); }}
+                  onChangeText={(t) => { setPhone(tenDigitMobile(t)); if (error) setError(''); }}
                   returnKeyType="done"
                   onSubmitEditing={handleSendOtp}
                   onFocus={() => setFocusedField('phone')}
@@ -405,6 +407,8 @@ export default function ForgotPasswordScreen() {
                   onChangeText={(t) => { setConfirmPassword(t); if (error) setError(''); }}
                   textContentType="newPassword"
                   autoComplete="password-new"
+                  returnKeyType="go"
+                  onSubmitEditing={handleVerifyAndReset}
                   onFocus={() => setFocusedField('confirmPassword')}
                   onBlur={() => setFocusedField(null)}
                   editable={!busy}

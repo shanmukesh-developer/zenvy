@@ -4,7 +4,8 @@
  * matching samples. Old links keep working (?featured=1, ?section=, ?filters=1 open the plain listing).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { NIGHT, TILES, W, hexA, shadow, type TileKey } from './eventsV2Theme';

@@ -69,11 +69,15 @@ export default function CbOrdersSection({ filter, txt, txtSec, cardBg, border, a
   const list = filter === 'ACTIVE' ? open
     : filter === 'PAST' ? closed
       : [...open, ...closed.filter((b) => Date.now() - closedAt(b) < TWO_DAYS)];
-  if (!list.length && filter === 'ACTIVE') return null;
+  // Nothing to list (e.g. every booking closed more than two days ago): no empty heading (secret experiment, 5 Dec)
+  if (!list.length) return null;
   return (
     <View style={st.wrap} accessibilityRole="summary">
       <View style={st.head}>
-        <Text style={[st.title, { color: txt }]}>In-Campus bookings</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          <View style={[st.titleBar, { backgroundColor: accent }]} />
+          <Text style={[st.title, { color: txt }]}>In-Campus bookings</Text>
+        </View>
         <TouchableOpacity onPress={() => router.push('/campus-booking/bookings' as any)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="link" accessibilityLabel="All your In-Campus bookings">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={[st.link, { color: accent }]}>All bookings</Text><SymbolIcon name="chevron-forward" style={[st.link, { color: accent }]} scale={1} /></View>
         </TouchableOpacity>
@@ -164,7 +168,8 @@ export default function CbOrdersSection({ filter, txt, txtSec, cardBg, border, a
 const st = StyleSheet.create({
   wrap: { paddingHorizontal: 16, marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: { fontSize: 15, fontWeight: '700' },
+  title: { fontSize: 17, fontWeight: '900', letterSpacing: -0.2 },
+  titleBar: { width: 4, height: 18, borderRadius: 2, marginRight: 9 },
   link: { fontSize: 13, fontWeight: '600' },
   rCard: { borderRadius: 22, borderWidth: 1, padding: 16, marginBottom: 14 },
   rImg: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#111', overflow: 'hidden' },

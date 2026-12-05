@@ -9,9 +9,9 @@ import {
   Platform,
   Modal,
   Alert,
-  ActivityIndicator,
   Image,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -622,7 +622,7 @@ export const ChatDetailScreen: React.FC<ChatDetailScreenProps> = ({
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       {/* 1. Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={onBack}>
           <ArrowLeft size={22} color={CampusColors.ink} />
         </TouchableOpacity>
 
@@ -634,13 +634,13 @@ export const ChatDetailScreen: React.FC<ChatDetailScreenProps> = ({
         </View>
 
         <View style={styles.headerActions}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Voice call"
             style={styles.headerActionBtn}
             onPress={() => onStartCall?.('audio')}
           >
             <Phone size={18} color={CampusColors.ink} strokeWidth={2} />
           </TouchableOpacity>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Video call"
             style={styles.headerActionBtn}
             onPress={() => onStartCall?.('video')}
           >
@@ -806,7 +806,7 @@ export const ChatDetailScreen: React.FC<ChatDetailScreenProps> = ({
                 <Text style={styles.replyBarSnippet} numberOfLines={1}>{replyingTo.text}</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={() => setReplyingTo(null)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancel reply" onPress={() => setReplyingTo(null)}>
               <X size={18} color={CampusColors.muted} />
             </TouchableOpacity>
           </View>
@@ -814,7 +814,7 @@ export const ChatDetailScreen: React.FC<ChatDetailScreenProps> = ({
 
         {/* 4. Bottom Input Bar */}
         <View style={styles.inputContainer}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Attach"
             style={styles.attachmentBtn}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

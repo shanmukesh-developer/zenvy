@@ -5,7 +5,7 @@
  * the money.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -104,7 +104,14 @@ export default function CbPay({ id }: { id: string }) {
     }
   };
 
-  const cancel = async () => {
+  const cancel = () => {
+    if (!b || busy) return;
+    Alert.alert('Cancel this booking?', 'The stall will be told. Any money you paid comes back as the booking says.', [
+      { text: 'Keep booking', style: 'cancel' },
+      { text: 'Cancel booking', style: 'destructive', onPress: () => { void doCancel(); } },
+    ]);
+  };
+  const doCancel = async () => {
     if (!b || busy) return;
     setBusy('cancel');
     try {
@@ -202,7 +209,7 @@ export default function CbPay({ id }: { id: string }) {
                 <Text style={[s.payCardTitle, { color: shot ? p.accent : p.txt }]}>{uploading ? 'Uploading…' : shot ? 'Screenshot added' : 'Upload payment screenshot'}</Text>
                 <Text style={[s.payCardDesc, { color: p.txtSec }]}>{shot ? 'Tap to change it' : 'JPG or PNG, max 5 MB. Only the stall and ZenWe support see it.'}</Text>
               </View>
-              {shot ? <Ionicons name="checkmark-circle" size={20} color={COLORS.emerald} /> : null}
+              {shot ? <Ionicons name="checkmark-circle" size={20} color={p.accent} /> : null}
             </View>
           </TouchableOpacity>
 
@@ -233,7 +240,7 @@ export default function CbPay({ id }: { id: string }) {
 
 const s = StyleSheet.create({
   scroll: { padding: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  sectionTitle: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, marginBottom: 12 },
+  sectionTitle: { fontSize: 14, fontWeight: '800', letterSpacing: 0, marginBottom: 12 },
   billCard: { padding: 16, borderRadius: 20 },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
   billLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },

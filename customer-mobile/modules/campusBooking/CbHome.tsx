@@ -56,6 +56,7 @@ export default function CbHome() {
   const [refreshing, setRefreshing] = useState(false);
   const [chip, setChip] = useState<CbCategoryKey | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [sampleNote, setSampleNote] = useState<CbSampleNote | null>(null);
   useCbCartTick();
 
@@ -100,6 +101,13 @@ export default function CbHome() {
   const latest = cbCart.latest();
   const latestTotals = latest ? cartTotals(latest.lines) : null;
   const latestStall = latest ? allStalls.find((v) => v.id === latest.stallId) : null;
+  // Category chips: "All" plus only the categories that really have stalls, each with its real count.
+  const chipCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const v of allStalls) m[v.category] = (m[v.category] || 0) + 1;
+    return m;
+  }, [allStalls]);
+  const chips = CATEGORY_CHIPS.filter((c) => c.key === 'all' || c.key === chip || (chipCounts[c.key] || 0) > 0);
 
   const pillStyle = p.isDark ? { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: p.border } : { backgroundColor: '#FFF', borderColor: 'transparent', ...surfaceLift(false, true) };
 
@@ -112,7 +120,7 @@ export default function CbHome() {
         right={(
           <TouchableOpacity onPress={() => { if (requireSignIn('Sign in to see your bookings')) router.push('/campus-booking/bookings' as any); }} style={[st.headerIcon, pillStyle]} accessibilityRole="button" accessibilityLabel={`Your bookings${active.length ? `, ${active.length} in progress` : ''}`}>
             <Ionicons name="receipt-outline" size={18} color={p.txt} />
-            {active.length ? <View style={[st.dot, { backgroundColor: p.accent }]} /> : null}
+            {active.length ? <View style={[st.dot, { backgroundColor: p.accent, borderColor: p.card }]} /> : null}
           </TouchableOpacity>
         )}
       />
@@ -126,11 +134,11 @@ export default function CbHome() {
         </Text>
         <View style={st.pillRow}>
           <View style={[st.pill, pillStyle]}>
-            <Ionicons name="qr-code-outline" size={12} color={p.txtSec} />
+            <Ionicons name="qr-code-outline" size={12} color={p.accent} />
             <Text style={[st.pillText, { color: p.txtSec }]}>Pay the stall by UPI</Text>
           </View>
           <View style={[st.pill, pillStyle]}>
-            <Ionicons name="storefront-outline" size={12} color={p.txtSec} />
+            <Ionicons name="storefront-outline" size={12} color={p.accent} />
             <Text style={[st.pillText, { color: p.txtSec }]}>Pickup at the counter</Text>
           </View>
         </View>
@@ -138,42 +146,54 @@ export default function CbHome() {
         {/* Bookings in progress */}
         {active.length ? (
           <View style={{ marginTop: 8 }}>
-            <Text style={[st.sectionTitle, { color: p.txt }]}>In progress</Text>
+            <View style={st.titleRow}>
+              <View style={[st.accentBar, { backgroundColor: p.accent }]} />
+              <Text style={[st.sectionTitle, { color: p.txt }]} accessibilityRole="header">In progress</Text>
+              <View style={[st.countPill, { backgroundColor: p.accentSoft }]}><Text style={[st.countText, { color: p.accent }]}>{active.length}</Text></View>
+            </View>
             {active.map((b) => <ActiveRow key={b.id} b={b} onPress={() => router.push(((b.status === 'PAYMENT_PENDING' || b.status === 'REJECTED') && b.canSubmitProof ? `/campus-booking/pay/${b.id}` : `/campus-booking/order/${b.id}`) as any)} />)}
           </View>
         ) : null}
 
         {/* Search across stalls and their dishes */}
-        <View style={[st.searchWrap, { backgroundColor: p.card, borderColor: p.border }, surfaceLift(p.isDark, true)]}>
-          <Ionicons name="search" size={16} color={p.txtSec} />
+        <View style={[st.searchWrap, { backgroundColor: p.card, borderColor: p.border }, surfaceLift(p.isDark, true), searchFocused && { borderColor: p.accent }]}>
+          <Ionicons name="search" size={16} color={searchFocused ? p.accent : p.txtSec} />
           <TextInput
             style={[st.searchInput, { color: p.txt }]}
             placeholder="Search stalls or items"
             placeholderTextColor={p.txtSec}
             value={search}
             onChangeText={setSearch}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             returnKeyType="search"
             autoCorrect={false}
+            autoCapitalize="none"
+            selectionColor={p.accent}
             accessibilityLabel="Search stalls and items"
           />
           {!!search && (
-            <TouchableOpacity onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <Ionicons name="close-circle" size={18} color={p.txtSec} />
             </TouchableOpacity>
           )}
         </View>
 
         {/* Category filter (the stall section's campus pills) */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-          {CATEGORY_CHIPS.map((c) => {
-            const on = chip === c.key;
-            return (
-              <TouchableOpacity key={c.key} style={[st.chip, { backgroundColor: p.card, borderColor: on ? p.accent : p.border }]} onPress={() => setChip(c.key)} accessibilityRole="button" accessibilityState={{ selected: on }}>
-                <Text style={[st.chipLabel, { color: on ? p.accent : p.txtSec }]} numberOfLines={1}>{c.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {chips.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={st.chipScroll} contentContainerStyle={st.chipRow}>
+            {chips.map((c) => {
+              const on = chip === c.key;
+              const n = c.key === 'all' ? allStalls.length : chipCounts[c.key] || 0;
+              return (
+                <TouchableOpacity key={c.key} activeOpacity={0.85} style={[st.chip, { backgroundColor: on ? p.accentSoft : p.card, borderColor: on ? p.accent : p.border }]} onPress={() => setChip(c.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${c.label}, ${n} ${n === 1 ? 'stall' : 'stalls'}`}>
+                  <Text style={[st.chipLabel, { color: on ? p.accent : p.txtSec, fontWeight: on ? '700' : '500' }]} numberOfLines={1}>{c.label}</Text>
+                  {n > 0 ? <Text style={[st.chipCount, { color: on ? p.accent : p.muted }]}>{n}</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : null}
 
         {!data && !error ? <EmptyCard loading title="Loading campus stalls" /> : null}
         {!data && error ? <EmptyCard icon="cloud-offline-outline" title="Couldn't load the stalls" sub={error} actionLabel="Try again" onAction={() => load()} /> : null}
@@ -184,6 +204,13 @@ export default function CbHome() {
           <EmptyCard icon="search-outline" title={q ? `No stall or item matches "${search.trim()}"` : 'No stalls in this category yet'} actionLabel="Show all stalls" onAction={() => { setSearch(''); setChip('all'); }} />
         ) : null}
 
+        {stalls.length ? (
+          <View style={[st.titleRow, { marginTop: 4 }]}>
+            <View style={[st.accentBar, { backgroundColor: p.accent }]} />
+            <Text style={[st.sectionTitle, { color: p.txt }]} accessibilityRole="header">{q ? 'Matching stalls' : chip === 'all' ? 'All stalls' : CATEGORY_CHIPS.find((c) => c.key === chip)?.label || 'Stalls'}</Text>
+            <Text style={[st.sectionCount, { color: p.txtSec }]}>{`${stalls.length} · ${stalls.filter((v) => v.isOpen).length} open`}</Text>
+          </View>
+        ) : null}
         {stalls.map((v, i) => (
           <StaggeredSection key={v.id} delay={Math.min(i, 6) * 60} direction="up">
             <StallCard stall={v} onOpen={() => router.push(`/campus-booking/stall/${v.id}` as any)} />
@@ -204,11 +231,16 @@ export default function CbHome() {
           </StaggeredSection>
         ))}
 
-        {allStalls.length > 0 ? <Text style={[st.disclaimer, { color: p.txtSec }]}>You pay the stall directly by UPI. ZenWe does not take or hold the money.</Text> : null}
+        {allStalls.length > 0 ? (
+          <View style={st.disclaimerRow}>
+            <Ionicons name="shield-checkmark-outline" size={13} color={p.txtSec} />
+            <Text style={[st.disclaimer, { color: p.txtSec }]}>You pay the stall directly by UPI. ZenWe does not take or hold the money.</Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       {latest && latestTotals && latestTotals.count > 0 ? (
-        <View style={[st.cartWrap, { bottom: 16 + insets.bottom }]}>
+        <StaggeredSection delay={0} duration={300} direction="up" style={[st.cartWrap, { bottom: 16 + insets.bottom }]}>
           <DopaminePressable
             style={[st.cartBar, { backgroundColor: p.accent, shadowColor: p.accent }]}
             onPress={() => router.push(`/campus-booking/cart/${latest.stallId}` as any)}
@@ -218,15 +250,15 @@ export default function CbHome() {
             activeScale={0.95}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-              <View style={st.badge}><Text style={st.badgeText}>{latestTotals.count}</Text></View>
+              <View style={[st.badge, { backgroundColor: p.onAccent }]}><Text style={[st.badgeText, { color: p.accent }]}>{latestTotals.count}</Text></View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={st.cartText} numberOfLines={1}>Item total {inr(latestTotals.total)}</Text>
-                {latestStall ? <Text style={st.cartSub} numberOfLines={1}>{latestStall.name}</Text> : null}
+                <Text style={[st.cartText, { color: p.onAccent }]} numberOfLines={1}>Item total {inr(latestTotals.total)}</Text>
+                {latestStall ? <Text style={[st.cartSub, { color: p.onAccent }]} numberOfLines={1}>{`Pickup from ${latestStall.name}`}</Text> : null}
               </View>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={st.cartText}>View cart</Text><SymbolIcon name="chevron-forward" style={st.cartText} scale={1} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={[st.cartText, { color: p.onAccent }]}>View cart</Text><SymbolIcon name="chevron-forward" style={[st.cartText, { color: p.onAccent }]} scale={1} /></View>
           </DopaminePressable>
-        </View>
+        </StaggeredSection>
       ) : null}
       <CbSampleSheet note={sampleNote} onClose={() => setSampleNote(null)} />
     </View>
@@ -243,9 +275,9 @@ function StallCard({ stall: v, onOpen, onSample }: { stall: CbStall; onOpen: () 
   const dishes = v.preview || [];
   const foot = [v.itemCount ? `${v.itemCount} ${v.itemCount === 1 ? 'item' : 'items'}` : null, v.hoursToday].filter(Boolean).join(' · ');
   return (
-    <TouchableOpacity activeOpacity={0.92} style={[st.card, { backgroundColor: p.card, borderColor: p.border }, surfaceLift(p.isDark)]} onPress={onOpen} accessibilityLabel={`${v.name}${sample ? ", sample stall" : ""}, ${statusLine(v)}`}>
+    <TouchableOpacity activeOpacity={0.92} style={[st.card, { backgroundColor: p.card, borderColor: p.border }, surfaceLift(p.isDark)]} onPress={onOpen} accessibilityRole="button" accessibilityHint="Opens the stall's menu" accessibilityLabel={`${v.name}${sample ? ", sample stall" : ""}, ${statusLine(v)}${v.rating && v.ratingCount > 0 ? `, rated ${v.rating.toFixed(1)}` : ''}`}>
       <View style={st.cardTop}>
-        <View style={[st.photo, { borderColor: p.border }]}>
+        <View style={[st.photo, { borderColor: p.border }, !v.isOpen && { opacity: 0.7 }]}>
           {sample ? <Image source={sample.art} style={st.photoImg} placeholderIcon="storefront-outline" /> : img ? <Image source={{ uri: img }} style={st.photoImg} placeholderIcon="storefront-outline" /> : (
             <View style={[st.photoImg, st.noImg, { backgroundColor: p.chipBg }]}><Ionicons name="storefront-outline" size={26} color={p.txtSec} /></View>
           )}
@@ -259,12 +291,12 @@ function StallCard({ stall: v, onOpen, onSample }: { stall: CbStall; onOpen: () 
           ) : <Text style={[st.nameText, { color: p.txt }]} numberOfLines={1}>{v.name}</Text>}
           {!!meta && <Text style={[st.metaText, { color: p.txtSec }]} numberOfLines={1}>{meta}</Text>}
           <View style={st.statusRow}>
-            <Ionicons name="time-outline" size={13} color={v.isOpen ? p.openInk : p.closedInk} />
+            <View style={[st.statusDot, { backgroundColor: v.isOpen ? p.openInk : p.closedInk }]} />
             <Text style={[st.statusText, { color: v.isOpen ? p.openInk : p.closedInk, flexShrink: 1 }]} numberOfLines={1}>{statusLine(v)}</Text>
-            {v.rating ? (
+            {v.rating && v.ratingCount > 0 ? (
               <>
                 <Text style={[st.statusText, { color: p.txtSec }]}>·</Text>
-                <Ionicons name="star" size={11} color={p.txtSec} />
+                <Ionicons name="star" size={11} color={p.accent} />
                 <Text style={[st.statusText, { color: p.txt }]}>{v.rating.toFixed(1)} ({v.ratingCount})</Text>
               </>
             ) : null}
@@ -284,13 +316,15 @@ function StallCard({ stall: v, onOpen, onSample }: { stall: CbStall; onOpen: () 
                   onPress={() => onSample?.({ name: m.name, art: sampleItemArt(v.id, m.id), price: m.price, meta: v.name })}
                   label={`${m.name} is a sample. Opens a note`}
                 />
-              ) : v.isOpen ? (
+              ) : !v.isOpen ? (
+                <Text style={[st.closedTag, { color: p.closedInk }]}>Closed</Text>
+              ) : (
                 <AddControl
                   qty={cbCart.qty(v.id, m.id)}
                   onAdd={() => { if (requireSignIn('Sign in to book')) cbCart.change(v.id, { menuItemId: m.id, name: m.name, price: m.price, isVeg: m.isVeg, category: m.category }, 1, undefined, v.name); }}
                   onRemove={() => cbCart.change(v.id, { menuItemId: m.id, name: m.name, price: m.price, isVeg: m.isVeg, category: m.category }, -1)}
                 />
-              ) : null}
+              )}
             </View>
           ))}
         </View>
@@ -298,9 +332,9 @@ function StallCard({ stall: v, onOpen, onSample }: { stall: CbStall; onOpen: () 
 
       <View style={[st.footer, { borderTopColor: p.border }]}>
         <Text style={[st.footText, { color: p.txtSec }]} numberOfLines={1}>{foot}</Text>
-        <TouchableOpacity style={st.viewMenu} onPress={onOpen} hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }} accessibilityLabel={`See the full menu of ${v.name}`}>
+        <TouchableOpacity style={[st.viewMenu, { backgroundColor: p.accentSoft }]} activeOpacity={0.8} onPress={onOpen} hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }} accessibilityRole="button" accessibilityLabel={`See the full menu of ${v.name}`}>
           <Text style={[st.viewMenuText, { color: p.accent }]}>View menu</Text>
-          <Ionicons name="chevron-forward" size={16} color={p.accent} />
+          <Ionicons name="chevron-forward" size={15} color={p.accent} />
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -315,13 +349,20 @@ function ActiveRow({ b, onPress }: { b: CbBooking; onPress: () => void }) {
         : b.status === 'PAYMENT_REVIEW' ? 'The stall is checking your payment.'
           : b.estimatedReadyAt ? `Ready by about ${timeIST(b.estimatedReadyAt)}` : b.statusLabel;
   return (
-    <TouchableOpacity activeOpacity={0.92} onPress={onPress} style={[st.card, st.activeCard, { backgroundColor: p.card, borderColor: b.status === 'READY' ? p.gold : p.border }, surfaceLift(p.isDark)]} accessibilityLabel={`Booking ${b.ref} at ${b.stall?.name || 'the stall'}, ${b.statusLabel}`}>
+    <TouchableOpacity activeOpacity={0.92} onPress={onPress} style={[st.card, st.activeCard, { backgroundColor: p.card, borderColor: p.border }, surfaceLift(p.isDark), b.status === 'READY' && { borderColor: p.accent, borderWidth: 1.5 }]} accessibilityRole="button" accessibilityLabel={`Booking ${b.ref} at ${b.stall?.name || 'the stall'}, ${b.statusLabel}${b.pickupCode ? `, pickup code ${b.pickupCode.split('').join(' ')}` : ''}`}>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[st.nameText, { color: p.txt, flexShrink: 1 }]} numberOfLines={1}>{b.stall?.name || 'Campus stall'}</Text>
           <StatusTag status={b.status} label={b.statusLabel} />
         </View>
         <Text style={[st.metaText, { color: p.txtSec }]} numberOfLines={2}>{line}</Text>
+        {/* The pickup code right on the row once the stall accepted, so the student can show it without opening */}
+        {b.pickupCode && ['ACCEPTED', 'PREPARING', 'READY'].includes(b.status) ? (
+          <View style={[st.codeChip, { backgroundColor: p.accentSoft }]}>
+            <Ionicons name="key-outline" size={12} color={p.accent} />
+            <Text style={[st.codeText, { color: p.accent }]}>{b.pickupCode}</Text>
+          </View>
+        ) : null}
       </View>
       <View style={{ alignItems: 'flex-end', marginLeft: 12 }}>
         <Text style={[TYPE.price, { color: p.txt }]}>{inr(b.amount)}</Text>
@@ -333,16 +374,25 @@ function ActiveRow({ b, onPress }: { b: CbBooking; onPress: () => void }) {
 
 const st = StyleSheet.create({
   headerIcon: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1, marginBottom: 10 },
-  sectionSub: { fontSize: 12, fontWeight: '500', letterSpacing: 0.2, marginBottom: 8, lineHeight: 17 },
+  dot: { position: 'absolute', top: 5, right: 5, width: 9, height: 9, borderRadius: 5, borderWidth: 1.5 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  // ZenWe section title: the 4 px brand accent bar (as on Home).
+  accentBar: { width: 4, height: 18, borderRadius: 2 },
+  sectionTitle: { flexShrink: 1, fontSize: 16, fontWeight: '800', letterSpacing: -0.1 },
+  sectionCount: { marginLeft: 'auto', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  countPill: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  countText: { fontSize: 11, fontWeight: '800' },
+  sectionSub: { fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginBottom: 10, lineHeight: 18 },
   pillRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 12 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
   pillText: { fontSize: 12, fontWeight: '500' },
-  searchWrap: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 44, borderRadius: 12, borderWidth: 1, gap: 8, marginBottom: 12, marginTop: 4 },
-  searchInput: { flex: 1, ...TYPE.body, fontSize: 14, paddingVertical: 0 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, marginRight: 8, maxWidth: 200 },
+  searchWrap: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 46, borderRadius: 999, borderWidth: 1, gap: 9, marginBottom: 12, marginTop: 4 },
+  searchInput: { flex: 1, minWidth: 0, ...TYPE.body, fontSize: 14, paddingVertical: 0 },
+  chipScroll: { marginHorizontal: -16, marginBottom: 14 },
+  chipRow: { paddingHorizontal: 16, gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, minHeight: 34, borderRadius: 999, borderWidth: 1, maxWidth: 220 },
   chipLabel: { ...TYPE.chip },
+  chipCount: { fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
   card: { borderRadius: 16, borderWidth: 1, marginBottom: 12, padding: 16, overflow: 'hidden' },
   activeCard: { flexDirection: 'row', alignItems: 'center', padding: 14 },
   cardTop: { flexDirection: 'row', gap: 12, alignItems: 'center' },
@@ -350,10 +400,14 @@ const st = StyleSheet.create({
   photoImg: { width: 68, height: 68 },
   noImg: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, minWidth: 0, gap: 3 },
-  nameText: { fontSize: 16, fontWeight: '600', letterSpacing: 0.1 },
+  nameText: { fontSize: 16, fontWeight: '700', letterSpacing: -0.1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   metaText: { fontSize: 13, fontWeight: '400' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  closedTag: { fontSize: 12, fontWeight: '700', minWidth: 56, textAlign: 'right' },
+  codeChip: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, marginTop: 4 },
+  codeText: { fontSize: 13, fontWeight: '900', letterSpacing: 3 },
   statusText: { fontSize: 12, fontWeight: '500' },
   dishList: { marginTop: 12, paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth },
   dishRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
@@ -362,12 +416,13 @@ const st = StyleSheet.create({
   emptyDishes: { ...TYPE.body, marginTop: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   footText: { flex: 1, fontSize: 12, fontWeight: '400' },
-  viewMenu: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  viewMenuText: { fontSize: 14, fontWeight: '600' },
-  disclaimer: { fontSize: 12, fontWeight: '600', textAlign: 'center', marginTop: 8, lineHeight: 16 },
+  viewMenu: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 12, paddingRight: 8, height: 32, borderRadius: 999 },
+  viewMenuText: { fontSize: 13, fontWeight: '800' },
+  disclaimerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 8, paddingHorizontal: 12 },
+  disclaimer: { flexShrink: 1, fontSize: 12, fontWeight: '500', textAlign: 'center', lineHeight: 16 },
   cartWrap: { position: 'absolute', left: 16, right: 16, zIndex: 100 },
   cartBar: { height: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, backgroundColor: '#EF4F5F', shadowColor: '#EF4F5F', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 8, width: '100%' },
-  badge: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFF', fontSize: 12, fontWeight: '900' },
   cartText: { fontSize: 13, fontWeight: '900', letterSpacing: 0.2, color: '#FFF' },
   cartSub: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.86)' },

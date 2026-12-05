@@ -5,7 +5,8 @@
  * the next-slot tag on restaurant cards and the closing caption. The bottom tab bar is untouched.
  */
 import React from 'react';
-import { View, Text, Pressable, Image, ScrollView, StyleSheet, useWindowDimensions, ImageSourcePropType } from 'react-native';
+import { View, Text, Pressable, Image, ScrollView, StyleSheet, useWindowDimensions, ImageSourcePropType, Animated, Easing, Platform } from 'react-native';
+import { isReduceMotionOn } from '../../utils/reduceMotion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -57,7 +58,7 @@ export function DietTabs({ veg, onChange, theme }: { veg: boolean; onChange: (ve
         {on ? <FlareCorner side="right" size={isVeg ? 14 : 12} fill={theme.sel} bg={theme.top} /> : null}
         <View style={st.dietLabelRow}>
           <FoodMark veg={isVeg} />
-          <Text style={[st.dietLabel, { color: on ? '#fff' : 'rgba(255,255,255,0.75)' }]}>{label}</Text>
+          <Text style={[st.dietLabel, { color: on ? '#fff' : 'rgba(255,255,255,0.88)', fontWeight: on ? '900' : '700' }]}>{label}</Text>
         </View>
       </Pressable>
     );
@@ -245,13 +246,20 @@ export function RestaurantKindTabs({ value, counts, onChange, theme, isDark, pag
             onPress={() => onChange(k)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[st.kindTab, k === 'all' && { flex: 0.55 }, on ? { backgroundColor: panel, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingVertical: 12 } : { backgroundColor: unBg, borderRadius: 14, marginBottom: 6, paddingVertical: 10, borderWidth: 1, borderColor: `${theme.acc}24` }]}
+            style={({ pressed }) => [st.kindTab, k === 'all' && { flex: 0.68 }, k === 'rest' && { flex: 1.2 }, k === 'tiffin' && { flex: 0.9 }, pressed && !on && { opacity: 0.85 }, on ? { backgroundColor: panel, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingVertical: 12 } : { backgroundColor: unBg, borderRadius: 14, marginBottom: 6, paddingVertical: 10, borderWidth: 1, borderColor: `${theme.acc}24` }]}
+            accessibilityLabel={`${KIND_LABEL[k]}, ${counts[k]} places`}
           >
             {on && i > 0 ? <FlareCorner side="left" size={8} fill={panel} bg={pageBg} /> : null}
             {on && i < kinds.length - 1 ? <FlareCorner side="right" size={8} fill={panel} bg={pageBg} /> : null}
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.kindLabel, { color: on ? theme.accDeep : isDark ? 'rgba(255,255,255,0.75)' : '#2B2F38' }]}>
-              {KIND_LABEL[k]} <Text style={{ color: theme.acc, fontSize: 10.5 }}>{counts[k]}</Text>
-            </Text>
+            <View style={st.kindRow}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.kindLabel, { color: on ? theme.accDeep : isDark ? 'rgba(255,255,255,0.85)' : '#2B2F38', fontWeight: on ? '900' : '700', flexShrink: 1 }]}>
+                {KIND_LABEL[k]}
+              </Text>
+              {/* count as a small badge, easier to read than a tiny trailing number */}
+              <View style={[st.kindCount, { backgroundColor: on ? theme.acc : `${theme.acc}22` }]}>
+                <Text style={[st.kindCountTxt, { color: on ? '#FFFFFF' : theme.accDeep }]}>{counts[k]}</Text>
+              </View>
+            </View>
             {on ? <LinearGradient colors={[theme.acc, theme.acc2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.kindUnderline} /> : null}
           </Pressable>
         );
@@ -263,9 +271,20 @@ export function RestaurantKindTabs({ value, counts, onChange, theme, isDark, pag
 // ─── Next-slot tag on restaurant cards ────────────────────────────────────────
 /** The white panel the kind tabs open into (first / last tab square that top corner). */
 export function KindPanel({ value, isDark, children }: { value: RestaurantKind; isDark: boolean; children: React.ReactNode }) {
+  // SECRET EXPERIMENT (4 Dec): the list fades and lifts in when the kind tab changes (still with reduced motion)
+  const fade = React.useRef(new Animated.Value(1)).current;
+  const first = React.useRef(true);
+  React.useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (isReduceMotionOn()) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [value, fade]);
   return (
     <View style={[st.kindPanel, { backgroundColor: isDark ? '#17171C' : '#FFFFFF' }, value === 'all' && { borderTopLeftRadius: 0 }, value === 'tiffin' && { borderTopRightRadius: 0 }]}>
-      {children}
+      <Animated.View style={{ opacity: fade.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }), transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+        {children}
+      </Animated.View>
     </View>
   );
 }
@@ -296,6 +315,9 @@ export function EndCaption({ theme, isDark }: { theme: HomeTheme; isDark: boolea
 }
 
 const st = StyleSheet.create({
+  kindRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%', paddingHorizontal: 2 },
+  kindCount: { minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  kindCountTxt: { fontSize: 9.5, fontWeight: '900' },
   dietTabs: { flexDirection: 'row', gap: 12, paddingHorizontal: 14, alignItems: 'flex-end' },
   dietTab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   dietLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },

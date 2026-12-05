@@ -6,7 +6,7 @@
  * Others → Food & groceries (modules/foodV2).
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Platform, Alert, Modal, useWindowDimensions, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Platform, Alert, Modal, useWindowDimensions, BackHandler, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -42,6 +42,12 @@ export default function FoodV2Home() {
   const { headerBtn, chipOnWhite, chipOnGreen, head, addControl, priceRow, productRow, productCard, miniTile, basketBar } = useFoodV2Ui();
   const { loadingCard, stateCard, stockingUp } = useFoodV2States();
   const sc = useFoodScale();
+  // Pull to refresh: the same catalogue fetch the screen runs on open (prices, stock and shop hours).
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await fetchCatalogue(); } finally { if (mounted.current) setRefreshing(false); }
+  }, [fetchCatalogue, mounted]);
   const renderHome = () => {
     const showNote = (allClosed || someClosed) && !isLoading && !isFailed && !isEmpty;
     const heroH = 184;
@@ -67,14 +73,15 @@ export default function FoodV2Home() {
 
     return (
       <View style={{ flex: 1 }}>
-      <ScrollView key={homeKey} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: shopCount > 0 ? sc.barSpace : 32 + sc.insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView key={homeKey} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: shopCount > 0 ? sc.barSpace : 32 + sc.insets.bottom }} keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={isDark ? '#7FDCA3' : FOOD.primary} colors={[FOOD.primary]} progressBackgroundColor={isDark ? '#1D1D20' : '#FFFFFF'} />}>
         <HomeHeader />
         {isLoading ? (
           <View style={{ backgroundColor: FOOD.header[1], paddingTop: 4 }}>
             <View style={[s.innerSurface, { backgroundColor: c.page }]}>{loadingCard(5)}</View>
           </View>
         ) : isFailed ? (
-          <View style={{ padding: 16 }}>{stateCard(forcedFail || failKind, fetchCatalogue)}</View>
+          <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>{stateCard(forcedFail || failKind, fetchCatalogue)}</View>
         ) : isEmpty ? (
           // ZenWe Grocery has nothing yet (or groceries are paused): the section tiles still lead to the shops.
           <>
@@ -89,7 +96,8 @@ export default function FoodV2Home() {
             {/* ── Top deal ── */}
             {!!topDeal && (
               <View style={s.sec}>
-                {head('Top deal', { onAll: () => openListing('Deals'), label: 'All deals' })}
+                {/* The saving line is the product's own MRP difference (shown only when it has an MRP). */}
+                {head('Top deal', { sub: topDeal.originalPrice ? `Save ${fmt(Math.round(topDeal.originalPrice - topDeal.price))} on this one` : null, onAll: () => openListing('Deals'), label: 'All deals' })}
                 <View style={{ paddingHorizontal: 16 }}>{productRow(topDeal, { plate: 96 })}</View>
               </View>
             )}
@@ -100,9 +108,9 @@ export default function FoodV2Home() {
                 {head('Shop by brand')}
                 <ScrollView horizontal style={s.hScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.brandRail}>
                   {BRANDS.filter(b => hasShelf(b.name)).map(b => (
-                    <PressScale key={b.name} onPress={() => openListing(b.name)} style={s.brand} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Shop ${b.name}`}>
-                      <View style={[s.brandCircle, { backgroundColor: c.card }, shadow]}><Image source={{ uri: b.img }} style={s.brandImg} resizeMode="cover" /></View>
-                      <Text style={[s.brandName, { color: c.slate }]} numberOfLines={1}>{b.name}</Text>
+                    <PressScale key={b.name} onPress={() => openListing(b.name)} scaleTo={0.94} style={s.brand} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Shop ${b.name}`}>
+                      <View style={[s.brandCircle, { backgroundColor: c.card }, shadow, isDark && { borderColor: c.line }]}><Image source={{ uri: b.img }} style={s.brandImg} resizeMode="cover" accessibilityElementsHidden /></View>
+                      <Text style={[s.brandName, { color: c.name }]} numberOfLines={1}>{b.name}</Text>
                     </PressScale>
                   ))}
                 </ScrollView>
@@ -146,18 +154,13 @@ export default function FoodV2Home() {
               </View>
             )}
 
-            {/* ── Daily essentials, snacks and home needs ── */}
-            {aisles.length > 0 && (
-              <View style={s.sec}>
-                {head('Daily essentials, snacks and home needs', { onAll: () => openListing('All Groceries') })}
-                <PressScale style={s.banner} onPress={() => openListing('All Groceries')} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Daily essentials, snacks and home needs">
-                  <Image source={{ uri: FOOD_IMG.essentials }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                </PressScale>
-                <ScrollView horizontal style={s.hScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={[s.chipRail, { paddingTop: 12 }]}>
-                  {aisles.map(a => chipOnWhite(a, chipLabel(a), false, () => openListing(a)))}
-                </ScrollView>
-              </View>
-            )}
+            {/* Owner, 14 Nov 2026: the "Daily essentials" section opened the removed "All groceries" page; it is gone. */}
+
+            {/* Closing note: how campus delivery works (COD + Wallet are the app's only payment ways). */}
+            <View style={[st.footNote, { borderTopColor: c.line }]} accessible accessibilityLabel="Delivered to your hostel. Pay by cash on delivery or ZenWe Wallet. Delivery fee is shown in the basket.">
+              <Icon name="truck" size={16} color={c.slate} />
+              <Text style={[st.footText, { color: c.slate }]}>Delivered to your hostel · Pay by cash or ZenWe Wallet · Delivery fee shown in the basket</Text>
+            </View>
           </>
         )}
       </ScrollView>
@@ -168,3 +171,8 @@ export default function FoodV2Home() {
 
   return renderHome();
 }
+
+const st = StyleSheet.create({
+  footNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginHorizontal: 16, marginTop: 28, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  footText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '500' },
+});

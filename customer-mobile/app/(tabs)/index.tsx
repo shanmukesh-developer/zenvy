@@ -1,6 +1,9 @@
 import * as Haptics from 'expo-haptics';
+import { isReduceMotionOn } from '../../utils/reduceMotion';
+import { PopOnChange } from '../../components/ZenMotion';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, RefreshControl, FlatList, Dimensions, Platform, Modal, ActivityIndicator, Alert, Animated, Linking, BackHandler, Vibration, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, TextInput, RefreshControl, FlatList, Dimensions, Platform, Modal, Alert, Animated, Linking, BackHandler, Vibration, StatusBar } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { takesSlotOrders } from '../../utils/storeOpenNow';
 import { useSectionUsage, rankByUsage, recordSectionUse } from '../../utils/sectionUsage';
 import { launchSectionOn, servicesTitle } from '../../utils/launchSections';
@@ -25,7 +28,7 @@ import NexusExplorer, { cuisineHasDishes } from '../../components/NexusExplorer'
 import SearchOverlay from '../../components/SearchOverlay';
 import PromoCarousel from '../../components/PromoCarousel';
 import { homeTheme, DietTabs, HeaderIconButton, SectionHeading, ServicesBento, DealsStrip, RestaurantsOpener, RestaurantKindTabs, KindPanel, SlotTag, EndCaption, restaurantKind, type RestaurantKind, type ServiceKey } from '../../components/home/HomeRedesign2026';
-import { dishesFrom, pickDeals, DealSlideshow, FoodTypeRow, FireDealsBanner, HotDealsGrid, RestaurantsBanner, DeliverToButton, DeliverySheet, useDropoff } from '../../components/home/HomeNov2026';
+import { ZenTicket, dishesFrom, dishIsVeg, pickDeals, DealSlideshow, FoodTypeRow, FireDealsBanner, HotDealsGrid, RestaurantsBanner, DeliverToButton, DeliverySheet, useDropoff } from '../../components/home/HomeNov2026';
 import { useCampusHostelBlocks } from '../../utils/hostel';
 import { useCollege } from '../../utils/college';
 import HighClassPromoCarousel from '../../components/HighClassPromoCarousel';
@@ -102,20 +105,30 @@ const RotatingSearchInput = React.memo(function RotatingSearchInput({ search, wo
   const isFocused = useIsFocused();
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const placeholderFade = useRef(new Animated.Value(1)).current;
+  // SECRET EXPERIMENT (4 Dec): the hint rolls up as it changes (old one lifts away, new one rises in), with the fade.
+  const roll = useRef(new Animated.Value(0)).current;
   const listLenRef = useRef(list.length);
   listLenRef.current = list.length;
   useEffect(() => {
     if (!isFocused) return; // tab hidden: no timers, no animations
     const interval = setInterval(() => {
-      Animated.timing(placeholderFade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+      if (isReduceMotionOn()) { setPlaceholderIndex(prev => (prev + 1) % Math.max(1, listLenRef.current)); return; }
+      Animated.parallel([
+        Animated.timing(placeholderFade, { toValue: 0, duration: 220, useNativeDriver: true }),
+        Animated.timing(roll, { toValue: -8, duration: 220, useNativeDriver: true }),
+      ]).start(() => {
         setPlaceholderIndex(prev => (prev + 1) % Math.max(1, listLenRef.current));
-        Animated.timing(placeholderFade, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+        roll.setValue(8);
+        Animated.parallel([
+          Animated.timing(placeholderFade, { toValue: 1, duration: 280, useNativeDriver: true }),
+          Animated.timing(roll, { toValue: 0, duration: 280, useNativeDriver: true }),
+        ]).start();
       });
     }, 3500);
     return () => clearInterval(interval);
-  }, [isFocused, placeholderFade]);
+  }, [isFocused, placeholderFade, roll]);
   return (
-    <Animated.View style={{ flex: 1, opacity: placeholderFade }}>
+    <Animated.View style={{ flex: 1, opacity: placeholderFade, transform: [{ translateY: roll }] }}>
       <TextInput
         style={[inputStyle, { color }]}
         placeholder={list[placeholderIndex % list.length]}
@@ -347,6 +360,21 @@ const matchesHomeFilter = (r: any, key: string, favorites: any[]): boolean => {
   return true;
 };
 
+// SECRET EXPERIMENT (4 Dec): a store's best real discount (menu price vs original price), for the rows,
+// the Offers chip and "Sort by: Best offers". Veg mode looks at veg dishes only.
+const chipLineOf = (dark: boolean) => (dark ? 'rgba(255,255,255,0.28)' : '#BDB5B0');
+const dishOffPct = (m: any): number => { const p = Number(m?.price), o = Number(m?.originalPrice); return o > p && p > 0 ? Math.round((1 - p / o) * 100) : 0; };
+const storeBestOff = (r: any, vegOnly: boolean): number => availableMenu(r)
+  .filter((m: any) => !vegOnly || dishIsVeg(m))
+  .reduce((best: number, m: any) => Math.max(best, dishOffPct(m)), 0);
+type HomeSort = 'relevance' | 'offer' | 'open' | 'az';
+const HOME_SORTS: { key: HomeSort; label: string }[] = [
+  { key: 'relevance', label: 'Relevance (default)' },
+  { key: 'offer', label: 'Best offers first' },
+  { key: 'open', label: 'Open now first' },
+  { key: 'az', label: 'Name (A to Z)' },
+];
+
 export default function HomeScreen() {
   // Home's full content is drawn once the launch intro is done (utils/introGate); its data still loads meanwhile.
   const introDone = useIntroDone();
@@ -401,6 +429,11 @@ export default function HomeScreen() {
   const [restaurants, setRestaurants] = useState<any[]>(() => peekCache<any[]>(RESTAURANTS_CACHE_KEY) || []);
   const [filter, setFilter] = useState('all');
   const [classicFilter, setClassicFilter] = useState('');
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style chip row (Sort by, Open now, Offers + the existing filters)
+  const [sortBy, setSortBy] = useState<HomeSort>('relevance');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
+  const [offersOnly, setOffersOnly] = useState(false);
   const [search, setSearch] = useState('');
   const { dietMode, setDietMode } = useDietary();
   const [vegOnly, setVegOnly] = useState(dietMode === 'veg' || dietMode === 'eggarian');
@@ -772,9 +805,10 @@ export default function HomeScreen() {
   // The coloured header sits under the status bar: light icons while Home is on screen.
   useFocusEffect(
     useCallback(() => {
-      StatusBar.setBarStyle('light-content', true);
+      // Light icons over the red hero; dark ones once the hero has scrolled away and the light page is under the clock.
+      StatusBar.setBarStyle(carouselVisible || isDark ? 'light-content' : 'dark-content', true);
       return () => StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
-    }, [isDark])
+    }, [isDark, carouselVisible])
   );
 
   // Exit prompt on Android back, only while Home is the focused screen. (usePathname re-rendered
@@ -806,7 +840,7 @@ export default function HomeScreen() {
     },
   });
 
-  useEffect(() => { setGridLimit(GRID_PAGE); }, [vegOnly, filter, search, classicFilter, kind]);
+  useEffect(() => { setGridLimit(GRID_PAGE); }, [vegOnly, filter, search, classicFilter, kind, sortBy, openOnly, offersOnly]);
 
   // Memoized: the list is only re-filtered when its inputs change, not on every render
   // Loaded, no error, and no food vendor on ZCS at all (the real stores are being entered): the food filters,
@@ -879,6 +913,8 @@ export default function HomeScreen() {
       return true;
     })
     .filter(r => matchesHomeFilter(r, filter, favorites))
+    .filter(r => !openOnly || isRestaurantOpenNow(r))
+    .filter(r => !offersOnly || !!r.promoOffer || storeBestOff(r, vegOnly) >= 5)
     // A search looks across every kind; otherwise only the chosen tab's stores.
     .filter(r => !!search || kind === 'all' || restaurantKind(r) === kind)
     .filter(r => {
@@ -890,6 +926,9 @@ export default function HomeScreen() {
       const aFeat = a.isFeatured ? 1 : 0;
       const bFeat = b.isFeatured ? 1 : 0;
       if (bFeat !== aFeat) return bFeat - aFeat;
+      if (sortBy === 'offer') return storeBestOff(b, vegOnly) - storeBestOff(a, vegOnly);
+      if (sortBy === 'open') return (isRestaurantOpenNow(b) ? 1 : 0) - (isRestaurantOpenNow(a) ? 1 : 0);
+      if (sortBy === 'az') return String(a.name || '').localeCompare(String(b.name || ''));
       if (!classicFilter) return 0;
       const q = classicFilter.toLowerCase();
       const aMatch = (a.cuisine||'').toLowerCase().includes(q) || (a.name||'').toLowerCase().includes(q) || availableMenu(a).some((m:any) => (m.name||'').toLowerCase().includes(q));
@@ -897,7 +936,14 @@ export default function HomeScreen() {
       if (aMatch && !bMatch) return -1;
       if (!aMatch && bMatch) return 1;
       return 0;
-    }), [restaurants, vegOnly, filter, search, classicFilter, favorites, kind]);
+    }), [restaurants, vegOnly, filter, search, classicFilter, favorites, kind, sortBy, openOnly, offersOnly]);
+
+  // SECRET EXPERIMENT (4 Dec): the soonest real delivery slot among today's food stores (ZenWe-only info).
+  const nextSlot = React.useMemo(() => {
+    const r = restaurants.filter(isHomeFoodVendor).find((x: any) => x?.nextSlotLabel);
+    if (!r) return null;
+    return { label: String(r.nextSlotLabel), by: r.nextSlotClosesAt ? String(r.nextSlotClosesAt) : '' };
+  }, [restaurants]);
 
   // Home theme (owner, 9 Nov 2026): Non-veg = dark red, Veg = dark green, Home screen only.
   const ht = homeTheme(vegOnly);
@@ -933,7 +979,7 @@ export default function HomeScreen() {
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: pageBg }]} />
       {/* Owner, 10 Nov 2026: no fixed status-bar strip (it stayed on top while scrolling); the coloured header
           starts at the very top and scrolls away with the page. */}
-      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} scrollEventThrottle={200} onScroll={onHomeScroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); }} tintColor={goldColor} />}>
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} scrollEventThrottle={64} onScroll={onHomeScroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchData(); }} tintColor={goldColor} />}>
 
         {/* ── HOME HERO (owner prototype v63, 9 Nov 2026): Non-veg / Veg tabs recolour Home; header, search and ads live in the coloured panel ── */}
         <View onLayout={(e) => { carouselTop.current = e.nativeEvent.layout.y; carouselHeight.current = e.nativeEvent.layout.height; }} style={{ backgroundColor: ht.top, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', marginBottom: 4, paddingTop: topPad }}>
@@ -953,9 +999,17 @@ export default function HomeScreen() {
                 )}
               </LinearGradient>
               <View>
-                <Text style={[s.greeting, { color: 'rgba(255,255,255,0.75)' }]}>{getGreeting()}</Text>
+                <Text style={[s.greeting, { color: 'rgba(255,255,255,0.86)' }]}>{getGreeting()}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[s.userName, { color: '#fff' }]}>{(user?.name || 'Guest').trim().split(' ')[0] || 'Guest'}</Text>
+                  {user ? (
+                    <Text style={[s.userName, { color: '#fff' }]} numberOfLines={1}>{(user?.name || '').trim().split(' ')[0] || 'Friend'}</Text>
+                  ) : (
+                    // Guest: one clear action in place of the word "Guest" (no crowding with Deliver-to)
+                    <Pressable onPress={() => router.push('/login' as any)} hitSlop={8} style={s.signInPill} accessibilityRole="button" accessibilityLabel="Sign in">
+                      <Text style={s.signInTxt}>Sign in</Text>
+                      <Ionicons name="chevron-forward" size={12} color="#3A2600" />
+                    </Pressable>
+                  )}
                   {!!user?.isElite && (
                     <View style={[s.eliteBadge, { backgroundColor: '#D4AF7A', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 }]}>
                       <Text style={{ fontSize: 12, fontWeight: '700', color: '#000', letterSpacing: 0.3 }}>Elite</Text>
@@ -967,8 +1021,7 @@ export default function HomeScreen() {
             <View style={s.navRight}>
               {campusOff ? null : (
                 <DopaminePressable style={[s.campusPill, { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.3)' }]} onPress={() => router.push('/friends' as any)} sound="click" activeScale={0.92} accessibilityRole="button" accessibilityLabel="Open Campus">
-                  <Ionicons name="people-outline" size={16} color="#fff" />
-                  <Text style={[s.campusPillText, { color: '#fff' }]}>Campus</Text>
+                  <Ionicons name="people-outline" size={17} color="#fff" />
                 </DopaminePressable>
               )}
               {/* Owner, 13 Nov 2026 (approved prototype): deliver-to picker in place of the moon (dark mode stays in Profile). */}
@@ -995,6 +1048,16 @@ export default function HomeScreen() {
           />
           <LinearGradient colors={[ht.sel, ht.sel2]} style={{ paddingTop: 6, paddingBottom: 34, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, borderTopLeftRadius: vegOnly ? 22 : 0, borderTopRightRadius: vegOnly ? 0 : 22 }}>
             {/* Owner, 13 Nov 2026 (approved prototype): the real-deals slideshow is the panel; the ad slider left Home. */}
+            {!foodPaused && !!nextSlot && (
+              <View style={s.slotStrip} accessibilityRole="text" accessibilityLabel={`Next delivery slot ${nextSlot.label}${nextSlot.by ? `, order by ${nextSlot.by}` : ''}`}>
+                <View style={s.slotIcon}><Ionicons name="time" size={13} color={ht.top} /></View>
+                {/* Two tidy lines: the slot, then the order-by time (never a word left alone on a line) */}
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text style={s.slotTxt} numberOfLines={1}>Next slot <Text style={s.slotStrong}>{nextSlot.label}</Text></Text>
+                  {!!nextSlot.by && <Text style={s.slotSub} numberOfLines={1}>Order by {nextSlot.by}</Text>}
+                </View>
+              </View>
+            )}
             {!foodPaused && <DealSlideshow deals={heroDeals} theme={ht} onOpen={openDish} active={homeFocused} />}
           </LinearGradient>
         </View>
@@ -1008,7 +1071,7 @@ export default function HomeScreen() {
             accessibilityLabel="Search dishes and stores"
             style={[s.searchWrap, { backgroundColor: isDark ? '#1C1C22' : '#fff', borderColor: 'transparent', width: '90%', marginBottom: 0, height: 52, borderRadius: 26 }, lift]}
           >
-            <Ionicons name="search-outline" size={17} color={txtSec} />
+            <Ionicons name="search" size={18} color={ht.acc} />
             <RotatingSearchInput search={search} words={searchWords} color={txt} placeholderColor={txtSec} inputStyle={s.searchInput} />
             {!!search && (
               <TouchableOpacity onPress={() => setSearch('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Clear search">
@@ -1050,12 +1113,72 @@ export default function HomeScreen() {
 
         {/* ── RESTAURANTS NEAR YOU: banner with real logos, then Restaurants / Fast food / Tiffins ── */}
         <View onLayout={(e) => { gridY.current = e.nativeEvent.layout.y; }} style={{ marginTop: 4 }}>
-          <RestaurantsBanner theme={ht} count={dietStores.length} logos={storeLogos} />
+          <RestaurantsBanner theme={ht} count={dietStores.length} logos={storeLogos} openCount={dietStores.filter((r: any) => isRestaurantOpenNow(r)).length} />
           {!noFoodVendors && (
             <RestaurantKindTabs value={kind} counts={kindCounts} onChange={setKind} theme={ht} isDark={isDark} pageBg={pageBg} />
           )}
         </View>
         <KindPanel value={kind} isDark={isDark}>
+        {/* SECRET EXPERIMENT (4 Dec): Swiggy-style chip row. Sort by opens a sheet; the rest toggle on/off. Only
+            chips with stores behind them show (the chosen one always stays). */}
+        {!loading && !noFoodVendors && (() => {
+          const chipLine = isDark ? 'rgba(255,255,255,0.16)' : '#DCD6D2';
+          const extra = FILTERS.filter((f) => f.key !== 'all' && !(vegOnly && f.key === 'veg') && (chipKeysWithStores.has(f.key) || filter === f.key));
+          const Chip = ({ on, label, onPress, icon, a11y }: { on: boolean; label: string; onPress: () => void; icon?: React.ReactNode; a11y?: string }) => (
+            <TouchableOpacity
+              onPress={onPress}
+              activeOpacity={0.8}
+              style={[s.fChip, { borderColor: on ? ht.acc : chipLine, backgroundColor: on ? ht.acc : cardBg }]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={a11y || label}
+            >
+              <Text style={[s.fChipTxt, { color: on ? '#FFFFFF' : txt, fontWeight: on ? '800' : '600' }]}>{label}</Text>
+              {icon}
+            </TouchableOpacity>
+          );
+          const sortLabel = sortBy === 'relevance' ? 'Sort by' : (HOME_SORTS.find((o) => o.key === sortBy)?.label || 'Sort by').replace(' first', '');
+          return (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.fRow}>
+                <Chip on={sortBy !== 'relevance'} label={sortLabel} onPress={() => setSortOpen(true)} a11y={`Sort restaurants. Now: ${HOME_SORTS.find((o) => o.key === sortBy)?.label}`}
+                  icon={<Ionicons name="chevron-down" size={15} color={sortBy !== 'relevance' ? '#FFFFFF' : txt} />} />
+                <Chip on={openOnly} label="Open now" onPress={() => setOpenOnly((v) => !v)}
+                  icon={openOnly ? <Ionicons name="close" size={14} color="#FFFFFF" /> : null} />
+                <Chip on={offersOnly} label="Offers" onPress={() => setOffersOnly((v) => !v)}
+                  icon={offersOnly ? <Ionicons name="close" size={14} color="#FFFFFF" /> : <Ionicons name="pricetag-outline" size={14} color={txt} />} />
+                {extra.map((f) => (
+                  <Chip key={f.key} on={filter === f.key} label={f.label} onPress={() => setFilter(filter === f.key ? 'all' : f.key)}
+                    icon={filter === f.key ? <Ionicons name="close" size={14} color="#FFFFFF" /> : null} />
+                ))}
+              </ScrollView>
+              <View style={s.fHeadRow}>
+                <View style={[s.fHeadBar, { backgroundColor: ht.acc }]} />
+                <Text style={[s.fHead, { color: txt }]}>{filtered.length === 1 ? '1 place delivering to campus' : `${filtered.length} places delivering to campus`}</Text>
+              </View>
+            </>
+          );
+        })()}
+        <Modal visible={sortOpen} transparent animationType="fade" onRequestClose={() => setSortOpen(false)}>
+          <TouchableOpacity style={s.fSheetBack} activeOpacity={1} onPress={() => setSortOpen(false)} accessibilityLabel="Close sort">
+            <TouchableOpacity activeOpacity={1} style={[s.fSheet, { backgroundColor: isDark ? '#17171C' : '#FFFFFF' }]}>
+              <View style={[s.fGrab, { backgroundColor: isDark ? 'rgba(255,255,255,0.25)' : '#D9D3CF' }]} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <View style={[s.fHeadBar, { backgroundColor: ht.acc }]} />
+                <Text style={[s.fSheetTitle, { color: txt, marginBottom: 0 }]}>Sort by</Text>
+              </View>
+              {HOME_SORTS.map((o) => {
+                const on = sortBy === o.key;
+                return (
+                  <TouchableOpacity key={o.key} style={[s.fSheetRow, { borderBottomColor: isDark ? 'rgba(255,255,255,0.08)' : '#EFEAE7' }, on && { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFF4F5' }]} onPress={() => { setSortBy(o.key); setSortOpen(false); }} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                    <Text style={[s.fSheetTxt, { color: txt, fontWeight: on ? '800' : '500' }]}>{o.label}</Text>
+                    <View style={[s.fRadio, { borderColor: on ? ht.acc : chipLineOf(isDark) }]}>{on && <View style={[s.fRadioDot, { backgroundColor: ht.acc }]} />}</View>
+                  </TouchableOpacity>
+                );
+              })}
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
         {/* ── RESTAURANT GRID ── */}
         <View style={[s.grid, { paddingHorizontal: 0 }]} onLayout={(e) => { gridBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height; }}>
           {loading ? (
@@ -1149,7 +1272,7 @@ export default function HomeScreen() {
 
             const activeOffer: string | null = r.promoOffer || null;
             const cuisineText = Array.isArray(r.tags) && r.tags.length
-              ? r.tags.slice(0, 4).map((t: any) => String(t)).join(' · ')
+              ? r.tags.slice(0, 4).map((t: any) => { const x = String(t || '').trim(); return x.charAt(0).toUpperCase() + x.slice(1); }).filter(Boolean).join(' · ')
               : (r.cuisine || r.description || '');
             const areaText = shortArea(r.location || r.address || '');
             const slotText: string | null = isOpen && r.nextSlotLabel ? String(r.nextSlotLabel) : null;
@@ -1159,176 +1282,66 @@ export default function HomeScreen() {
             const createdMs = r.createdAt ? new Date(r.createdAt).getTime() : NaN;
             const isNewStore = Number.isFinite(createdMs) && isNewStoreRule(r);
 
+            // SECRET EXPERIMENT (4 Dec): Swiggy-style row. A real dish photo from this store on the left (the store's
+            // own photo when no dish has one), its best real discount printed on the photo, details on the right.
+            const dishes = availableMenu(r).filter((m: any) => (m.image || m.imageUrl) && (!vegOnly || dishIsVeg(m)));
+            const offOf = dishOffPct;
+            const topDish = dishes.slice().sort((x: any, y: any) => offOf(y) - offOf(x))[0];
+            const rowImg = (topDish && (topDish.image || topDish.imageUrl)) || img;
+            const bestOff = topDish ? offOf(topDish) : 0;
+            const photoText = activeOffer ? String(activeOffer).toUpperCase() : bestOff >= 5 ? `UP TO ${bestOff}% OFF` : '';
             return (
-              <StaggeredSection 
-                key={id || i} 
-                delay={50 + (i % 6) * 60} 
-                direction="up"
-                style={{ width: '100%' }}
-              >
-              <CardPressable 
+              <StaggeredSection key={id || i} delay={50 + (i % 6) * 60} direction="up" style={{ width: '100%' }}>
+              <CardPressable
                 accessibilityRole="button"
-                accessibilityLabel={`${r.name || 'Store'}${isOpen ? '' : opensAtLabel ? `, closed, opens ${opensAtLabel}` : ', closed'}${cuisineText ? `, ${cuisineText}` : ''}`}
+                accessibilityLabel={`${r.name || 'Store'}${isOpen ? '' : opensAtLabel ? `, closed, opens ${opensAtLabel}` : ', closed'}${cuisineText ? `, ${cuisineText}` : ''}${photoText ? `, ${photoText}` : ''}`}
                 accessibilityHint="Opens the menu"
-                style={[
-                  s.rCard, 
-                  { 
-                    backgroundColor: cardBg, 
-                    borderColor: r.isFeatured ? '#F59E0B' : (isDark ? 'rgba(255,255,255,0.10)' : LIGHT_HAIRLINE), 
-                    borderWidth: r.isFeatured ? 1.5 : 1, 
-                    width: '100%', 
-                    marginHorizontal: 0,
-                    ...(!isDark && !r.isFeatured ? lift : {}),
-                    ...(r.isFeatured ? { shadowColor: '#F59E0B', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 4 } : {})
-                  }
-                ]} 
+                style={s.xRow}
                 onPress={() => router.push(`/restaurant/${id}` as any)}
                 sound={isPremium ? 'premiumRestaurantTransition' : 'click'}
               >
-                <View style={s.rImgWrap} pointerEvents="box-none">
-                  <SafeImage source={{ uri: img }} style={s.rImg} placeholderIcon="storefront-outline" />
-                  
-                  {/* Favorite Toggle Button */}
-                  <DopaminePressable 
-                    style={s.heartBtn}
+                <View style={[s.xPhoto, { backgroundColor: isDark ? '#1C1C22' : '#EEE' }]} pointerEvents="box-none">
+                  <SafeImage source={{ uri: rowImg }} style={s.xImg} maxWidth={360} placeholderIcon="storefront-outline" />
+                  {!!photoText && (
+                    <>
+                      {/* ZenWe coupon ticket (not Swiggy's white text on a dark fade) */}
+                      <View style={s.xTicketAt} pointerEvents="none">
+                        {activeOffer
+                          ? <ZenTicket big={String(activeOffer).slice(0, 18)} color={ht.acc} />
+                          : <ZenTicket small="UP TO" big={`${bestOff}% OFF`} color={ht.acc} />}
+                      </View>
+                    </>
+                  )}
+                  {!isOpen && !slotOrders && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.38)' }]} pointerEvents="none" />}
+                  <DopaminePressable
+                    style={s.xHeart}
                     onPress={() => toggleFavorite(id)}
                     sound="click"
                     activeScale={0.8}
                     accessibilityRole="button"
                     accessibilityLabel={isFav ? `Remove ${r.name || 'this restaurant'} from favourites` : `Add ${r.name || 'this restaurant'} to favourites`}
                   >
-                    <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={16} color={isFav ? '#EF4444' : '#6B7280'} />
+                    <PopOnChange value={isFav} scale={1.4}><Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? '#EF4444' : '#FFFFFF'} /></PopOnChange>
                   </DopaminePressable>
-
-                  {/* Open/Closed status badge with pulsing live dot */}
-                  <View style={{
-                    position: 'absolute',
-                    top: 8,
-                    left: 8,
-                    backgroundColor: isOpen ? 'rgba(16,185,129,0.92)' : 'rgba(100,100,100,0.88)',
-                    paddingHorizontal: 6,
-                    paddingVertical: 3,
-                    borderRadius: 6,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 3.5
-                  }}>
-                    <Animated.View style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: 2.5,
-                      backgroundColor: '#fff',
-                      opacity: isOpen ? pulseAnim : 0.6
-                    }} />
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff', letterSpacing: 0.2 }}>
-                      {isOpen ? 'Open' : 'Closed'}
-                    </Text>
-                  </View>
-
-                  {/* Featured badge: only for stores the admin flagged as featured (utils/promoLabel) */}
-                  {!!featuredLabel(r) && (
-                    <LinearGradient
-                      colors={['#F59E0B', '#D97706']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={{
-                        position: 'absolute',
-                        top: 8,
-                        right: 36,
-                        paddingHorizontal: 6,
-                        paddingVertical: 2.5,
-                        borderRadius: 6,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 2,
-                        shadowColor: '#F59E0B',
-                        shadowOffset: { width: 0, height: 2 },
-                        shadowOpacity: 0.4,
-                        shadowRadius: 4,
-                        elevation: 3
-                      }}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#000', letterSpacing: 0.2 }}>
-                        {featuredLabel(r)}
-                      </Text>
-                    </LinearGradient>
-                  )}
- 
-                  {!!time && isOpen && (
-                    <View style={s.timeChip}><Text style={s.timeText}>{time}</Text></View>
-                  )}
-                  {!isOpen && (
-                    <View style={s.timeChip}><Text style={s.timeText}>{slotOrders ? 'Order for next slot' : opensAtLabel ? `Opens ${opensAtLabel}` : 'Closed now'}</Text></View>
-                  )}
-                  {!isOpen && !slotOrders && (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 16 }]} />
-                  )}
-                  {activeOffer && (
-                    <View style={[
-                      s.offerRibbon, 
-                      r.isFeatured && { backgroundColor: '#F59E0B' }
-                    ]}>
-                      <Text style={[s.offerText, r.isFeatured && { color: '#000', fontWeight: '700' }]} numberOfLines={1}>
-                        {activeOffer}
-                      </Text>
-                    </View>
-                  )}
                 </View>
-                <View style={s.rInfo}>
-                  <View style={s.rTitleRow}>
-                    <Text style={[s.rName, { color: txt }]} numberOfLines={2}>{r.name}</Text>
+                <View style={s.xInfo}>
+                  <Text style={[s.xName, { color: txt }]} numberOfLines={2}>{r.name}</Text>
+                  <View style={s.xLine}>
                     {rating > 0 ? (
-                      <View style={s.ratingBadge}>
-                        <Text style={s.ratingText} maxFontSizeMultiplier={1.3}>{rating.toFixed(1)}</Text>
-                        <Text style={{ fontSize: 12, color: '#fff', fontWeight: '700' }}>★</Text>
-                      </View>
+                      <><View style={[s.xStar, { backgroundColor: ht.acc }]}><Ionicons name="star" size={10} color="#fff" /></View><Text style={[s.xStrong, { color: txt }]}>{rating.toFixed(1)}</Text></>
                     ) : isNewStore ? (
-                      <View style={s.ratingBadge}>
-                        <Text style={s.ratingText} maxFontSizeMultiplier={1.3}>New</Text>
-                      </View>
+                      <View style={[s.xNew, { backgroundColor: ht.acc }]}><Text style={s.xNewTxt}>New</Text></View>
                     ) : null}
+                    <View style={[s.xSlot, { backgroundColor: isOpen ? (isDark ? 'rgba(255,255,255,0.08)' : '#FFF1F3') : (isDark ? 'rgba(255,255,255,0.06)' : '#F1EFEE'), borderColor: isOpen ? ht.acc : 'transparent' }]}>
+                      <Ionicons name={isOpen ? 'time' : 'moon'} size={13} color={isOpen ? ht.acc : txtSec} />
+                      <Text style={[s.xSlotTxt, { color: isOpen ? ht.acc : txtSec }]} numberOfLines={1}>
+                        {isOpen ? (slotText ? String(slotText).replace(/^Today\s+/i, '') : (time || 'Open now')) : slotOrders ? 'Order for next slot' : opensAtLabel ? `Opens ${opensAtLabel}` : 'Closed now'}
+                      </Text>
+                    </View>
                   </View>
-
-                  {/* Cuisine (from the restaurant's own tags) */}
-                  {!!cuisineText && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-                      <Text style={[s.rCuisine, { color: txtSec, flex: 1 }]} numberOfLines={1}>
-                        {cuisineText}
-                      </Text>
-                    </View>
-                  )}
- 
-                  {/* Area and next delivery slot: real data only (owner, 6 Nov 2026: wide cards, full photo + full name) */}
-                  {(!!areaText || !!slotText) && (
-                    <View style={s.rMetaRow}>
-                      {!!areaText && (
-                        <View style={s.rMetaLeft}>
-                          <Ionicons name="location-outline" size={13} color={txtSec} />
-                          <Text style={[s.rMetaText, { color: txtSec, flexShrink: 1 }]} numberOfLines={1}>{areaText}</Text>
-                        </View>
-                      )}
-                      {!!slotText && <SlotTag text={slotText} theme={ht} isDark={isDark} />}
-                    </View>
-                  )}
-
-                  {/* Zomato style dashed offer line */}
-                  {activeOffer && (
-                    <View style={{ 
-                      paddingTop: 6, 
-                      borderTopWidth: 1, 
-                      borderStyle: 'dashed', 
-                      borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.1)', 
-                      flexDirection: 'row', 
-                      alignItems: 'center', 
-                      gap: 4, 
-                      marginTop: 4 
-                    }}>
-                      <Ionicons name="pricetag-outline" size={11} color={txtSec} />
-                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700', flex: 1 }} numberOfLines={1}>
-                        {activeOffer}
-                      </Text>
-                    </View>
-                  )}
+                  {!!cuisineText && <Text style={[s.xSub, { color: txtSec }]} numberOfLines={1}>{cuisineText}</Text>}
+                  {!!areaText && <Text style={[s.xSub, { color: txtSec }]} numberOfLines={1}>{areaText}</Text>}
+                  {!!featuredLabel(r) && <Text style={[s.xFeat]} numberOfLines={1}>★ {featuredLabel(r)}</Text>}
                 </View>
               </CardPressable>
               </StaggeredSection>
@@ -1377,6 +1390,16 @@ export default function HomeScreen() {
         {/* Room for the floating basket bar only (owner: no long empty scroll) */}
         <View style={{ height: 96 }} />
       </ScrollView>
+      {/* SECRET EXPERIMENT (5 Dec): once the red hero has scrolled away, a soft fade in the page colour sits under the
+          clock so cards never show through the status icons (no hard strip: owner, 10 Nov). */}
+      {!carouselVisible && homeFocused ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[pageBg, pageBg, `${pageBg}00`]}
+          locations={[0, 0.72, 1]}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: topPad + 14 }}
+        />
+      ) : null}
 
       {/* ── Daily deals modal ── */}
       {/* Deliver-to picker (owner, 13 Nov 2026): campus -> hostel block -> room, saved where checkout reads it */}
@@ -1584,7 +1607,43 @@ export default function HomeScreen() {
 }
 
 const s = StyleSheet.create({
-  campusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1 },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style chip row + Sort sheet
+  fRow: { paddingTop: 14, paddingBottom: 4, paddingHorizontal: 2, gap: 8 },
+  fChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 36, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1 },
+  fChipTxt: { fontSize: 14, fontWeight: '600' },
+  fHeadRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 2 },
+  fHeadBar: { width: 4, height: 20, borderRadius: 2, marginRight: 10 },
+  fHead: { flex: 1, fontSize: 19, fontWeight: '900', letterSpacing: -0.2 },
+  fSheetBack: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  fSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 30 },
+  fSheetTitle: { fontSize: 18, fontWeight: '900', marginBottom: 6 },
+  fSheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  fGrab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 14, marginTop: -4 },
+  fSheetTxt: { fontSize: 15.5 },
+  fRadio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  fRadioDot: { width: 11, height: 11, borderRadius: 5.5 },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style restaurant rows
+  xRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(120,100,100,0.18)' },
+  xPhoto: { width: 140, height: 164, borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(0,0,0,0.08)' },
+  xImg: { width: '100%', height: '100%' },
+  xTicketAt: { position: 'absolute', left: 9, bottom: 10 },
+  xSlot: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  xSlotTxt: { fontSize: 12.5, fontWeight: '800', flexShrink: 1 },
+  xOfferBox: { position: 'absolute', left: 11, right: 8, bottom: 9 },
+  xOfferTop: { color: 'rgba(255,255,255,0.92)', fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
+  xOffer: { color: '#FFFFFF', fontSize: 21, fontWeight: '900', lineHeight: 24, letterSpacing: -0.3 },
+  xHeart: { position: 'absolute', top: 8, right: 8, padding: 2 },
+  xInfo: { flex: 1, minWidth: 0, gap: 3 },
+  xName: { fontSize: 17.5, fontWeight: '900', lineHeight: 22, letterSpacing: -0.3 },
+  xLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 3, marginTop: 2 },
+  xStar: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center' },
+  xNew: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  xNewTxt: { color: '#fff', fontSize: 11.5, fontWeight: '800' },
+  xDot: { width: 7, height: 7, borderRadius: 3.5 },
+  xStrong: { fontSize: 14.5, fontWeight: '800' },
+  xSub: { fontSize: 13.5, fontWeight: '500', lineHeight: 18 },
+  xFeat: { fontSize: 12.5, fontWeight: '800', color: '#D97706', marginTop: 2 },
+  campusPill: { alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 18, borderWidth: 1 },
   campusPillText: { fontSize: 13, fontWeight: '600' },
   container: { 
     flex: 1, 
@@ -1594,16 +1653,23 @@ const s = StyleSheet.create({
     alignSelf: 'center',
   },
   // Nav
-  nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 16 },
-  navLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginBottom: 16 },
+  navLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   avatar: { width: 40, height: 40, borderRadius: 14, backgroundColor: COLORS.bgCard, borderWidth: 1.5, borderColor: COLORS.goldBorder, alignItems: 'center', justifyContent: 'center' },
   avatarElite: { borderColor: COLORS.gold, ...SHADOWS.goldGlow },
   avatarText: { fontSize: 13, fontWeight: '700', color: COLORS.gold },
   greeting: { fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
+  signInPill: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2, backgroundColor: '#F6D98B', borderRadius: 999, paddingLeft: 11, paddingRight: 7, paddingVertical: 4 },
+  signInTxt: { color: '#3A2600', fontSize: 13, fontWeight: '900' },
+  slotStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: SW - 40, marginLeft: 20, marginTop: 8, marginRight: 20, paddingLeft: 5, paddingRight: 14, paddingVertical: 5, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
+  slotIcon: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  slotTxt: { color: 'rgba(255,255,255,0.88)', fontSize: 11.5, fontWeight: '600', flexShrink: 1 },
+  slotStrong: { color: '#FFFFFF', fontWeight: '900' },
+  slotSub: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700', marginTop: 1 },
   userName: { fontSize: 18, fontWeight: '700', letterSpacing: -0.5 },
   eliteBadge: { backgroundColor: COLORS.gold, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   eliteBadgeText: { fontSize: 12, fontWeight: '700', color: '#000', letterSpacing: 0.3 },
-  navRight: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  navRight: { flexDirection: 'row', gap: 6, alignItems: 'center', flexShrink: 1, minWidth: 0, justifyContent: 'flex-end' },
   goldNavBadge: { borderRadius: 12, overflow: 'hidden' },
   goldNavBadgeGradient: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12 },
   goldNavBadgeText: { fontSize: 12, fontWeight: '700', color: '#000', letterSpacing: 0.8 },

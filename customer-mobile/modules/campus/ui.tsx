@@ -10,11 +10,11 @@ import {
   TouchableOpacity,
   Modal,
   Platform,
-  ActivityIndicator,
   ScrollView,
   StyleProp,
   ViewStyle,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';

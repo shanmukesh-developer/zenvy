@@ -11,12 +11,12 @@ import {
   Modal,
   TextInput,
   Alert,
-  ActivityIndicator,
   RefreshControl,
   Share,
   Linking,
   Switch,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -55,8 +55,10 @@ import { getSoundsEnabled, setSoundsEnabled, onSoundSettingChange } from '../../
 import { loadPushPrefs, savePushPrefs, DEFAULT_PUSH_PREFS, PUSH_CATEGORY_ROWS, PushPrefs, PushCategory } from '../../utils/pushPrefs';
 import { Ionicons } from '@expo/vector-icons';
 import { useTopInset } from '../../utils/useTopInset';
-import SymbolIcon from '../../components/SymbolIcon';
+import { PressScale, ProgressBar, SkeletonList } from '../../modules/others/motion';
+import { mixHex } from '../../utils/themeNow';
 
+import { MOBILE_INPUT_MAX, tenDigitMobile } from '../../utils/indianMobile';
 const PHONE_RE = /^[6-9]\d{9}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // Edit profile rules (10 Nov 2026): letters (any script), spaces and . ' - only; rooms like 304, B-214, 12A.
@@ -149,6 +151,13 @@ export default function ProfileScreen() {
   const border = isDark ? d.edge : 'rgba(255,255,255,0.95)';
   const goldColor = d.acc;
   const rewardGold = isDark ? COLORS.gold : colors.gold;
+  // Text / icons on an accent fill (white on maroon, deep green on the dark-mode veg green) and the soft hairline.
+  const onAcc = d.onAcc;
+  const hair = isDark ? d.edge : d.line;
+  const tileBg = isDark ? 'rgba(255,255,255,0.04)' : mixHex(d.page, d.soft, 0.5);
+  // Allergen red that stays readable on white (light) and on the dark cards.
+  const allergyInk = isDark ? '#F87171' : '#B91C1C';
+  const allergyTint = isDark ? 'rgba(248,113,113,0.14)' : '#FEF2F2';
 
   const mountedRef = useRef(true);
   const suggestTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -741,31 +750,30 @@ export default function ProfileScreen() {
       <View style={[s.container, { paddingTop: topPad, backgroundColor: bg }]}>
         <AmbientBackground />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-          {/* Back, as when signed in: Profile has no tab of its own, it opens from the avatar on Home (3 Nov 2026) */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 }}>
+          {/* Back, as when signed in: Profile has no tab of its own, it opens from the avatar on Home (3 Nov 2026).
+              Same light diet band as the signed-in header, so the two states look like one screen. */}
+          <View style={[s.topBand, { marginTop: -topPad, paddingTop: topPad + 8, backgroundColor: d.top }]}>
             <TabBackButton />
-            <Text style={{ fontSize: 20, fontWeight: '700', color: txt }}>Profile</Text>
+            <Text style={[s.topBandTitle, { color: d.dk }]} accessibilityRole="header">Profile</Text>
           </View>
-          <View style={{ alignItems: 'center', paddingHorizontal: 20, paddingTop: 28, paddingBottom: 36 }}>
-            <Ionicons name="lock-closed-outline" size={48} color={txtSec} style={{ marginBottom: 16 }} />
-            <Text style={{ fontSize: 18, fontWeight: '700', color: txt, letterSpacing: 0.2, textAlign: 'center', marginBottom: 8 }}>
-              Sign in to see your profile
+          <View style={[s.guestCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
+            <View style={[s.guestIconWell, { backgroundColor: d.soft }]}>
+              <Ionicons name="person-circle-outline" size={40} color={goldColor} />
+            </View>
+            <Text style={[s.guestTitle, { color: txt }]}>Sign in to see your profile</Text>
+            <Text style={[s.guestText, { color: txtSec }]}>
+              Your orders, wallet, coupons and rewards live here, along with your hostel room for delivery.
             </Text>
-            <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', textAlign: 'center', marginBottom: 24, lineHeight: 18 }}>
-              Sign in to see your profile, orders, coupons and rewards.
-            </Text>
-            <TouchableOpacity
-              style={{
-                backgroundColor: COLORS.red,
-                paddingHorizontal: 32,
-                paddingVertical: 14,
-                borderRadius: 16,
-                ...SHADOWS.redGlow
-              }}
+            <PressScale
+              style={[s.guestBtn, { backgroundColor: goldColor }]}
               onPress={() => router.push('/login' as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in or sign up"
+              haptic
             >
-              <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.3 }}>Sign in or sign up</Text>
-            </TouchableOpacity>
+              <Ionicons name="log-in-outline" size={18} color={onAcc} />
+              <Text style={[s.guestBtnText, { color: onAcc }]}>Sign in or sign up</Text>
+            </PressScale>
           </View>
           {/* Guests can still switch the theme and sounds, read the policies and see About */}
           <ProfileSettingsSection
@@ -799,6 +807,32 @@ export default function ProfileScreen() {
     const m = showErr(f);
     return m ? <Text style={s.fieldError} accessibilityLiveRegion="polite">{m}</Text> : null;
   };
+  // ZenWe section title: 4px brand accent bar, dark ink on the light page, optional link on the right.
+  const sectionTitle = (label: string, right?: { text: string; onPress: () => void; a11y?: string }) => (
+    <View style={s.sectionHeader}>
+      <View style={[s.sectionBar, { backgroundColor: goldColor }]} />
+      <Text style={[s.sectionTitleText, { color: isDark ? txt : d.dk }]} accessibilityRole="header">{label}</Text>
+      {right ? (
+        <TouchableOpacity onPress={right.onPress} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="link" accessibilityLabel={right.a11y || right.text} style={s.sectionLink}>
+          <Text style={[s.sectionAddBtn, { color: goldColor }]}>{right.text}</Text>
+          <Ionicons name="chevron-forward" size={13} color={goldColor} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+  const addCustomAllergy = () => {
+    const v = customAllergy.trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    const existing = dietPrefs.custom || [];
+    if (!existing.some((c) => String(c).toLowerCase() === v.toLowerCase())) {
+      Haptics.selectionAsync().catch(() => {});
+      updateDietPrefs({ ...dietPrefs, custom: [...existing, v] });
+    }
+    setCustomAllergy('');
+  };
+  const hostelLine = formatHostel(user);
+  const sixMonthTotal = monthlySpend.reduce((sum, m) => sum + (Number(m?.total) || 0), 0);
+  const avgOrder = Number(spendStats?.avgOrderValue);
 
   return (
     <View style={[s.container, { paddingTop: 0, backgroundColor: bg }]}>
@@ -815,9 +849,19 @@ export default function ProfileScreen() {
         }
       >
         {/* Back (goes to the previous screen, or Home), on the light diet band */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: topPad + 8, paddingBottom: 18, marginBottom: 14, backgroundColor: d.top, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+        <View style={[s.topBand, { paddingTop: topPad + 8, backgroundColor: d.top }]}>
           <TabBackButton />
-          <Text style={{ fontSize: 20, fontWeight: '800', color: d.dk }}>Profile</Text>
+          <Text style={[s.topBandTitle, { color: d.dk }]} accessibilityRole="header">Profile</Text>
+          <TouchableOpacity
+            onPress={openEditor}
+            style={[s.topBandAction, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF' }]}
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
+            <Ionicons name="create-outline" size={16} color={d.dk} />
+            <Text style={[s.topBandActionText, { color: d.dk }]}>Edit</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Profile Card */}
@@ -826,7 +870,7 @@ export default function ProfileScreen() {
 
             {/* Top row: Avatar + Zenvy Badge / Streak */}
             <View style={s.profileCardHeader}>
-              <TouchableOpacity onPress={openEditor} accessibilityLabel="Edit profile">
+              <TouchableOpacity onPress={openEditor} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Edit profile photo" accessibilityHint="Opens your profile details">
                 <View style={s.avatarOuterRing}>
                   <LinearGradient
                     colors={[d.acc, d.soft, d.acc]}
@@ -843,30 +887,42 @@ export default function ProfileScreen() {
                     </View>
                   </LinearGradient>
                   {streak > 0 ? (
-                    <View style={[s.streakBadge, { borderColor: isDark ? goldColor : '#FFF', backgroundColor: isDark ? '#000' : d.acc }]}>
-                      <Text style={s.streakBadgeText}><Ionicons name="flame" size={9} color="#FFF" /> {streak}</Text>
+                    <View style={[s.streakBadge, { borderColor: cardBg, backgroundColor: goldColor }]} accessibilityLabel={`${streak}-day streak`}>
+                      <Ionicons name="flame" size={11} color={onAcc} />
+                      <Text style={[s.streakBadgeText, { color: onAcc }]}>{streak}</Text>
                     </View>
                   ) : null}
+                  {/* Small pencil chip: says "tap to edit" without words */}
+                  <View style={[s.avatarEditChip, { backgroundColor: cardBg, borderColor: hair }]}>
+                    <Ionicons name="camera-outline" size={13} color={goldColor} />
+                  </View>
                 </View>
               </TouchableOpacity>
 
               <View style={s.headerBadges}>
-                <View style={[s.zenvyBadge, { backgroundColor: rewardGold }]}>
-                  <Text style={s.zenvyBadgeText}>ZenWe</Text>
-                  <View style={s.zenvyDots}>
-                    <View style={s.zenvyDot} />
-                    <View style={s.zenvyDot} />
+                {/* Only Elite members get the gold pill (the name line already says "ZenWe member") */}
+                {!!user?.isElite && (
+                  <View style={[s.zenvyBadge, { backgroundColor: rewardGold }]} accessibilityLabel="ZenWe Elite member">
+                    <Ionicons name="star" size={12} color="#3A2600" />
+                    <Text style={s.zenvyBadgeText}>Elite</Text>
                   </View>
-                </View>
+                )}
 
-                <TouchableOpacity style={[s.streakCapsule, { borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }]} onPress={() => router.push('/rewards')}>
-                  <Text style={[s.streakCapsuleText, { color: txt }]}>{streak > 0 ? `${streak}-day streak` : 'Start a streak'}</Text>
+                <TouchableOpacity
+                  style={[s.streakCapsule, { borderColor: hair, backgroundColor: streak > 0 ? d.soft : tileBg }]}
+                  onPress={() => router.push('/rewards')}
+                  accessibilityRole="button"
+                  accessibilityLabel={streak > 0 ? `${streak}-day order streak. Open rewards` : 'Start an order streak. Open rewards'}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                >
+                  <Ionicons name={streak > 0 ? 'flame' : 'flame-outline'} size={13} color={streak > 0 ? goldColor : txtSec} />
+                  <Text style={[s.streakCapsuleText, { color: streak > 0 ? goldColor : txt }]}>{streak > 0 ? `${streak}-day streak` : 'Start a streak'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             {/* Name & tier */}
-            <Text style={[s.name, { color: txt }]}>{user?.name || 'ZenWe member'}</Text>
+            <Text style={[s.name, { color: txt }]} numberOfLines={2}>{user?.name || 'ZenWe member'}</Text>
             <Text style={[s.tierText, { color: goldColor }]}>
               {user?.isElite ? 'Elite member' : 'ZenWe member'}
               {user?.createdAt && !Number.isNaN(new Date(user.createdAt).getTime()) ? ` · since ${new Date(user.createdAt).getFullYear()}` : ''}
@@ -874,89 +930,136 @@ export default function ProfileScreen() {
 
             {friendCode ? (
               <TouchableOpacity
-                style={[s.barcodeBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]}
+                style={[s.barcodeBtn, { backgroundColor: tileBg, borderColor: hair }]}
                 onPress={() => copyText(friendCode, 'Friend code copied')}
-                accessibilityLabel="Copy friend code"
+                accessibilityRole="button"
+                accessibilityLabel={`Friend code ${friendCode}. Copy`}
               >
                 <Ionicons name="people-outline" size={13} color={txtSec} />
-                <Text style={[s.barcodeText, { color: txtSec }]}>Friend code {friendCode}</Text>
+                <Text style={[s.barcodeText, { color: txtSec }]}>Friend code</Text>
+                <Text style={[s.barcodeCode, { color: txt }]}>{friendCode}</Text>
+                <Ionicons name="copy-outline" size={13} color={goldColor} />
               </TouchableOpacity>
             ) : null}
 
             {/* Saved hostel block & room (used at checkout), else the delivery address */}
             <TouchableOpacity
-              style={[s.primaryAddressBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', borderColor: border }]}
+              style={[s.primaryAddressBox, { backgroundColor: hostelLine || user?.address ? tileBg : d.soft, borderColor: hostelLine || user?.address ? hair : goldColor, borderStyle: hostelLine || user?.address ? 'solid' : 'dashed' }]}
               onPress={openEditor}
+              activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`Hostel and room: ${formatHostel(user) || 'not set'}. Edit`}
+              accessibilityLabel={`Delivery to: ${hostelLine || user?.address || 'not set'}. Edit`}
             >
-              <Ionicons name={formatHostel(user) ? 'business-outline' : 'location-outline'} size={15} color={goldColor} />
-              <Text style={[s.primaryAddressText, { color: txt }]} numberOfLines={1}>
-                {formatHostel(user) || user?.address || 'Set your hostel room & block'}
-              </Text>
-              <Text style={[s.editAddrText, { color: goldColor }]}>Edit</Text>
+              <View style={[s.addrIconWell, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF' }]}>
+                <Ionicons name={hostelLine ? 'business-outline' : 'location-outline'} size={15} color={goldColor} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[s.addrKicker, { color: txtSec }]}>Delivering to</Text>
+                <Text style={[s.primaryAddressText, { color: hostelLine || user?.address ? txt : goldColor }]} numberOfLines={1}>
+                  {hostelLine || user?.address || 'Add your hostel block and room'}
+                </Text>
+              </View>
+              <View style={[s.editPill, { borderColor: goldColor }]}>
+                <Ionicons name="pencil" size={11} color={goldColor} />
+                <Text style={[s.editAddrText, { color: goldColor }]}>{hostelLine || user?.address ? 'Edit' : 'Add'}</Text>
+              </View>
             </TouchableOpacity>
 
             {/* Bio and contact */}
-            <View style={{ width: '100%', gap: 10, marginVertical: 12 }}>
-              <TouchableOpacity activeOpacity={0.8} onPress={openEditor} style={{ padding: 12, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB', borderRadius: 12, borderWidth: 1, borderColor: border }}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: goldColor, letterSpacing: 0.2, marginBottom: 4 }}>About me</Text>
-                <Text style={{ fontSize: 13, color: txt, fontStyle: user?.about ? 'normal' : 'italic', lineHeight: 18 }}>
-                  {user?.about || 'No bio yet. Tap to add one.'}
+            <View style={s.infoBlock}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={openEditor}
+                style={[s.infoTile, { backgroundColor: tileBg, borderColor: hair }]}
+                accessibilityRole="button"
+                accessibilityLabel={user?.about ? `About me: ${user.about}. Edit` : 'Add a short bio'}
+              >
+                <View style={s.infoLabelRow}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={13} color={goldColor} />
+                  <Text style={[s.infoLabel, { color: goldColor }]}>About me</Text>
+                </View>
+                <Text style={[s.infoValue, { color: user?.about ? txt : txtSec, fontWeight: user?.about ? '500' : '600', fontStyle: user?.about ? 'normal' : 'italic' }]} numberOfLines={4}>
+                  {user?.about || 'Add a line about you, like your course or year.'}
                 </Text>
               </TouchableOpacity>
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1, padding: 12, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB', borderRadius: 12, borderWidth: 1, borderColor: border }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: txtSec, letterSpacing: 0.2, marginBottom: 4 }}>Mobile</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: txt }} numberOfLines={1}>
-                    {user?.phone ? `+91 ${user.phone}` : 'Not set'}
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={openEditor}
+                  style={[s.infoTile, { flex: 1, backgroundColor: tileBg, borderColor: hair }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={user?.phone ? `Mobile +91 ${user.phone}. Edit` : 'Add your mobile number'}
+                >
+                  <View style={s.infoLabelRow}>
+                    <Ionicons name="call-outline" size={13} color={txtSec} />
+                    <Text style={[s.infoLabel, { color: txtSec }]}>Mobile</Text>
+                  </View>
+                  <Text style={[s.infoValueStrong, { color: user?.phone ? txt : goldColor }]} numberOfLines={1}>
+                    {user?.phone ? `+91 ${user.phone}` : 'Add number'}
                   </Text>
-                </View>
-                <View style={{ flex: 1, padding: 12, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB', borderRadius: 12, borderWidth: 1, borderColor: border }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: txtSec, letterSpacing: 0.2, marginBottom: 4 }}>Email</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: txt }} numberOfLines={1}>
-                    {user?.email || 'Not set'}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={openEditor}
+                  style={[s.infoTile, { flex: 1, backgroundColor: tileBg, borderColor: hair }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={user?.email ? `Email ${user.email}. Edit` : 'Add your email'}
+                >
+                  <View style={s.infoLabelRow}>
+                    <Ionicons name="mail-outline" size={13} color={txtSec} />
+                    <Text style={[s.infoLabel, { color: txtSec }]}>Email</Text>
+                  </View>
+                  <Text style={[s.infoValueStrong, { color: user?.email ? txt : goldColor }]} numberOfLines={1} ellipsizeMode="middle">
+                    {user?.email || 'Add email'}
                   </Text>
-                </View>
+                </TouchableOpacity>
               </View>
             </View>
 
             {/* Stats */}
-            <View style={[s.telemetryContainer, { backgroundColor: isDark ? '#1C1B1F' : '#FAFAFA', borderColor: border }]}>
+            <View style={[s.telemetryContainer, { backgroundColor: tileBg, borderColor: hair }]}>
               <View style={s.telemetryGrid}>
-                <View style={s.telemetryItem}>
-                  <Text style={s.telemetryLabel}>Delivered</Text>
-                  <Text style={[s.telemetryVal, { color: txt }]}>{completedOrders}</Text>
+                <View style={s.telemetryItem} accessible accessibilityLabel={`${plural(completedOrders, 'order')} delivered`}>
+                  <Text style={[s.telemetryLabel, { color: txtSec }]}>Delivered</Text>
+                  <Text style={[s.telemetryVal, { color: txt }]}>{formatCount(completedOrders)}</Text>
                 </View>
-                <View style={[s.telemetryItem, s.telemetryBorder]}>
-                  <Text style={s.telemetryLabel}>ZenWe Points</Text>
+                <View style={[s.telemetryItem, s.telemetryBorder, { borderColor: hair }]} accessible accessibilityLabel={`${formatCount(user?.zenPoints)} ZenWe Points`}>
+                  <Text style={[s.telemetryLabel, { color: txtSec }]}>ZenWe Points</Text>
                   <Text style={[s.telemetryVal, { color: rewardGold }]}>{formatCount(user?.zenPoints)}</Text>
                 </View>
                 <TouchableOpacity
                   style={s.telemetryItem}
                   onPress={() => router.push('/wallet-history' as any)}
+                  activeOpacity={0.75}
                   accessibilityRole="button"
                   accessibilityLabel={`Wallet balance ${formatINR(user?.walletBalance)}. Open wallet history`}
                 >
-                  <Text style={s.telemetryLabel}>Wallet</Text>
-                  <Text style={[s.telemetryVal, { color: goldColor, fontSize: 13 }]}>
+                  <Text style={[s.telemetryLabel, { color: txtSec }]}>Wallet</Text>
+                  <Text style={[s.telemetryVal, { color: goldColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {formatINR(user?.walletBalance)}
                   </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={[s.telemetryLabel, { color: goldColor, marginTop: 2 }]}>History</Text><SymbolIcon name="chevron-forward" style={[s.telemetryLabel, { color: goldColor, marginTop: 2 }]} scale={1} /></View>
+                  <View style={s.historyLink}>
+                    <Text style={[s.historyLinkText, { color: goldColor }]}>History</Text>
+                    <Ionicons name="chevron-forward" size={11} color={goldColor} />
+                  </View>
                 </TouchableOpacity>
               </View>
 
-              <View style={s.progressContainer}>
+              <View style={[s.progressContainer, { borderColor: hair }]}>
                 <View style={s.progressLabels}>
-                  <Text style={s.progressTitle}>{nextMilestone ? `Next badge: ${nextMilestone.name}` : allBadgesUnlocked ? 'All order badges earned' : 'Order badges'}</Text>
+                  <Text style={[s.progressTitle, { color: txtSec }]} numberOfLines={1}>{nextMilestone ? `Next badge: ${nextMilestone.name}` : allBadgesUnlocked ? 'All order badges earned' : 'Order badges'}</Text>
                   <Text style={[s.progressVal, { color: rewardGold }]}>
-                    {nextMilestone ? `${completedOrders} / ${nextMilestone.threshold}` : allBadgesUnlocked ? '✓' : `${completedOrders}`}
+                    {nextMilestone ? `${completedOrders} / ${nextMilestone.threshold}` : allBadgesUnlocked ? 'Done' : `${completedOrders}`}
                   </Text>
                 </View>
-                <View style={[s.progressBarBg, { backgroundColor: isDark ? '#000' : '#E0E0E0' }]}>
-                  <View style={[s.progressBarFill, { backgroundColor: rewardGold, width: `${milestonePct}%` }]} />
-                </View>
+                {/* Animated fill (respects reduce motion inside ProgressBar) */}
+                <ProgressBar progress={milestonePct / 100} color={rewardGold} track={d.track} height={6} />
+                {nextMilestone && nextMilestone.threshold > completedOrders ? (
+                  <Text style={[s.progressHint, { color: txtSec }]}>
+                    {plural(nextMilestone.threshold - completedOrders, 'more delivered order')} to go
+                  </Text>
+                ) : null}
               </View>
             </View>
 
@@ -965,15 +1068,15 @@ export default function ProfileScreen() {
 
         {/* Dietary preferences */}
         <StaggeredSection delay={180} direction="up">
-          <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Food preference</Text>
+          {sectionTitle('Food preference')}
           <View style={[s.dietCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
             <Text style={[s.dietLabel, { color: txtSec }]}>Filters menus wherever you order</Text>
-            <View style={s.dietModeGrid}>
+            <View style={s.dietModeGrid} accessibilityRole="radiogroup">
               {([
-                { id: 'all', label: 'Everything' },
-                { id: 'veg', label: 'Veg only' },
-                { id: 'egg', label: 'Eggetarian' },
-                { id: 'non-veg', label: 'Non-veg' },
+                { id: 'all', label: 'Everything', mark: null },
+                { id: 'veg', label: 'Veg only', mark: '#15803D' },
+                { id: 'egg', label: 'Eggetarian', mark: '#CA8A04' },
+                { id: 'non-veg', label: 'Non-veg', mark: '#B91C1C' },
               ] as const).map((opt) => {
                 const active = dietPrefs.mode === opt.id
                   || (opt.id === 'egg' && dietPrefs.mode === 'eggarian')
@@ -981,16 +1084,28 @@ export default function ProfileScreen() {
                 return (
                   <TouchableOpacity
                     key={opt.id}
+                    activeOpacity={0.8}
                     style={[
                       s.dietModeBtn,
                       {
-                        backgroundColor: active ? goldColor : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)'),
-                        borderColor: active ? goldColor : border,
+                        backgroundColor: active ? goldColor : tileBg,
+                        borderColor: active ? goldColor : hair,
                       },
                     ]}
                     onPress={() => saveDietMode(opt.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active, checked: active }}
+                    accessibilityLabel={opt.label}
                   >
-                    <Text style={[s.dietModeBtnText, { color: active ? '#000' : txt }]}>
+                    {/* The familiar square food mark (veg / egg / non-veg), drawn, not an emoji */}
+                    {opt.mark ? (
+                      <View style={[s.foodMark, { borderColor: active ? onAcc : opt.mark }]}>
+                        <View style={[s.foodMarkDot, { backgroundColor: active ? onAcc : opt.mark }]} />
+                      </View>
+                    ) : (
+                      <Ionicons name="restaurant-outline" size={12} color={active ? onAcc : txtSec} />
+                    )}
+                    <Text style={[s.dietModeBtnText, { color: active ? onAcc : txt }]}>
                       {opt.label}
                     </Text>
                   </TouchableOpacity>
@@ -998,7 +1113,7 @@ export default function ProfileScreen() {
               })}
             </View>
 
-            <View style={s.divider} />
+            <View style={[s.divider, { backgroundColor: hair }]} />
 
             <Text style={[s.dietLabel, { color: txtSec }]}>Hide dishes with</Text>
             <View style={s.allergyRow}>
@@ -1009,31 +1124,42 @@ export default function ProfileScreen() {
               ] as const).map(({ key, label }) => (
                 <TouchableOpacity
                   key={key}
+                  activeOpacity={0.8}
                   style={[
                     s.allergyBadge,
                     {
-                      backgroundColor: dietPrefs[key] ? 'rgba(239, 68, 68, 0.15)' : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)'),
-                      borderColor: dietPrefs[key] ? '#EF4444' : border,
+                      backgroundColor: dietPrefs[key] ? allergyTint : tileBg,
+                      borderColor: dietPrefs[key] ? allergyInk : hair,
                     },
                   ]}
                   onPress={() => {
                     Haptics.selectionAsync().catch(() => {});
                     updateDietPrefs({ ...dietPrefs, [key]: !dietPrefs[key] });
                   }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!dietPrefs[key] }}
+                  accessibilityLabel={`Hide dishes with ${label.toLowerCase()}`}
                 >
-                  <Text style={[s.allergyBadgeText, { color: dietPrefs[key] ? '#EF4444' : txt }]}>{label}</Text>
+                  <Ionicons name={dietPrefs[key] ? 'checkmark-circle' : 'add-circle-outline'} size={14} color={dietPrefs[key] ? allergyInk : txtSec} />
+                  <Text style={[s.allergyBadgeText, { color: dietPrefs[key] ? allergyInk : txt }]}>{label}</Text>
                 </TouchableOpacity>
               ))}
 
               {(dietPrefs.custom || []).map((a, i) => (
-                <View key={`${a}-${i}`} style={[s.allergyBadge, { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: '#EF4444' }]}>
-                  <Text style={[s.allergyBadgeText, { color: '#EF4444' }]}>{a}</Text>
+                <View key={`${a}-${i}`} style={[s.allergyBadge, { backgroundColor: allergyTint, borderColor: allergyInk }]}>
+                  <Ionicons name="checkmark-circle" size={14} color={allergyInk} />
+                  <Text style={[s.allergyBadgeText, { color: allergyInk }]} numberOfLines={1}>{a}</Text>
                   <TouchableOpacity
-                    onPress={() => updateDietPrefs({ ...dietPrefs, custom: (dietPrefs.custom || []).filter((_, j) => j !== i) })}
-                    style={{ marginLeft: 6 }}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      updateDietPrefs({ ...dietPrefs, custom: (dietPrefs.custom || []).filter((_, j) => j !== i) });
+                    }}
+                    style={{ marginLeft: 2 }}
+                    hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }}
+                    accessibilityRole="button"
                     accessibilityLabel={`Remove ${a}`}
                   >
-                    <SymbolIcon name="close" style={{ color: '#EF4444', fontWeight: 'bold', fontSize: 12 }} />
+                    <Ionicons name="close-circle" size={16} color={allergyInk} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -1044,52 +1170,65 @@ export default function ProfileScreen() {
                 value={customAllergy}
                 onChangeText={setCustomAllergy}
                 placeholder="Other allergy (soy, shellfish…)"
-                placeholderTextColor={isDark ? '#666' : '#999'}
+                placeholderTextColor={txtSec}
                 maxLength={30}
-                style={[s.allergyInput, { color: txt, borderColor: border, backgroundColor: isDark ? 'rgba(0,0,0,0.2)' : '#FFF' }]}
+                returnKeyType="done"
+                onSubmitEditing={addCustomAllergy}
+                accessibilityLabel="Other allergy"
+                style={[s.allergyInput, { color: txt, borderColor: customAllergy.trim() ? goldColor : hair, backgroundColor: isDark ? 'rgba(0,0,0,0.2)' : '#FFF' }]}
               />
               <TouchableOpacity
-                style={[s.allergyAddBtn, { backgroundColor: goldColor }]}
-                onPress={() => {
-                  const v = customAllergy.trim();
-                  if (!v) return;
-                  const existing = dietPrefs.custom || [];
-                  if (!existing.some((c) => String(c).toLowerCase() === v.toLowerCase())) {
-                    updateDietPrefs({ ...dietPrefs, custom: [...existing, v] });
-                  }
-                  setCustomAllergy('');
-                }}
+                style={[s.allergyAddBtn, { backgroundColor: goldColor }, !customAllergy.trim() && { opacity: 0.45 }]}
+                onPress={addCustomAllergy}
+                disabled={!customAllergy.trim()}
+                accessibilityRole="button"
+                accessibilityLabel="Add allergy"
+                accessibilityState={{ disabled: !customAllergy.trim() }}
               >
-                <Text style={s.allergyAddBtnText}>Add</Text>
+                <Ionicons name="add" size={16} color={onAcc} />
+                <Text style={[s.allergyAddBtnText, { color: onAcc }]}>Add</Text>
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, color: txtSec, marginTop: 6 }}>Only dishes the store has marked with that allergen are hidden.</Text>
+            <View style={s.hintRow}>
+              <Ionicons name="information-circle-outline" size={14} color={txtSec} />
+              <Text style={[s.hintText, { color: txtSec }]}>Only dishes the store has marked with that allergen are hidden.</Text>
+            </View>
           </View>
         </StaggeredSection>
 
         {/* Notifications */}
         <StaggeredSection delay={200} direction="up">
-          <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Notifications</Text>
+          {sectionTitle('Notifications', { text: 'Inbox', onPress: () => router.push('/notifications' as any), a11y: 'Open your notifications inbox' })}
           <TouchableOpacity
             style={[s.themeBtn, { backgroundColor: cardBg, borderColor: border }, lift]}
             onPress={() => handleEnablePush(false)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={pushOn ? 'Order updates are on for this phone' : 'Turn on order updates for this phone'}
           >
-            <View style={[s.notifIconOuter, { backgroundColor: isDark ? '#1C1B1F' : '#F3F4F6' }]}>
-              <Ionicons name="notifications-outline" size={17} color={goldColor} />
+            <View style={[s.notifIconOuter, { backgroundColor: d.soft }]}>
+              <Ionicons name={pushOn ? 'notifications' : 'notifications-outline'} size={18} color={goldColor} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.notifLabel, { color: txt }]}>Order updates on this phone</Text>
               <Text style={[s.notifDesc, { color: txtSec }]}>{pushOn ? 'On for this phone. Turn off in phone settings.' : 'Placed, accepted, out for delivery, delivered'}</Text>
             </View>
-            <View style={[s.pushBtn, { borderColor: goldColor }]}>
-              <Text style={[s.pushBtnText, { color: goldColor }]}>{pushOn ? 'On' : 'Turn on'}</Text>
+            <View style={[s.pushBtn, { borderColor: goldColor, backgroundColor: pushOn ? goldColor : 'transparent' }]}>
+              {pushOn ? <Ionicons name="checkmark" size={12} color={onAcc} /> : null}
+              <Text style={[s.pushBtnText, { color: pushOn ? onAcc : goldColor }]}>{pushOn ? 'On' : 'Turn on'}</Text>
             </View>
           </TouchableOpacity>
           {/* Push categories: what this phone is notified about */}
           <View style={[s.prefCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
+            {!pushOn ? (
+              <View style={[s.prefOffNote, { backgroundColor: d.soft }]}>
+                <Ionicons name="information-circle-outline" size={14} color={goldColor} />
+                <Text style={[s.notifDesc, { color: txt, marginTop: 0, flex: 1 }]}>Turn on order updates above so these reach this phone.</Text>
+              </View>
+            ) : null}
             {PUSH_CATEGORY_ROWS.map((row, i) => (
-              <View key={row.key} style={[s.prefRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border }]}>
-                <View style={{ flex: 1 }}>
+              <View key={row.key} style={[s.prefRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: hair }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[s.notifLabel, { color: txt }]}>{row.label}</Text>
                   <Text style={[s.notifDesc, { color: txtSec }]}>{row.desc}</Text>
                 </View>
@@ -1103,45 +1242,51 @@ export default function ProfileScreen() {
                 />
               </View>
             ))}
-            <Text style={[s.notifDesc, { color: txtSec, paddingTop: 10 }]}>Chats, calls, wallet and support replies always come through.</Text>
+            <View style={[s.prefFooter, { borderTopColor: hair }]}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={txtSec} />
+              <Text style={[s.notifDesc, { color: txtSec, marginTop: 0, flex: 1 }]}>Chats, calls, wallet and support replies always come through.</Text>
+            </View>
           </View>
         </StaggeredSection>
 
         {/* Your badges */}
         <StaggeredSection delay={220} direction="up">
-          <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Your badges</Text>
+          {sectionTitle('Your badges', { text: 'Rewards', onPress: () => router.push('/rewards'), a11y: 'Open rewards' })}
           <View style={[s.achievementsCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
             {Array.isArray(user?.badges) && user.badges.length > 0 ? (
               <View style={s.badgeGrid}>
                 {user.badges.map((badgeName: string) => {
                   const v = badgeVisual(String(badgeName));
                   return (
-                    <View key={badgeName} style={[s.badgeCard, { borderColor: v.color }]}>
+                    <View
+                      key={badgeName}
+                      style={[s.badgeCard, { borderColor: v.color, backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : `${v.color}12` }]}
+                      accessible
+                      accessibilityLabel={`${badgeName} badge: ${v.desc}`}
+                    >
                       <Text style={s.badgeEmoji}>{v.emoji}</Text>
-                      <Text style={[s.badgeTitle, { color: txt }]}>{badgeName}</Text>
-                      <Text style={s.badgeDesc}>{v.desc}</Text>
+                      <Text style={[s.badgeTitle, { color: txt }]} numberOfLines={2}>{badgeName}</Text>
+                      <Text style={[s.badgeDesc, { color: txtSec }]} numberOfLines={2}>{v.desc}</Text>
                     </View>
                   );
                 })}
               </View>
             ) : (
               <View style={s.emptyAchievements}>
-                <Text style={[s.emptyAchievementsText, { color: txtSec }]}>No badges yet</Text>
-                <View style={s.grayEmojis}>
-                  <Text style={s.grayEmoji}>🥉</Text>
-                  <Text style={s.grayEmoji}>🦉</Text>
-                  <Text style={s.grayEmoji}>🔥</Text>
+                <View style={[s.emptyIconWell, { backgroundColor: d.soft }]}>
+                  <Ionicons name="ribbon-outline" size={26} color={goldColor} />
                 </View>
-                <Text style={s.graySubText}>Your first order badge unlocks at 5 delivered orders</Text>
+                <Text style={[s.emptyAchievementsText, { color: txt }]}>No badges yet</Text>
+                <Text style={[s.graySubText, { color: txtSec }]}>Your first order badge unlocks at 5 delivered orders</Text>
               </View>
             )}
 
-            <View style={s.achievementsFooter}>
+            <View style={[s.achievementsFooter, { borderColor: hair }]}>
               <View style={s.footerLeft}>
                 <Text style={[s.footerLabel, { color: txtSec }]}>ZenWe Points</Text>
-                <Text style={[s.footerVal, { color: rewardGold }]}>{formatCount(user?.zenPoints)} ZenWe Points</Text>
+                <Text style={[s.footerVal, { color: rewardGold }]}>{formatCount(user?.zenPoints)} points</Text>
               </View>
-              <View style={s.verticalDivider} />
+              <View style={[s.verticalDivider, { backgroundColor: hair }]} />
               <View style={s.footerRight}>
                 <Text style={[s.footerLabel, { color: txtSec }]}>Next order badge</Text>
                 <Text style={[s.footerVal, { color: txt }]}>
@@ -1159,12 +1304,11 @@ export default function ProfileScreen() {
             const done = spinProg ? Math.min(per - 1, Math.max(0, spinProg.progress)) : 0;
             const ready = spinProg?.spinsAvailable || 0;
             return (
-              <TouchableOpacity
-                style={[s.spinCard, { backgroundColor: cardBg, borderColor: border }, lift]}
+              <PressScale
+                style={[s.spinCard, { backgroundColor: cardBg, borderColor: ready > 0 ? goldColor : border }, lift]}
                 onPress={() => router.push('/deals' as any)}
-                activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={`Spin and deals. ${ready > 0 ? `${ready} spin${ready === 1 ? '' : 's'} ready.` : ''} ${done} of ${per} orders to your next spin.`}
+                accessibilityLabel={['Spin and deals.', ready > 0 ? `${ready} spin${ready === 1 ? '' : 's'} ready.` : '', spinProg ? `${done} of ${per} orders to your next spin.` : ''].filter(Boolean).join(' ')}
               >
                 <View style={s.spinCardRow}>
                   <View style={[s.spinIcon, { backgroundColor: d.soft }]}>
@@ -1192,33 +1336,49 @@ export default function ProfileScreen() {
                 <Text style={[s.spinProgText, { color: txtSec }]}>
                   {spinProg ? `${done} of ${per} orders to your next spin` : `Every ${per} delivered orders earn a free spin`}
                 </Text>
-              </TouchableOpacity>
+              </PressScale>
             );
           })() : null}
-          <View style={s.sectionHeader}>
-            <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Your coupons</Text>
-            {dealsOn ? (
-              <TouchableOpacity onPress={() => router.push('/deals/spin' as any)}>
-                <Text style={[s.sectionAddBtn, { color: goldColor }]}>Spin the wheel</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          {sectionTitle(
+            coupons.length > 0 ? `Your coupons · ${coupons.length}` : 'Your coupons',
+            dealsOn ? { text: 'Spin the wheel', onPress: () => router.push('/deals/spin' as any) } : undefined,
+          )}
           {coupons.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.couponsScroll}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.couponsScroll} contentContainerStyle={{ paddingRight: 16 }}>
               {coupons.map((cpn) => {
                 const label = cpn.label || (cpn.type === 'FREEDEL' ? 'Free delivery' : 'Discount');
+                const soon = typeof cpn.expiresInDays === 'number' && cpn.expiresInDays <= 1;
                 const expires = typeof cpn.expiresInDays === 'number'
                   ? (cpn.expiresInDays <= 0 ? 'Expires today' : `Expires in ${cpn.expiresInDays} day${cpn.expiresInDays === 1 ? '' : 's'}`)
                   : 'No expiry';
                 return (
-                  <View key={cpn.id || cpn.code} style={[s.couponCard, { backgroundColor: isDark ? '#1C1917' : '#FFFDF5', borderColor: goldColor }]}>
-                    <Text style={[s.couponType, { color: goldColor }]}>{cpn.type === 'FREEDEL' ? 'Delivery' : 'Discount'}</Text>
-                    <Text style={[s.couponHeader, { color: txt }]}>{String(label)}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: txtSec, marginBottom: 6 }}>{expires}</Text>
-                    <View style={s.couponCodeRow}>
-                      <Text style={[s.couponCodeText, { color: goldColor }]}>{cpn.code}</Text>
-                      <TouchableOpacity onPress={() => copyText(cpn.code, 'Coupon copied', `Use ${cpn.code} at checkout.`)} style={s.couponCopyBtn}>
-                        <Text style={s.couponCopyBtnText}>Copy</Text>
+                  // ZenWe coupon ticket: side notches in the page colour and a dashed tear line above the code.
+                  <View key={cpn.id || cpn.code} style={[s.couponCard, { backgroundColor: cardBg, borderColor: goldColor }]}>
+                    <View style={[s.couponNotch, s.couponNotchL, { backgroundColor: bg, borderColor: goldColor }]} />
+                    <View style={[s.couponNotch, s.couponNotchR, { backgroundColor: bg, borderColor: goldColor }]} />
+                    <View style={s.couponTopRow}>
+                      <View style={[s.couponTypePill, { backgroundColor: d.soft }]}>
+                        <Ionicons name={cpn.type === 'FREEDEL' ? 'bicycle-outline' : 'pricetag-outline'} size={11} color={goldColor} />
+                        <Text style={[s.couponType, { color: goldColor }]}>{cpn.type === 'FREEDEL' ? 'Delivery' : 'Discount'}</Text>
+                      </View>
+                    </View>
+                    <Text style={[s.couponHeader, { color: txt }]} numberOfLines={2}>{String(label)}</Text>
+                    <View style={s.couponExpiryRow}>
+                      <Ionicons name="time-outline" size={12} color={soon ? allergyInk : txtSec} />
+                      <Text style={[s.couponExpiry, { color: soon ? allergyInk : txtSec }]}>{expires}</Text>
+                    </View>
+                    <View style={[s.couponTear, { borderColor: goldColor }]} />
+                    <View style={[s.couponCodeRow, { backgroundColor: d.soft }]}>
+                      <Text style={[s.couponCodeText, { color: goldColor }]} numberOfLines={1}>{cpn.code}</Text>
+                      <TouchableOpacity
+                        onPress={() => copyText(cpn.code, 'Coupon copied', `Use ${cpn.code} at checkout.`)}
+                        style={[s.couponCopyBtn, { backgroundColor: goldColor }]}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Copy coupon code ${cpn.code}`}
+                      >
+                        <Ionicons name="copy-outline" size={12} color={onAcc} />
+                        <Text style={[s.couponCopyBtnText, { color: onAcc }]}>Copy</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1227,15 +1387,18 @@ export default function ProfileScreen() {
             </ScrollView>
           ) : (
             <View style={[s.emptyCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-              <Ionicons name="ticket-outline" size={24} color={goldColor} style={{ marginBottom: 8 }} />
-              <Text style={[s.emptyText, { color: txtSec }]}>No coupons yet</Text>
-              <Text style={[s.emptySubText, { color: txtSec, marginBottom: 12 }]}>Spin the wheel to win coupons</Text>
-              <TouchableOpacity
-                style={{ backgroundColor: goldColor, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }}
+              <View style={[s.emptyIconWell, { backgroundColor: d.soft }]}>
+                <Ionicons name="ticket-outline" size={24} color={goldColor} />
+              </View>
+              <Text style={[s.emptyText, { color: txt }]}>No coupons yet</Text>
+              <Text style={[s.emptySubText, { color: txtSec, marginBottom: 14 }]}>{dealsOn ? 'Spin the wheel to win coupons' : 'Coupons you win show up here'}</Text>
+              <PressScale
+                style={[s.pillBtn, { backgroundColor: goldColor }]}
                 onPress={() => router.push((dealsOn ? '/deals/spin' : '/rewards') as any)}
+                accessibilityRole="button"
               >
-                <Text style={{ color: isDark ? '#000' : '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.2 }}>Spin the wheel</Text>
-              </TouchableOpacity>
+                <Text style={[s.pillBtnText, { color: onAcc }]}>{dealsOn ? 'Spin the wheel' : 'Open rewards'}</Text>
+              </PressScale>
             </View>
           )}
         </StaggeredSection>
@@ -1243,37 +1406,42 @@ export default function ProfileScreen() {
         {/* Invite friends (real referral code from the account) */}
         {referralCode ? (
           <StaggeredSection delay={260} direction="up">
-            <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Invite friends</Text>
-            <View style={[s.buddyLinkCard, { backgroundColor: isDark ? 'rgba(249, 196, 64, 0.06)' : 'rgba(249, 196, 64, 0.08)', borderColor: isDark ? 'rgba(249, 196, 64, 0.18)' : 'rgba(249, 196, 64, 0.25)' }]}>
+            {sectionTitle('Invite friends')}
+            <View style={[s.buddyLinkCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
               <View style={s.buddyLinkHeader}>
-                <View style={s.buddyLinkIconCircle}>
-                  <Ionicons name="link-outline" size={22} color={goldColor} />
+                <View style={[s.buddyLinkIconCircle, { backgroundColor: d.soft }]}>
+                  <Ionicons name="people-outline" size={22} color={goldColor} />
                 </View>
                 <View style={s.buddyLinkHeaderText}>
-                  <Text style={[s.buddyLinkTitle, { color: isDark ? '#FFF' : '#111' }]}>Invite friends to ZenWe</Text>
+                  <Text style={[s.buddyLinkTitle, { color: txt }]}>Invite friends to ZenWe</Text>
                   <Text style={[s.buddyLinkSubtitle, { color: txtSec }]}>
-                    When a friend signs up with your code, you both get <Text style={{ color: goldColor, fontWeight: '700' }}>50 ZenWe Points</Text>
+                    When a friend signs up with your code, you both get <Text style={{ color: goldColor, fontWeight: '800' }}>50 ZenWe Points</Text>
                   </Text>
                 </View>
               </View>
 
-              <View style={[s.buddyCodeRow, { backgroundColor: isDark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.04)', borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }]}>
-                <View>
+              <View style={[s.buddyCodeRow, { backgroundColor: d.soft, borderColor: goldColor }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[s.buddyCodeLabel, { color: txtSec }]}>Your code</Text>
-                  <Text style={[s.buddyCodeValue, { color: goldColor }]}>{referralCode}</Text>
+                  <Text style={[s.buddyCodeValue, { color: goldColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} selectable>{referralCode}</Text>
                 </View>
                 <TouchableOpacity
-                  style={[s.buddyCopyChip, { backgroundColor: isDark ? 'rgba(249,196,64,0.15)' : 'rgba(249,196,64,0.18)' }]}
+                  style={[s.buddyCopyChip, { backgroundColor: cardBg, borderColor: goldColor }]}
                   onPress={() => copyText(referralCode, 'Referral code copied')}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Copy referral code ${referralCode}`}
                 >
+                  <Ionicons name="copy-outline" size={13} color={goldColor} />
                   <Text style={[s.buddyCopyChipText, { color: goldColor }]}>Copy</Text>
                 </TouchableOpacity>
               </View>
 
-              <TouchableOpacity
+              <PressScale
                 style={s.buddyShareBtn}
-                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Share my referral code"
+                haptic
                 onPress={async () => {
                   const name = user?.name?.split(' ')[0] || 'Your friend';
                   try {
@@ -1286,11 +1454,12 @@ export default function ProfileScreen() {
                   }
                 }}
               >
-                <LinearGradient colors={['#F9C440', '#E8A317']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.buddyShareBtnGrad}>
-                  <Ionicons name="share-outline" size={18} color="#000" />
-                  <Text style={s.buddyShareBtnText}>Share my code</Text>
+                {/* Diet accent, not yellow: white text on #F9C440 was hard to read */}
+                <LinearGradient colors={[goldColor, mixHex(goldColor, '#000000', isDark ? 0.3 : 0.18)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.buddyShareBtnGrad}>
+                  <Ionicons name="share-social-outline" size={18} color={onAcc} />
+                  <Text style={[s.buddyShareBtnText, { color: onAcc }]}>Share my code</Text>
                 </LinearGradient>
-              </TouchableOpacity>
+              </PressScale>
             </View>
           </StaggeredSection>
         ) : null}
@@ -1304,11 +1473,11 @@ export default function ProfileScreen() {
               <Text style={[s.giftLabel, { color: txtSec }]}>GIFT WALLET MONEY TO A FRIEND (ELITE PERK)</Text>
               <TextInput
                 value={giftPhone}
-                onChangeText={(t) => setGiftPhone(t.replace(/\D/g, '').slice(0, 10))}
+                onChangeText={(t) => setGiftPhone(tenDigitMobile(t))}
                 placeholder="Friend's 10-digit mobile number"
                 placeholderTextColor={isDark ? '#666' : '#999'}
                 keyboardType="number-pad"
-                maxLength={10}
+                maxLength={MOBILE_INPUT_MAX}
                 editable={!sendingGift}
                 style={[s.giftInput, { color: txt, borderColor: border }]}
               />
@@ -1332,57 +1501,75 @@ export default function ProfileScreen() {
 
         {/* Spending dashboard */}
         <StaggeredSection delay={300} direction="up">
-          <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Your spending</Text>
+          {sectionTitle('Your spending')}
           {statsState === 'loading' && !spendStats ? (
-            <View style={[s.emptyCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-              <ActivityIndicator color={goldColor} />
+            <View style={{ marginHorizontal: 16, marginBottom: 20 }} accessibilityLabel="Loading your spending">
+              <SkeletonList count={2} height={84} hint={false} />
             </View>
           ) : statsState === 'error' && !spendStats ? (
             <View style={[s.emptyCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-              <Ionicons name="cloud-offline-outline" size={22} color={txtSec} style={{ marginBottom: 6 }} />
-              <Text style={[s.emptyText, { color: txtSec }]}>Couldn't load your spending</Text>
-              <TouchableOpacity
-                style={{ marginTop: 10, backgroundColor: goldColor, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }}
+              <View style={[s.emptyIconWell, { backgroundColor: d.soft }]}>
+                <Ionicons name="cloud-offline-outline" size={22} color={goldColor} />
+              </View>
+              <Text style={[s.emptyText, { color: txt }]}>Couldn't load your spending</Text>
+              <Text style={[s.emptySubText, { color: txtSec }]}>Check your connection, then try again.</Text>
+              <PressScale
+                style={[s.pillBtn, { backgroundColor: goldColor, marginTop: 14 }]}
                 onPress={() => { setStatsState('loading'); fetchData('focus'); }}
+                accessibilityRole="button"
               >
-                <Text style={{ color: isDark ? '#000' : '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.2 }}>Try again</Text>
-              </TouchableOpacity>
+                <Ionicons name="refresh" size={14} color={onAcc} />
+                <Text style={[s.pillBtnText, { color: onAcc }]}>Try again</Text>
+              </PressScale>
             </View>
           ) : !hasSpend ? (
             <View style={[s.emptyCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-              <Ionicons name="receipt-outline" size={22} color={txtSec} style={{ marginBottom: 6 }} />
-              <Text style={[s.emptyText, { color: txtSec }]}>Your spending shows up here after your first order</Text>
-              <TouchableOpacity
-                style={{ marginTop: 10, backgroundColor: goldColor, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }}
+              <View style={[s.emptyIconWell, { backgroundColor: d.soft }]}>
+                <Ionicons name="receipt-outline" size={22} color={goldColor} />
+              </View>
+              <Text style={[s.emptyText, { color: txt, textAlign: 'center' }]}>Your spending shows up here after your first order</Text>
+              <PressScale
+                style={[s.pillBtn, { backgroundColor: goldColor, marginTop: 14 }]}
                 onPress={() => router.push('/(tabs)' as any)}
+                accessibilityRole="button"
+                accessibilityLabel="Order now from places delivering to campus"
               >
-                <Text style={{ color: isDark ? '#000' : '#FFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.2 }}>Order now</Text>
-              </TouchableOpacity>
+                <Text style={[s.pillBtnText, { color: onAcc }]}>Order now</Text>
+              </PressScale>
             </View>
           ) : (
             <View style={s.spendingWrapper}>
               {monthlySpend.length > 0 && (
                 <View style={[s.chartCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-                  <Text style={[s.chartTitle, { color: txtSec }]}>Last 6 months</Text>
+                  <View style={s.chartHead}>
+                    <Text style={[s.chartTitle, { color: txtSec, marginBottom: 0 }]}>Last 6 months</Text>
+                    {sixMonthTotal > 0 ? <Text style={[s.chartTotal, { color: txt }]}>{formatINR(sixMonthTotal, { paise: 'never' })}</Text> : null}
+                  </View>
                   <View style={s.chartRow}>
                     {(() => {
                       const max = Math.max(...monthlySpend.map((m: any) => Number(m.total) || 0), 1);
                       return monthlySpend.map((m: any, i: number) => {
                         const total = Number(m.total) || 0;
-                        const barHeight = Math.max(8, (total / max) * 70);
+                        const barHeight = Math.max(6, (total / max) * 64);
+                        const current = i === monthlySpend.length - 1;
+                        const month = String(m.month || '').split(' ')[0];
                         return (
-                          <View key={`${m.month}-${i}`} style={s.chartBarContainer}>
+                          <View key={`${m.month}-${i}`} style={s.chartBarContainer} accessible accessibilityLabel={`${month}: ${formatINR(total, { paise: 'never' })}`}>
+                            {total > 0 ? (
+                              <Text style={[s.chartBarTotal, { color: current ? goldColor : txtSec }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                {formatINR(total, { paise: 'never' })}
+                              </Text>
+                            ) : null}
                             <View
                               style={[
                                 s.chartBar,
                                 {
                                   height: barHeight,
-                                  backgroundColor: i === monthlySpend.length - 1 ? goldColor : (isDark ? 'rgba(255,255,255,0.12)' : '#E5E7EB'),
+                                  backgroundColor: current ? goldColor : d.track,
                                 },
                               ]}
                             />
-                            <Text style={[s.chartBarMonth, { color: txtSec }]}>{String(m.month || '').split(' ')[0]}</Text>
-                            {total > 0 ? <Text style={[s.chartBarTotal, { color: txt }]}>{formatINR(total, { paise: 'never' })}</Text> : null}
+                            <Text style={[s.chartBarMonth, { color: current ? txt : txtSec }]}>{month}</Text>
                           </View>
                         );
                       });
@@ -1393,17 +1580,19 @@ export default function ProfileScreen() {
 
               {topItems.length > 0 && (
                 <View style={[s.topItemsCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-                  <Text style={[s.chartTitle, { color: txtSec }]}>Most ordered</Text>
+                  <Text style={[s.chartTitle, { color: txtSec, marginBottom: 4 }]}>Most ordered</Text>
                   {topItems.map((item: any, i: number) => (
-                    <View key={`${item.name}-${i}`} style={s.topItemRow}>
+                    <View key={`${item.name}-${i}`} style={[s.topItemRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: hair }]}>
                       <View style={s.topItemLeft}>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: goldColor, minWidth: 16, textAlign: 'center' }}>{i + 1}</Text>
+                        <View style={[s.rankWell, { backgroundColor: i === 0 ? goldColor : d.soft }]}>
+                          <Text style={[s.rankText, { color: i === 0 ? onAcc : goldColor }]}>{i + 1}</Text>
+                        </View>
                         <View style={{ marginLeft: 10, flexShrink: 1 }}>
                           <Text style={[s.topItemName, { color: txt }]} numberOfLines={1}>{item.name}</Text>
                           <Text style={[s.topItemCount, { color: txtSec }]}>Ordered {plural(item.count, 'time')}</Text>
                         </View>
                       </View>
-                      <Text style={[s.topItemSpend, { color: goldColor }]}>{formatINR(item.spend)}</Text>
+                      <Text style={[s.topItemSpend, { color: txt }]}>{formatINR(item.spend)}</Text>
                     </View>
                   ))}
                 </View>
@@ -1411,13 +1600,16 @@ export default function ProfileScreen() {
 
               <View style={s.statsGridRow}>
                 {[
-                  { label: 'Avg order', value: formatINR(spendStats?.avgOrderValue), icon: 'cube-outline' },
+                  // Tiles without real data are left out (no "—" placeholders).
+                  Number.isFinite(avgOrder) && avgOrder > 0 ? { label: 'Avg order', value: formatINR(avgOrder), icon: 'cube-outline' } : null,
                   { label: 'Delivered', value: formatCount(completedOrders), icon: 'receipt-outline' },
                   { label: 'Streak', value: plural(streak, 'day'), icon: 'flame-outline' },
-                  { label: 'Favourite', value: favRestaurant, icon: 'heart-outline' },
-                ].map((stat) => (
-                  <View key={stat.label} style={[s.smallStatCard, { backgroundColor: cardBg, borderColor: border }, lift]}>
-                    <Ionicons name={stat.icon as any} size={18} color={goldColor} style={{ marginBottom: 4 }} />
+                  favRestaurant !== '—' ? { label: 'Favourite', value: favRestaurant, icon: 'heart-outline' } : null,
+                ].filter((x): x is { label: string; value: string; icon: string } => !!x).map((stat) => (
+                  <View key={stat.label} style={[s.smallStatCard, { backgroundColor: cardBg, borderColor: border }, lift]} accessible accessibilityLabel={`${stat.label}: ${stat.value}`}>
+                    <View style={[s.statIconWell, { backgroundColor: d.soft }]}>
+                      <Ionicons name={stat.icon as any} size={16} color={goldColor} />
+                    </View>
                     <Text style={[s.smallStatVal, { color: txt }]} numberOfLines={1}>
                       {stat.value}
                     </Text>
@@ -1431,25 +1623,27 @@ export default function ProfileScreen() {
 
         {/* Help, support and about */}
         <StaggeredSection delay={320} direction="up">
-          <Text style={[s.sectionTitleText, { color: isDark ? goldColor : '#111', borderLeftColor: goldColor }]}>Help & support</Text>
+          {sectionTitle('Help & support')}
           <View style={s.supportGrid}>
-            <TouchableOpacity style={[s.supportBtn, { backgroundColor: cardBg, borderColor: border }, lift]} onPress={() => router.push('/support' as any)}>
-              <Ionicons name="help-buoy-outline" size={20} color={goldColor} />
-              <Text style={[s.supportBtnTitle, { color: goldColor }]}>Support tickets</Text>
-              <Text style={[s.supportBtnDesc, { color: txtSec }]}>Report an issue & track it</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[s.supportBtn, { backgroundColor: cardBg, borderColor: border }, lift]} onPress={() => router.push('/help' as any)} accessibilityRole="button" accessibilityLabel="Help and FAQ">
-              <Ionicons name="help-circle-outline" size={20} color={goldColor} />
-              <Text style={[s.supportBtnTitle, { color: txt }]}>Help and FAQ</Text>
-              <Text style={[s.supportBtnDesc, { color: txtSec }]}>Hours, payments, refunds</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[s.supportBtn, { backgroundColor: cardBg, borderColor: border }, lift]} onPress={() => router.push('/about' as any)}>
-              <Ionicons name="information-circle-outline" size={20} color={goldColor} />
-              <Text style={[s.supportBtnTitle, { color: txt }]}>About ZenWe</Text>
-              <Text style={[s.supportBtnDesc, { color: txtSec }]}>Version & info</Text>
-            </TouchableOpacity>
+            {([
+              { icon: 'help-buoy-outline', title: 'Support tickets', desc: 'Report an issue & track it', href: '/support', a11y: 'Support tickets: report an issue and track it' },
+              { icon: 'help-circle-outline', title: 'Help and FAQ', desc: 'Hours, payments, refunds', href: '/help', a11y: 'Help and FAQ' },
+              { icon: 'information-circle-outline', title: 'About ZenWe', desc: 'Version & info', href: '/about', a11y: 'About ZenWe: version and info' },
+            ] as const).map((t) => (
+              <PressScale
+                key={t.href}
+                style={[s.supportBtn, { backgroundColor: cardBg, borderColor: border }, lift]}
+                onPress={() => router.push(t.href as any)}
+                accessibilityRole="button"
+                accessibilityLabel={t.a11y}
+              >
+                <View style={[s.supportIconWell, { backgroundColor: d.soft }]}>
+                  <Ionicons name={t.icon} size={19} color={goldColor} />
+                </View>
+                <Text style={[s.supportBtnTitle, { color: txt }]} numberOfLines={2}>{t.title}</Text>
+                <Text style={[s.supportBtnDesc, { color: txtSec }]} numberOfLines={2}>{t.desc}</Text>
+              </PressScale>
+            ))}
           </View>
         </StaggeredSection>
 
@@ -1494,7 +1688,7 @@ export default function ProfileScreen() {
               <Ionicons name="close" size={22} color={d.dk} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={[s.formTitle, { color: d.dk }]}>Edit profile</Text>
+              <Text style={[s.formTitle, { color: d.dk }]} accessibilityRole="header">Edit profile</Text>
               <Text style={[s.formSub, { color: d.dk }]}>Fields marked * are needed for delivery</Text>
             </View>
           </View>
@@ -1515,29 +1709,52 @@ export default function ProfileScreen() {
 
               {/* Avatar preview */}
               <View style={{ alignItems: 'center', marginVertical: 12 }}>
-                <View style={{ width: 80, height: 80, borderRadius: 40, overflow: 'hidden', borderWidth: 2.5, borderColor: goldColor, backgroundColor: isDark ? '#1C1917' : '#F1F5F9', alignItems: 'center', justifyContent: 'center' }}>
-                  <Avatar
-                    uri={editProfileImage}
-                    style={{ width: '100%', height: '100%' }}
-                    fallback={<Text style={{ fontSize: 24, fontWeight: '700', color: goldColor }}>{initials}</Text>}
-                  />
-                </View>
+                <TouchableOpacity
+                  onPress={handleUploadLocalImage}
+                  disabled={uploadingImage || savingProfile}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change profile photo"
+                >
+                  <View style={[s.editAvatar, { borderColor: goldColor, backgroundColor: isDark ? '#1C1917' : d.soft }]}>
+                    <Avatar
+                      uri={editProfileImage}
+                      style={{ width: '100%', height: '100%' }}
+                      fallback={<Text style={{ fontSize: 28, fontWeight: '800', color: goldColor }}>{initials}</Text>}
+                    />
+                  </View>
+                  <View style={[s.editAvatarBadge, { backgroundColor: goldColor, borderColor: isDark ? colors.card : '#FFFFFF' }]}>
+                    {uploadingImage ? <ActivityIndicator size="small" color={onAcc} /> : <Ionicons name="camera" size={14} color={onAcc} />}
+                  </View>
+                </TouchableOpacity>
                 {editProfileImage ? (
-                  <TouchableOpacity onPress={() => setEditProfileImage(null)} style={{ marginTop: 6, padding: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#EF4444', letterSpacing: 0.2 }}>Remove photo</Text>
+                  <TouchableOpacity
+                    onPress={() => setEditProfileImage(null)}
+                    style={s.removePhotoBtn}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                  >
+                    <Ionicons name="trash-outline" size={13} color={allergyInk} />
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: allergyInk }}>Remove photo</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
 
               <TouchableOpacity
-                style={[s.localUploadBtn, !isDark && { backgroundColor: d.soft, borderColor: d.acc }]}
+                style={[s.localUploadBtn, { backgroundColor: d.soft, borderColor: goldColor }, (uploadingImage || savingProfile) && { opacity: 0.6 }]}
                 onPress={handleUploadLocalImage}
                 disabled={uploadingImage || savingProfile}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: uploadingImage || savingProfile, busy: uploadingImage }}
               >
                 {uploadingImage ? (
                   <ActivityIndicator size="small" color={goldColor} />
                 ) : (
-                  <Text style={[s.localUploadBtnText, !isDark && { color: d.acc }]}>{isDataUriImage ? 'Choose a different photo' : 'Choose from gallery'}</Text>
+                  <>
+                    <Ionicons name="images-outline" size={16} color={goldColor} />
+                    <Text style={[s.localUploadBtnText, { color: goldColor }]}>{isDataUriImage ? 'Choose a different photo' : 'Choose from gallery'}</Text>
+                  </>
                 )}
               </TouchableOpacity>
 
@@ -1590,13 +1807,13 @@ export default function ProfileScreen() {
               <TextInput
                 value={editPhone}
                 onChangeText={(t) => {
-                  setEditPhone(t.replace(/\D/g, '').slice(0, 10));
+                  setEditPhone(tenDigitMobile(t));
                   if (otpSent) { setOtpSent(false); setOtpCode(''); }
                 }}
                 placeholder="10-digit mobile number"
                 placeholderTextColor={txtSec}
                 keyboardType="number-pad"
-                maxLength={10}
+                maxLength={MOBILE_INPUT_MAX}
                 textContentType="telephoneNumber"
                 onFocus={() => setFocusField('phone')}
                 onBlur={() => { setFocusField(null); touch('phone'); }}
@@ -1614,6 +1831,7 @@ export default function ProfileScreen() {
                         value={otpCode}
                         onChangeText={(t) => setOtpCode(t.replace(/\D/g, '').slice(0, 6))}
                         placeholder="6-digit OTP"
+                        accessibilityLabel="OTP sent to your new number"
                         placeholderTextColor={txtSec}
                         keyboardType="number-pad"
                         maxLength={6}
@@ -1621,7 +1839,7 @@ export default function ProfileScreen() {
                         autoComplete="sms-otp"
                         style={[s.modalInput, { color: txt, backgroundColor: inputBg, borderColor: goldColor, letterSpacing: 6, textAlign: 'center' }]}
                       />
-                      <TouchableOpacity onPress={sendPhoneOtp} disabled={sendingOtp || resendIn > 0} style={{ alignSelf: 'flex-end', padding: 4 }}>
+                      <TouchableOpacity onPress={sendPhoneOtp} disabled={sendingOtp || resendIn > 0} style={{ alignSelf: 'flex-end', padding: 6 }} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button">
                         <Text style={{ fontSize: 12, fontWeight: '600', color: resendIn > 0 ? txtSec : goldColor }}>
                           {sendingOtp ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend OTP'}
                         </Text>
@@ -1646,6 +1864,7 @@ export default function ProfileScreen() {
                 placeholder="you@example.com"
                 placeholderTextColor={txtSec}
                 keyboardType="email-address"
+                autoComplete="email"
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={100}
@@ -1666,6 +1885,7 @@ export default function ProfileScreen() {
                         value={emailCode}
                         onChangeText={(t) => setEmailCode(t.replace(/\D/g, '').slice(0, 6))}
                         placeholder="6-digit code"
+                        accessibilityLabel="Code sent to your new email"
                         placeholderTextColor={txtSec}
                         keyboardType="number-pad"
                         maxLength={6}
@@ -1673,7 +1893,7 @@ export default function ProfileScreen() {
                         autoComplete="one-time-code"
                         style={[s.modalInput, { color: txt, backgroundColor: inputBg, borderColor: goldColor, letterSpacing: 6, textAlign: 'center' }]}
                       />
-                      <TouchableOpacity onPress={sendEmailCode} disabled={sendingEmailCode || emailResendIn > 0} style={{ alignSelf: 'flex-end', padding: 4 }}>
+                      <TouchableOpacity onPress={sendEmailCode} disabled={sendingEmailCode || emailResendIn > 0} style={{ alignSelf: 'flex-end', padding: 6 }} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button">
                         <Text style={{ fontSize: 12, fontWeight: '600', color: emailResendIn > 0 ? txtSec : goldColor }}>
                           {sendingEmailCode ? 'Sending…' : emailResendIn > 0 ? `Resend in ${emailResendIn}s` : 'Resend code'}
                         </Text>
@@ -1701,7 +1921,7 @@ export default function ProfileScreen() {
                 onBlur={() => setFocusField(null)}
                 style={fieldStyle('about', { height: 80, textAlignVertical: 'top', paddingTop: 10 })}
               />
-              <Text style={{ fontSize: 12, color: txtSec, textAlign: 'right', marginTop: -4, marginBottom: 6 }}>{editAbout.length}/{BIO_MAX}</Text>
+              <Text style={{ fontSize: 12, fontWeight: editAbout.length >= BIO_MAX - 10 ? '700' : '500', color: editAbout.length >= BIO_MAX - 10 ? allergyInk : txtSec, textAlign: 'right', marginTop: -4, marginBottom: 6, fontVariant: ['tabular-nums'] }} accessibilityLabel={`${BIO_MAX - editAbout.length} characters left`}>{editAbout.length}/{BIO_MAX}</Text>
 
               {/* Where you live (10 Nov 2026): block chips, then Block + Room side by side, then the other address and City */}
               </View>
@@ -1722,9 +1942,11 @@ export default function ProfileScreen() {
                         onPress={() => setEditHostelBlock(on ? '' : block)}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: on ? goldColor : border, backgroundColor: on ? goldColor : inputBg }}
+                        accessibilityLabel={`Hostel block ${block}`}
+                        style={[s.blockChip, { borderColor: on ? goldColor : inputBorder, backgroundColor: on ? goldColor : inputBg }]}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: on ? (isDark ? '#000' : '#FFF') : txt }}>{block}</Text>
+                        {on ? <Ionicons name="checkmark" size={12} color={onAcc} /> : null}
+                        <Text style={{ fontSize: 12.5, fontWeight: on ? '800' : '600', color: on ? onAcc : txt }}>{block}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -1788,7 +2010,7 @@ export default function ProfileScreen() {
                 {errText('address')}
 
                 {showSuggestions && suggestions.length > 0 && (
-                  <View style={[s.suggestionsBox, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: inputBorder }]}>
+                  <View style={[s.suggestionsBox, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor: inputBorder }, lift]}>
                     {suggestions.map((item, i) => {
                       const full = String(item.display_name || '');
                       const head = String(item.name || full.split(',')[0] || '').trim();
@@ -1830,13 +2052,16 @@ export default function ProfileScreen() {
               />
               {errText('city')}
               {campusCity && !editCity.trim() ? (
-                <TouchableOpacity onPress={() => setEditCity(campusCity)} style={[s.useCityChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : d.soft }]} accessibilityRole="button">
+                <TouchableOpacity onPress={() => setEditCity(campusCity)} style={[s.useCityChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : d.soft }]} accessibilityRole="button" accessibilityLabel={`Use ${campusCity} as your city`}>
                   <Ionicons name="navigate-outline" size={13} color={goldColor} />
                   <Text style={{ fontSize: 12, fontWeight: '700', color: goldColor }}>Use {campusCity}</Text>
                 </TouchableOpacity>
               ) : null}
               {triedSave && Object.keys(fieldErrors).length ? (
-                <Text style={[s.fieldError, { alignSelf: 'center', marginTop: 10 }]}>Fix the fields marked in red to save.</Text>
+                <View style={[s.errorSummary, { backgroundColor: allergyTint }]} accessibilityLiveRegion="polite">
+                  <Ionicons name="alert-circle-outline" size={15} color={allergyInk} />
+                  <Text style={[s.fieldError, { color: allergyInk, marginTop: 0, marginBottom: 0, marginLeft: 0, flex: 1 }]}>Fix the fields marked in red to save.</Text>
+                </View>
               ) : null}
 
               </View>
@@ -1846,6 +2071,8 @@ export default function ProfileScreen() {
                   style={[s.modalCancelBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]}
                   onPress={closeEditor}
                   disabled={savingProfile}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel without saving"
                 >
                   <Text style={[s.modalCancelBtnText, { color: txt }]}>Cancel</Text>
                 </TouchableOpacity>
@@ -1853,11 +2080,17 @@ export default function ProfileScreen() {
                   style={[s.modalSaveBtn, { backgroundColor: goldColor }, (savingProfile || sendingOtp || sendingEmailCode) && { opacity: 0.7 }]}
                   onPress={handleUpdateProfile}
                   disabled={savingProfile || sendingOtp || sendingEmailCode}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: savingProfile || sendingOtp || sendingEmailCode, disabled: savingProfile || sendingOtp || sendingEmailCode }}
                 >
                   {savingProfile || sendingOtp || sendingEmailCode ? (
-                    <ActivityIndicator size="small" color={isDark ? '#000' : '#FFF'} />
+                    <ActivityIndicator size="small" color={onAcc} />
                   ) : (
-                    <Text style={s.modalSaveBtnText}>{phoneChanged && !otpSent ? 'Verify number' : emailChanged && !emailCodeSent ? 'Verify email' : 'Save'}</Text>
+                    <>
+                      <Ionicons name={(phoneChanged && !otpSent) || (emailChanged && !emailCodeSent) ? 'shield-checkmark-outline' : 'checkmark'} size={16} color={onAcc} />
+                      <Text style={[s.modalSaveBtnText, { color: onAcc }]}>{phoneChanged && !otpSent ? 'Verify number' : emailChanged && !emailCodeSent ? 'Verify email' : 'Save changes'}</Text>
+                    </>
                   )}
                 </TouchableOpacity>
               </View>
@@ -1936,25 +2169,40 @@ const s = StyleSheet.create({
   streakBadge: {
     position: 'absolute',
     bottom: -2,
-    right: -2,
-    paddingHorizontal: 8,
+    right: -4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    borderRadius: 999,
+    borderWidth: 2,
   },
   streakBadgeText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFF',
+    fontVariant: ['tabular-nums'],
+  },
+  avatarEditChip: {
+    position: 'absolute',
+    top: 0,
+    right: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerBadges: {
     alignItems: 'flex-end',
     gap: 8,
   },
   zenvyBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1977,9 +2225,12 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
   },
   streakCapsule: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
@@ -1990,10 +2241,11 @@ const s = StyleSheet.create({
     color: '#FFF',
   },
   name: {
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    marginBottom: 4,
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    lineHeight: 30,
+    marginBottom: 2,
     textAlign: 'left',
     alignSelf: 'flex-start',
   },
@@ -2001,58 +2253,63 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.3,
-    marginBottom: 16,
+    marginBottom: 14,
     alignSelf: 'flex-start',
   },
   barcodeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
     alignSelf: 'flex-start',
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  barcodeLines: {
-    flexDirection: 'row',
-    gap: 2,
-    height: 12,
-    opacity: 0.6,
-  },
-  barcodeLine: {
-    height: '100%',
+  barcodeCode: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   barcodeText: {
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontWeight: '600',
   },
   primaryAddressBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 16,
     borderWidth: 1,
     width: '100%',
-    gap: 8,
-    marginBottom: 16,
+    gap: 10,
+    marginBottom: 4,
   },
+  addrIconWell: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  addrKicker: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, marginBottom: 1 },
   primaryAddressText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  editAddrText: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '700',
   },
+  editPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
+  editAddrText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  infoBlock: { width: '100%', gap: 10, marginVertical: 12 },
+  infoTile: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 14, borderWidth: 1 },
+  infoLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 },
+  infoLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
+  infoValue: { fontSize: 13.5, lineHeight: 19 },
+  infoValueStrong: { fontSize: 13.5, fontWeight: '700' },
   telemetryContainer: {
     width: '100%',
     borderRadius: 20,
     borderWidth: 1,
     padding: 16,
-    marginTop: 8,
+    marginTop: 4,
   },
   telemetryGrid: {
     flexDirection: 'row',
@@ -2062,51 +2319,47 @@ const s = StyleSheet.create({
   telemetryItem: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 4,
   },
   telemetryBorder: {
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
   },
   telemetryLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#888',
     marginBottom: 4,
   },
   telemetryVal: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
+  historyLink: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+  historyLinkText: { fontSize: 12, fontWeight: '800' },
   progressContainer: {
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
   },
   progressLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
   },
   progressTitle: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: '#888',
   },
+  progressHint: { fontSize: 11.5, fontWeight: '600', marginTop: 6 },
   progressVal: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
-  progressBarBg: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  spinCard: { borderWidth: 1, borderRadius: 18, padding: 14, marginBottom: 18 },
+  spinCard: { borderWidth: 1, borderRadius: 20, padding: 16, marginHorizontal: 16, marginBottom: 8 },
   spinCardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   spinIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   spinTitle: { fontSize: 16, fontWeight: '800' },
@@ -2118,86 +2371,49 @@ const s = StyleSheet.create({
   spinProgText: { fontSize: 12, fontWeight: '700', marginTop: 6 },
   sectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: 10,
+    marginBottom: 10,
+    gap: 10,
   },
+  // ZenWe signature: 4px brand accent bar before every section title
+  sectionBar: { width: 4, height: 18, borderRadius: 2 },
   sectionTitleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    borderLeftWidth: 3,
-    borderLeftColor: '#D4AF7A',
-    paddingLeft: 12,
-    marginVertical: 12,
-    marginLeft: 16,
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.1,
   },
+  sectionLink: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 },
   sectionAddBtn: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   emptyCard: {
     marginHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
-    padding: 24,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   emptyText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 20,
   },
   emptySubText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '500',
     marginTop: 4,
+    textAlign: 'center',
   },
-  savedAddressCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginHorizontal: 16,
-    marginBottom: 8,
-  },
-  savedAddressLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  savedAddressIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: 'rgba(201,168,76,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  savedAddressLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  savedAddressVal: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
-    flexShrink: 1,
-  },
-  deleteBtnText: {
-    fontSize: 14,
-    color: '#EF4444',
-    paddingHorizontal: 8,
-    fontWeight: '600',
-  },
+  emptyIconWell: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  pillBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, paddingHorizontal: 20, borderRadius: 999 },
+  pillBtnText: { fontSize: 13, fontWeight: '800' },
   dietCard: {
     marginHorizontal: 16,
     borderRadius: 24,
@@ -2206,9 +2422,8 @@ const s = StyleSheet.create({
     marginBottom: 20,
   },
   dietLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
     marginBottom: 10,
   },
   dietModeGrid: {
@@ -2218,19 +2433,22 @@ const s = StyleSheet.create({
     marginBottom: 16,
   },
   dietModeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    minHeight: 36,
+    borderRadius: 999,
     borderWidth: 1,
   },
   dietModeBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
+  foodMark: { width: 12, height: 12, borderRadius: 2, borderWidth: 1.4, alignItems: 'center', justifyContent: 'center' },
+  foodMarkDot: { width: 5, height: 5, borderRadius: 2.5 },
   divider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    height: StyleSheet.hairlineWidth,
     marginVertical: 14,
   },
   allergyRow: {
@@ -2242,82 +2460,77 @@ const s = StyleSheet.create({
   allergyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
+    gap: 5,
+    paddingHorizontal: 12,
+    minHeight: 34,
+    maxWidth: '100%',
+    borderRadius: 999,
     borderWidth: 1,
   },
   allergyBadgeText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   allergyInputRow: {
     flexDirection: 'row',
     gap: 8,
-    height: 40,
-    marginTop: 8,
+    height: 44,
+    marginTop: 4,
   },
   allergyInput: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 12,
+    paddingHorizontal: 16,
+    fontSize: 13,
     fontWeight: '600',
   },
   allergyAddBtn: {
+    flexDirection: 'row',
+    gap: 4,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   allergyAddBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFF', // restyle-fixes-2026-11-10: white on the diet accent
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFF',
   },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 10 },
+  hintText: { flex: 1, fontSize: 12, lineHeight: 17 },
   pushBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   pushBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  notifCard: {
-    marginHorizontal: 16,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 20,
-    gap: 16,
-  },
-  notifRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  notifLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
+  prefOffNote: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, marginTop: 8, marginBottom: 2 },
+  prefFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 10, marginTop: 2, borderTopWidth: StyleSheet.hairlineWidth },
   notifIconOuter: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   notifLabel: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
   },
   notifDesc: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
+    lineHeight: 17,
     marginTop: 2,
   },
   achievementsCard: {
@@ -2327,17 +2540,20 @@ const s = StyleSheet.create({
     padding: 16,
     marginBottom: 20,
   },
+  // Wraps three to a row: with many badges the old single row squeezed every title into a sliver.
   badgeGrid: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   badgeCard: {
-    flex: 1,
-    borderRadius: 18,
+    flexBasis: '31%',
+    flexGrow: 1,
+    borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.02)',
     alignItems: 'center',
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
   },
   badgeEmoji: {
     fontSize: 22,
@@ -2345,43 +2561,32 @@ const s = StyleSheet.create({
   },
   badgeTitle: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#FFF',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   badgeDesc: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#888',
-    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 3,
   },
   emptyAchievements: {
     alignItems: 'center',
     paddingVertical: 14,
   },
   emptyAchievementsText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  grayEmojis: {
-    flexDirection: 'row',
-    gap: 12,
-    marginVertical: 10,
-    opacity: 0.15,
-  },
-  grayEmoji: {
-    fontSize: 24,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 4,
   },
   graySubText: {
-    fontSize: 12,
-    color: '#666',
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '500',
+    textAlign: 'center',
   },
   achievementsFooter: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: 14,
     paddingTop: 12,
   },
@@ -2394,8 +2599,7 @@ const s = StyleSheet.create({
     alignItems: 'flex-end',
   },
   verticalDivider: {
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    width: StyleSheet.hairlineWidth,
   },
   footerLabel: {
     fontSize: 12,
@@ -2403,62 +2607,78 @@ const s = StyleSheet.create({
     marginBottom: 2,
   },
   footerVal: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   couponsScroll: {
     paddingLeft: 16,
     marginBottom: 20,
   },
   couponCard: {
-    width: 220,
-    borderRadius: 20,
+    width: 228,
+    borderRadius: 18,
     borderWidth: 1.5,
-    padding: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     marginRight: 12,
+    overflow: 'hidden',
   },
+  // Half-circle notches on both sides (a circle in the page colour, clipped by the card edge)
+  couponNotch: { position: 'absolute', top: 74, width: 18, height: 18, borderRadius: 9, borderWidth: 1.5 },
+  couponNotchL: { left: -10 },
+  couponNotchR: { right: -10 },
+  couponTopRow: { flexDirection: 'row', alignItems: 'center' },
+  couponTypePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   couponType: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   couponHeader: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginVertical: 6,
+    fontSize: 15.5,
+    fontWeight: '800',
+    lineHeight: 20,
+    marginTop: 8,
+    minHeight: 20,
   },
+  couponExpiryRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  couponExpiry: { fontSize: 12, fontWeight: '700' },
+  couponTear: { borderTopWidth: 1.5, borderStyle: 'dashed', marginTop: 12, marginBottom: 10, marginHorizontal: 2, opacity: 0.5 },
   couponCodeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    borderRadius: 10,
-    paddingHorizontal: 8,
+    gap: 8,
+    borderRadius: 12,
+    paddingLeft: 10,
+    paddingRight: 6,
     paddingVertical: 6,
-    marginTop: 6,
   },
   couponCodeText: {
-    fontSize: 12,
-    fontWeight: '700',
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
     letterSpacing: 1.5,
   },
   couponCopyBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   couponCopyBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFF',
   },
-  // ── Buddy Link Styles ─────────────────────────────
   buddyLinkCard: {
     marginHorizontal: 16,
-    borderRadius: 28,
-    borderWidth: 1.5,
-    padding: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
     marginBottom: 20,
   },
   buddyLinkHeader: {
@@ -2471,33 +2691,31 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(249, 196, 64, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  buddyLinkIconEmoji: {
-    fontSize: 22,
   },
   buddyLinkHeaderText: {
     flex: 1,
   },
   buddyLinkTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    marginBottom: 2,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 3,
   },
+  // lineHeight was 13 on 12px text: the second line was clipped
   buddyLinkSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 13,
+    fontSize: 12.5,
+    fontWeight: '500',
+    lineHeight: 18,
   },
   buddyCodeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 1.2,
+    borderStyle: 'dashed',
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginBottom: 10,
@@ -2514,96 +2732,34 @@ const s = StyleSheet.create({
     letterSpacing: 2.5,
   },
   buddyCopyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   buddyCopyChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
-  buddyLinkUrlRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 16,
-  },
-  buddyLinkUrlText: {
-    fontSize: 12,
-    fontWeight: '700',
-    flex: 1,
-    marginRight: 8,
-  },
-  buddyQrWrapper: {
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  buddyQrContainer: {
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  buddyQrHint: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 8,
-    letterSpacing: 0.5,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   buddyShareBtn: {
-    marginBottom: 16,
-    borderRadius: 18,
+    marginTop: 2,
+    borderRadius: 999,
     overflow: 'hidden',
-    shadowColor: '#F9C440',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
   },
   buddyShareBtnGrad: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 52,
+    height: 50,
     gap: 8,
-  },
-  buddyShareBtnEmoji: {
-    fontSize: 18,
   },
   buddyShareBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFF', // restyle-fixes-2026-11-10: white on the diet accent
-    letterSpacing: 0.3,
-  },
-  buddyStatsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  buddyStatPill: {
-    flex: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  buddyStatNum: {
     fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  buddyStatLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    color: '#FFF',
   },
   giftCard: {
     marginHorizontal: 16,
@@ -2659,37 +2815,44 @@ const s = StyleSheet.create({
     padding: 16,
   },
   chartTitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.3,
     marginBottom: 14,
   },
+  chartHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
+  chartTotal: { fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  // Taller than the bar + both labels, so the month and amount never get clipped
   chartRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 100,
-    paddingTop: 10,
+    height: 118,
+    paddingTop: 6,
   },
   chartBarContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
     height: '100%',
+    paddingHorizontal: 2,
   },
   chartBar: {
-    width: 14,
-    borderRadius: 4,
+    width: 18,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
   },
   chartBarMonth: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     marginTop: 6,
   },
   chartBarTotal: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: '700',
-    marginTop: 2,
+    marginBottom: 4,
+    fontVariant: ['tabular-nums'],
   },
   topItemsCard: {
     borderRadius: 24,
@@ -2700,24 +2863,29 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
+    gap: 10,
+    paddingVertical: 10,
   },
   topItemLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
+  rankWell: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  rankText: { fontSize: 12.5, fontWeight: '800' },
   topItemName: {
-    fontSize: 12,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   topItemCount: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     marginTop: 1,
   },
   topItemSpend: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   statsGridRow: {
     flexDirection: 'row',
@@ -2725,19 +2893,21 @@ const s = StyleSheet.create({
     gap: 8,
   },
   smallStatCard: {
-    width: '48%',
+    flexBasis: '46%',
+    flexGrow: 1,
     borderRadius: 18,
     borderWidth: 1,
     padding: 12,
   },
+  statIconWell: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   smallStatVal: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   smallStatLabel: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#888',
+    fontWeight: '600',
     marginTop: 2,
   },
   supportGrid: {
@@ -2748,25 +2918,29 @@ const s = StyleSheet.create({
   },
   supportBtn: {
     flex: 1,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
-    padding: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
   },
+  supportIconWell: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   supportBtnTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 12.5,
+    fontWeight: '800',
+    textAlign: 'center',
     marginTop: 8,
   },
   supportBtnDesc: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
+    fontSize: 11.5,
+    fontWeight: '500',
+    lineHeight: 15,
+    textAlign: 'center',
+    marginTop: 3,
   },
   prefCard: {
     marginHorizontal: 16,
-    marginTop: -8,
+    marginTop: 0,
     marginBottom: 20,
     paddingHorizontal: 14,
     paddingVertical: 6,
@@ -2788,60 +2962,10 @@ const s = StyleSheet.create({
     padding: 14,
     borderRadius: 20,
     borderWidth: 1.5,
-    marginBottom: 20,
-  },
-  logoutBtn: {
-    marginHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  logoutText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#EF4444',
-    letterSpacing: 0.3,
-    textAlign: 'center',
-  },
-  logoutSubText: {
-    fontSize: 12,
-    color: '#666',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 40,
+    marginBottom: 10,
   },
 
   // Modal styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  modalScroll: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingTop: 40,
-    paddingBottom: 280, // Ample clearance to scroll any field/button above keyboard
-    width: '100%',
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 360,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    padding: 24,
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFF',
-    letterSpacing: 0.3,
-    marginBottom: 16,
-  },
   inputLabel: {
     fontSize: 13,
     fontWeight: '700',
@@ -2876,7 +3000,10 @@ const s = StyleSheet.create({
   localUploadBtn: {
     alignSelf: 'stretch',
     width: '100%',
-    paddingVertical: 14,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 48,
+    paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -2887,8 +3014,6 @@ const s = StyleSheet.create({
     marginTop: 8,
     marginBottom: 16,
   },
-  groupHead: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  groupHeadText: { fontSize: 14, fontWeight: '800' },
   twoCol: { alignSelf: 'stretch', flexDirection: 'row', gap: 10 },
   clearBtn: { position: 'absolute', right: 12, top: 15 },
   useCityChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, marginTop: 2, marginBottom: 6 },
@@ -2902,10 +3027,8 @@ const s = StyleSheet.create({
     marginLeft: 2,
   },
   localUploadBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D4AF7A',
-    letterSpacing: 0.3,
+    fontSize: 13.5,
+    fontWeight: '800',
   },
   suggestionsBox: {
     backgroundColor: '#1E1E22',
@@ -2932,120 +3055,48 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  modalActionsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-    width: '100%',
-  },
   modalCancelBtn: {
     flex: 1,
-    height: 44,
+    height: 50,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 14,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancelBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFF',
   },
   modalSaveBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: 14,
+    flex: 1.6,
+    height: 50,
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalSaveBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFF', // restyle-fixes-2026-11-10: white on the diet accent
-  },
-
-  // QR Modal specifically
-  qrWrapper: {
-    alignItems: 'center',
-    marginVertical: 20,
-    position: 'relative',
-  },
-  qrAvatarBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 2,
-    borderColor: '#D4AF7A',
-    backgroundColor: '#FFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    position: 'absolute',
-    top: -24,
-    zIndex: 10,
-  },
-  qrAvatarImg: {
-    width: '100%',
-    height: '100%',
-  },
-  qrAvatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  qrContainer: {
-    padding: 16,
-    backgroundColor: '#FFF',
-    borderRadius: 20,
-    marginTop: 20,
-  },
-  qrName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
     color: '#FFF',
-    marginTop: 10,
   },
-  qrCity: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 2.5,
-    marginTop: 4,
-  },
-  qrSubText: {
-    fontSize: 12,
-    color: '#888',
-    fontWeight: '700',
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  modalCloseBtn: {
-    width: '100%',
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCloseBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#000',
-  },
-
-  // Avatar select
-  avatarSelectRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  avatarSelectBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 2,
-    overflow: 'hidden',
-  },
-  avatarSelectImg: {
-    width: '100%',
-    height: '100%',
-  },
+  editAvatar: { width: 92, height: 92, borderRadius: 46, overflow: 'hidden', borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
+  editAvatarBadge: { position: 'absolute', right: -2, bottom: 2, width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  removePhotoBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, paddingVertical: 4, paddingHorizontal: 6 },
+  blockChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, minHeight: 34, borderRadius: 999, borderWidth: 1 },
+  errorSummary: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, marginTop: 12 },
+  // Header band + signed-out card
+  topBand: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 18, marginBottom: 14, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  topBandTitle: { flex: 1, fontSize: 21, fontWeight: '800', letterSpacing: -0.2 },
+  topBandAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36, borderRadius: 999 },
+  topBandActionText: { fontSize: 13, fontWeight: '800' },
+  guestCard: { marginHorizontal: 16, marginBottom: 20, borderRadius: 24, borderWidth: 1, alignItems: 'center', paddingHorizontal: 22, paddingTop: 26, paddingBottom: 22 },
+  guestIconWell: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  guestTitle: { fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
+  guestText: { fontSize: 13.5, lineHeight: 20, textAlign: 'center', marginBottom: 20, maxWidth: 300 },
+  guestBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, alignSelf: 'stretch', borderRadius: 999 },
+  guestBtnText: { fontSize: 15, fontWeight: '800' },
 
 });

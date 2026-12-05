@@ -8,9 +8,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppActive } from '../../utils/useAppActive';
 import {
-  View, Text, StyleSheet, Platform, ActivityIndicator, ScrollView, TextInput,
-  type StyleProp, type ViewStyle, type TextInputProps,
+  View,
+  Text,
+  StyleSheet,
+  Platform,
+  ScrollView,
+  TextInput,
+  type StyleProp,
+  type ViewStyle,
+  type TextInputProps,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { PressScale, StateCard, SkeletonList } from '../others/motion';
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';

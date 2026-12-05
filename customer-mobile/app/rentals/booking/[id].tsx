@@ -5,7 +5,8 @@
 // from the owner / lender before each PIN step when the admin switch is on), and the extra-charges claim
 // the renter / borrower accepts or disputes.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, Alert, Linking, Modal, TextInput, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Alert, Linking, Modal, TextInput, TouchableOpacity, Image } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

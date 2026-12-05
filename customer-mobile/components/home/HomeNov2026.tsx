@@ -4,7 +4,10 @@
 // Everything reads the live store list Home already loads (fields=summary: name, price, originalPrice, photo,
 // category, dietType); nothing here is sample data.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Modal, TextInput, ActivityIndicator, Dimensions, KeyboardAvoidingView, Platform, Image as RNImage } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Modal, TextInput, Dimensions, KeyboardAvoidingView, Platform, Image as RNImage, Animated, Easing } from 'react-native';
+import ActivityIndicator from '../ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
+import { isReduceMotionOn } from '../../utils/reduceMotion';
+import { SlideUpIn } from '../ZenMotion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -113,14 +116,14 @@ export function FoodTypeRow({ veg, theme, isDark, dishes, onOpen }: { veg: boole
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.catRow}>
       <View style={st.cat}>
-        <View style={[st.catRing, { backgroundColor: ring, borderColor: theme.acc, borderWidth: 2 }]}><RNImage source={veg ? IC.allVeg : IC.allNon} style={st.catImg} /></View>
+        <View style={[st.catRing, { backgroundColor: ring, borderColor: theme.acc, borderWidth: 2.5, shadowColor: theme.acc, shadowOpacity: 0.22 }]}><RNImage source={veg ? IC.allVeg : IC.allNon} style={st.catImg} /></View>
         <Text style={[st.catLbl, { color: theme.acc }]}>All</Text>
         <View style={[st.catUnder, { backgroundColor: theme.acc }]} />
       </View>
       {types.map((f) => (
-        <Pressable key={f.label} style={st.cat} onPress={() => onOpen(f.label)} accessibilityRole="button" accessibilityLabel={`${f.label}: every dish`}>
+        <Pressable key={f.label} style={({ pressed }) => [st.cat, pressed && st.pressIn]} onPress={() => onOpen(f.label)} accessibilityRole="button" accessibilityLabel={`${f.label}: every dish`}>
           <View style={[st.catRing, { backgroundColor: ring, borderColor: line }]}><RNImage source={f.icon} style={st.catImg} /></View>
-          <Text style={[st.catLbl, { color: sub }]} numberOfLines={1}>{f.label}</Text>
+          <Text style={[st.catLbl, { color: sub }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{f.label}</Text>
         </Pressable>
       ))}
     </ScrollView>
@@ -179,7 +182,7 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
         scrollEventThrottle={32}
       >
         {deals.map((d) => (
-          <View key={d.id} style={[st.slide, { width: pw, overflow: 'hidden' }]}>
+          <View key={d.id} style={[st.slide, { width: pw, overflow: 'hidden' }]} accessibilityLabel={`Deal ${deals.indexOf(d) + 1} of ${deals.length}: ${d.name}${d.off > 0 ? `, ${d.off}% off` : ''}`}>
             <View style={[st.deal, { width: textW }]}>
               {/* An admin-picked dish without a discount (Admin > Home slideshow) shows "Today's special", never "0% off". */}
               {d.off > 0 ? (
@@ -198,13 +201,18 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
                 <Text style={st.dealStore} numberOfLines={1}>{d.store}</Text>
               </View>
               <Pressable onPress={() => onOpen(d)} style={st.order} accessibilityRole="button" accessibilityLabel={`Order ${d.name} for ${rupees(d.price)}`}>
-                <Text style={[st.orderTxt, { color: theme.sel }]}>Order now</Text>
+                <Text style={[st.orderTxt, { color: theme.sel }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>Order now</Text>
                 <View style={[st.orderPrice, { backgroundColor: theme.sel }]}>
                   <Text style={st.orderNow}>{rupees(d.price)}</Text>
                   {d.orig ? <Text style={st.orderWas}>{rupees(d.orig)}</Text> : null}
                 </View>
               </Pressable>
-              {d.orig ? <Text style={[st.save, { color: tint }]}>You save {rupees(d.orig - d.price)}</Text> : null}
+              {d.orig ? (
+                <View style={st.savePill}>
+                  <Ionicons name="pricetag" size={11} color="#FFD79A" />
+                  <Text style={[st.save, { color: '#FFD79A', marginTop: 0 }]}>You save {rupees(d.orig - d.price)}</Text>
+                </View>
+              ) : null}
             </View>
             {d.slideImg ? (
               // Cut-out dish floating on the red like the Groceries basket: no circle or rim, whole image (contain),
@@ -213,7 +221,8 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
                 <CachedImage source={{ uri: d.slideImg }} style={st.floatImg} resizeMode="contain" maxWidth={440} />
               </Pressable>
             ) : (
-              <Pressable onPress={() => onOpen(d)} style={[st.plate, { width: plateSize, height: plateSize, right: plateRight, top: Math.max(8, 28 + (170 - plateSize) / 2) }]} accessibilityLabel={d.name}>
+              <Pressable onPress={() => onOpen(d)} style={[st.plate, { width: plateSize, height: plateSize, right: plateRight, top: Math.max(8, 36 + (170 - plateSize) / 2) }]} accessibilityLabel={d.name}>
+                <View pointerEvents="none" style={[st.plateHalo, { width: plateSize * 1.22, height: plateSize * 1.22, borderRadius: plateSize * 0.61, left: -plateSize * 0.11, top: -plateSize * 0.11 }]} />
                 <View style={[st.plateRim, { width: plateSize, height: plateSize, borderRadius: plateSize / 2 }]}>
                   <CachedImage source={{ uri: d.img }} style={st.plateImg} maxWidth={360} />
                 </View>
@@ -224,7 +233,12 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
       </ScrollView>
       {deals.length > 1 && (
         <View style={st.dots}>
-          {deals.map((d, k) => <View key={d.id} style={[st.dot, k === i && st.dotOn]} />)}
+          {deals.map((d, k) => (
+            <Pressable key={d.id} hitSlop={8} onPress={() => { iRef.current = k; setI(k); ref.current?.scrollTo({ x: k * pwRef.current, animated: true }); }} accessibilityRole="button" accessibilityLabel={`Show deal ${k + 1}`}>
+              <View style={[st.dot, k === i && st.dotOn]} />
+            </Pressable>
+          ))}
+          <Text style={st.dotCount}>{i + 1} / {deals.length}</Text>
         </View>
       )}
     </View>
@@ -278,7 +292,15 @@ half4 main(float2 xy){
   col=mix(col,letter,L);al=max(al,L);
   return half4(half3(col*al),half(al));
 }`;
-const FIRE_EFFECT = Skia.RuntimeEffect.Make(FIRE_SKSL);
+// Made on first use, not at load: on the web Skia (CanvasKit) is still loading when this module is read, and a
+// load-time Make crashed the whole web build ("reading 'RuntimeEffect'"). Phones behave the same either way.
+let fireEffect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
+const getFireEffect = () => {
+  if (fireEffect === undefined) {
+    try { fireEffect = Skia?.RuntimeEffect ? Skia.RuntimeEffect.Make(FIRE_SKSL) : undefined; } catch { fireEffect = null; }
+  }
+  return fireEffect ?? null;
+};
 const FIRE_TOP = 0.5105; // where the letter tops sit in the masks (export-app-assets-2026-11-13.py)
 const MASK_W = 280;
 const MASK_H = 76;
@@ -293,6 +315,7 @@ function FireLetters({ width, active }: { width: number; active: boolean }) {
   const frame = useFrameCallback((f) => { t.value = f.timeSinceFirstFrame / 1000; }, false);
   useEffect(() => { frame.setActive(active); }, [active, frame]);
   const uniforms = useDerivedValue(() => ({ t: t.value, r: [cw, ch], top: FIRE_TOP }), [cw, ch]);
+  const FIRE_EFFECT = getFireEffect();
   if (!FIRE_EFFECT || !mk || !ol || !fu) {
     return <Text style={[st.fireFallback, { width: cw }]}>HOT DEALS TODAY</Text>;
   }
@@ -316,7 +339,10 @@ export function FireDealsBanner({ veg, onSeeAll, active }: { veg: boolean; onSee
     <View style={[st.fireBar, { backgroundColor: veg ? '#0C1F12' : '#2A0708' }]} accessibilityRole="header" accessibilityLabel="Hot deals today">
       <LinearGradient colors={veg ? ['#06110A', '#0C1F12', '#13291A'] : ['#160405', '#2A0708', '#3A0A0A']} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['rgba(255,110,20,0)', 'rgba(255,110,20,0.42)']} start={{ x: 0.3, y: 0.4 }} end={{ x: 0.3, y: 1.1 }} style={StyleSheet.absoluteFill} />
-      <View style={st.fireCanvas}><FireLetters width={barW - 96} active={active} /></View>
+      {/* Web preview: Skia's useImage crashes before CanvasKit loads, so the web shows the text title (phones keep the fire) */}
+      <View style={st.fireCanvas}>{Platform.OS === 'web'
+        ? <Text style={[st.fireFallback, { width: Math.min(barW - 96, MASK_W) }]}>HOT DEALS TODAY</Text>
+        : <FireLetters width={barW - 96} active={active} />}</View>
       <Pressable onPress={onSeeAll} style={st.fireSeeAll} accessibilityRole="button" accessibilityLabel="See all deals">
         <Text style={st.fireSeeAllTxt}>See all</Text>
         <Ionicons name="chevron-forward" size={13} color="#FFE7C2" />
@@ -334,33 +360,55 @@ export function HotDealsGrid({ deals, theme, isDark, onOpen }: { deals: HomeDish
   const sub = isDark ? '#A39A93' : '#7A716B';
   return (
     <View style={st.grid}>
-      {deals.map((d) => (
-        <Pressable key={d.id} onPress={() => onOpen(d)} style={[st.card, { backgroundColor: card, borderColor: line }]} accessibilityRole="button" accessibilityLabel={`${d.name}, ${d.off}% off, ${rupees(d.price)}`}>
-          <View style={st.cardArt}><CachedImage source={{ uri: d.img }} style={st.cardImg} maxWidth={200} /></View>
-          <View style={st.tagRow}>
+      {/* SECRET EXPERIMENT (4 Dec): Swiggy-style photo cards. Square photo, dark fade at the bottom with the
+          offer printed big on the photo; name, store and price underneath. */}
+      {deals.map((d, k) => (
+        <SlideUpIn key={d.id} delay={k * 80} distance={24}>
+        <Pressable onPress={() => onOpen(d)} style={({ pressed }) => [st.sCard, { backgroundColor: card, borderColor: line }, pressed && st.pressIn]} accessibilityRole="button" accessibilityLabel={`${d.name}, ${d.off}% off, ${rupees(d.price)}`}>
+          <View style={[st.sPhoto, { borderColor: line, backgroundColor: card }]}>
+            <CachedImage source={{ uri: d.img }} style={st.sImg} maxWidth={360} />
+            <View style={st.sTicketAt} pointerEvents="none"><ZenTicket big={`${d.off}% OFF`} color={theme.acc} /></View>
+          </View>
+          <View style={st.sNameRow}>
             <FoodMark veg={d.veg} size={11} />
-            <View style={[st.offPill, { backgroundColor: theme.acc }]}><Text style={st.offTxt}>-{d.off}%</Text></View>
+            <Text style={[st.sName, { color: txt }]} numberOfLines={2}>{d.name}</Text>
           </View>
-          <Text style={[st.cardName, { color: txt }]} numberOfLines={2}>{d.name}</Text>
-          <Text style={[st.cardStore, { color: sub }]} numberOfLines={1}>{d.store}</Text>
-          <View style={st.cardRow}>
-            <Text style={[st.cardPrice, { color: txt }]}>{rupees(d.price)}{d.orig ? <Text style={[st.cardWas, { color: sub }]}>  {rupees(d.orig)}</Text> : null}</Text>
-            <View style={[st.cardAdd, { backgroundColor: theme.acc }]}><Ionicons name="add" size={17} color="#fff" /></View>
-          </View>
+          <Text style={[st.sStore, { color: sub }]} numberOfLines={1}>{d.store}</Text>
+          <Text style={[st.sPrice, { color: txt }]}>{rupees(d.price)}{d.orig ? <Text style={[st.sWas, { color: sub }]}>  {rupees(d.orig)}</Text> : null}</Text>
         </Pressable>
+        </SlideUpIn>
       ))}
     </View>
   );
 }
 
+// SECRET EXPERIMENT (4 Dec): ZenWe's own offer badge (a punched coupon ticket in the brand colour), used on the deal
+// cards and the restaurant rows instead of Swiggy-style white text on a dark fade.
+export function ZenTicket({ big, small, color }: { big: string; small?: string; color: string }) {
+  return (
+    <View style={[st.tk, { backgroundColor: color }]}>
+      <View style={[st.tkNotch, { left: -5 }]} />
+      <View style={[st.tkNotch, { right: -5 }]} />
+      <Ionicons name="pricetag" size={11} color="#FFFFFF" />
+      <View>
+        {!!small && <Text style={st.tkSmall}>{small}</Text>}
+        <Text style={st.tkBig} numberOfLines={1}>{big}</Text>
+      </View>
+    </View>
+  );
+}
+
 // ─── "Restaurants near you" banner ────────────────────────────────────────────
-export function RestaurantsBanner({ theme, count, logos }: { theme: HomeTheme; count: number; logos: string[] }) {
+export function RestaurantsBanner({ theme, count, logos, openCount }: { theme: HomeTheme; count: number; logos: string[]; openCount?: number }) {
   const shown = logos.slice(0, 4);
   return (
     <LinearGradient colors={[theme.top, theme.sel]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.restBar}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={st.restTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>RESTAURANTS NEAR YOU</Text>
-        <Text style={st.restSub}>{count} {count === 1 ? 'place' : 'places'} · deliver to campus</Text>
+        {/* how many are open right now (real store status); falls back to the campus line */}
+        <Text style={st.restSub} numberOfLines={1}>
+          {count} {count === 1 ? 'place' : 'places'} · {typeof openCount === 'number' && openCount > 0 ? <Text style={st.restOpen}>{openCount} open now</Text> : 'deliver to campus'}
+        </Text>
       </View>
       <View style={st.restLogos}>
         {shown.map((u, k) => <CachedImage key={u + k} source={{ uri: u }} style={[st.restLogo, k > 0 && { marginLeft: -9 }]} maxWidth={80} />)}
@@ -393,17 +441,36 @@ export function useDropoff() {
   return { drop, save };
 }
 
+// SECRET EXPERIMENT (4 Dec): on Home open the Deliver-to line slides in once and the pin gives one soft pulse,
+// so the student sees where the order goes (ZenWe's take on a launch address check; no extra splash, no loop).
+let deliverIntroPlayed = false;
 export function DeliverToButton({ campusName, drop, onPress }: { campusName: string; drop: Drop | null; onPress: () => void }) {
   const line2 = drop?.block ? `${drop.block}${drop.room ? `, Room ${drop.room}` : ''}` : campusName;
+  const still = deliverIntroPlayed || isReduceMotionOn();
+  const enter = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const pin = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (still) return;
+    deliverIntroPlayed = true;
+    Animated.sequence([
+      Animated.timing(enter, { toValue: 1, duration: 420, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.sequence([
+        Animated.timing(pin, { toValue: 1.35, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.spring(pin, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }),
+      ]),
+    ]).start();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
+    <Animated.View style={{ flexShrink: 1, minWidth: 0, opacity: enter, transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
     <Pressable onPress={onPress} style={st.where} accessibilityRole="button" accessibilityLabel={`Delivering to ${line2}. Change`} hitSlop={6}>
       <Text style={st.whereTop} numberOfLines={1}>{drop?.block ? `Deliver to · ${campusName}` : 'Delivering to'}</Text>
       <View style={st.whereRow}>
-        <Ionicons name="location" size={12} color="#FFC9A8" />
+        <Animated.View style={{ transform: [{ scale: pin }] }}><Ionicons name="location" size={12} color="#FFC9A8" /></Animated.View>
         <Text style={st.whereMain} numberOfLines={1}>{line2}</Text>
         <Ionicons name="chevron-down" size={12} color="rgba(255,255,255,0.85)" />
       </View>
     </Pressable>
+    </Animated.View>
   );
 }
 
@@ -420,6 +487,14 @@ export function DeliverySheet({ visible, onClose, theme, isDark, drop, onSave }:
     setCode(college);
     setBlock(drop?.block || ''); setRoom(drop?.room || ''); setErr('');
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  // No saved college yet but a saved hostel: pick the campus that has that block (so "Deliver here" works at once).
+  useEffect(() => {
+    if (!visible || code || !drop?.block || !campuses.length) return;
+    const b = drop.block.trim().toLowerCase();
+    const hit = campuses.find((c) => (c.blocks || []).some((x: string) => String(x).trim().toLowerCase() === b));
+    if (hit) setCode(hit.code.toLowerCase() as CollegeKey);
+    else if (campuses.length === 1) setCode(campuses[0].code.toLowerCase() as CollegeKey);
+  }, [visible, campuses, code, drop?.block]);
   const camp = campuses.find((c) => c.code.toLowerCase() === code) || null;
   // Owner, 24 Nov 2026: SRM AP asks hostel block, then room; Amrita has one drop point, its main gate.
   const isAmrita = code === 'amrita';
@@ -455,6 +530,7 @@ export function DeliverySheet({ visible, onClose, theme, isDark, drop, onSave }:
               const k = c.code.toLowerCase() as CollegeKey;
               return (
                 <Pressable key={c.code} onPress={() => { if (k !== code) { setBlock(''); setRoom(''); } setCode(k); }} style={chip(k === code)} accessibilityRole="radio" accessibilityState={{ selected: k === code }}>
+                  {k === code && <Ionicons name="checkmark-circle" size={15} color={theme.acc} />}
                   <Text style={[st.chipTxt, { color: k === code ? theme.acc : txt }]}>{c.name}</Text>
                 </Pressable>
               );
@@ -472,6 +548,7 @@ export function DeliverySheet({ visible, onClose, theme, isDark, drop, onSave }:
               <View style={st.chips}>
                 {camp.blocks.map((b) => (
                   <Pressable key={b} onPress={() => setBlock(b)} style={chip(b === block)} accessibilityRole="radio" accessibilityState={{ selected: b === block }}>
+                    {b === block && <Ionicons name="checkmark-circle" size={15} color={theme.acc} />}
                     <Text style={[st.chipTxt, { color: b === block ? theme.acc : txt }]}>{b}</Text>
                   </Pressable>
                 ))}
@@ -485,8 +562,12 @@ export function DeliverySheet({ visible, onClose, theme, isDark, drop, onSave }:
             </>)}
           </>) : null}
           {!!err && <Text style={st.err}>{err}</Text>}
-          <Pressable onPress={save} disabled={!ok} style={[st.saveBtn, { backgroundColor: theme.acc, opacity: ok ? 1 : 0.45 }]} accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={st.saveTxt}>Deliver here</Text>}
+          <Pressable onPress={save} disabled={!ok} style={({ pressed }) => [st.saveBtn, { backgroundColor: theme.acc, opacity: ok ? (pressed ? 0.85 : 1) : 0.45 }]} accessibilityRole="button" accessibilityState={{ disabled: !ok }}>
+            {busy ? <ActivityIndicator color="#fff" /> : (
+              <Text style={st.saveTxt} numberOfLines={1}>
+                {ok ? (isAmrita ? `Deliver to ${AMRITA_DROP}` : `Deliver to ${cleanBlock(block)}, Room ${cleanRoom(room)}`) : 'Deliver here'}
+              </Text>
+            )}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -496,31 +577,34 @@ export function DeliverySheet({ visible, onClose, theme, isDark, drop, onSave }:
 
 const st = StyleSheet.create({
   // food types
-  catRow: { gap: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4 },
-  cat: { width: 54, alignItems: 'center' },
+  catRow: { gap: 12, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 },
+  cat: { width: 64, alignItems: 'center' },
   catRing: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   catImg: { width: 44, height: 44, resizeMode: 'contain' },
-  catLbl: { fontSize: 11, fontWeight: '600', marginTop: 7, maxWidth: 68 },
-  catUnder: { width: 18, height: 2, borderRadius: 1, marginTop: 3 },
+  catLbl: { fontSize: 11.5, fontWeight: '700', marginTop: 7, maxWidth: 76, textAlign: 'center' },
+  catUnder: { width: 20, height: 3, borderRadius: 2, marginTop: 3 },
+  pressIn: { transform: [{ scale: 0.95 }], opacity: 0.92 },
   // slideshow
-  slide: { height: 236, paddingHorizontal: 20, paddingTop: 10, flexDirection: 'row', alignItems: 'center' },
+  slide: { height: 252, paddingHorizontal: 20, paddingTop: 6, flexDirection: 'row', alignItems: 'center' },
   deal: { width: '52%', zIndex: 2 },
   pctRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  pct: { fontSize: 50, fontWeight: '900', color: '#FFFFFF', letterSpacing: -2, lineHeight: 54 },
-  pctSide: { fontSize: 14, fontWeight: '800', color: '#FFFFFF', lineHeight: 16, marginTop: 7, letterSpacing: 0.4 },
-  dealName: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 6, lineHeight: 19 },
-  dealFrom: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
-  dealLogo: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)' },
-  dealStore: { fontSize: 12, color: 'rgba(255,255,255,0.82)', flexShrink: 1 },
-  order: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, marginTop: 12, height: 38, paddingLeft: 14, paddingRight: 5, borderRadius: 19, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-  orderTxt: { fontSize: 12.5, fontWeight: '800' },
+  pct: { fontSize: 50, fontWeight: '900', color: '#FFFFFF', letterSpacing: -2, lineHeight: 54, textShadowColor: 'rgba(0,0,0,0.18)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
+  pctSide: { fontSize: 14, fontWeight: '900', color: '#FFFFFF', lineHeight: 16, marginTop: 9, letterSpacing: 0.8 },
+  dealName: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', marginTop: 8, lineHeight: 20, textShadowColor: 'rgba(0,0,0,0.15)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  dealFrom: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  dealLogo: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)', backgroundColor: '#FFFFFF' },
+  dealStore: { fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.88)', flexShrink: 1 },
+  order: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, marginTop: 14, height: 38, paddingLeft: 14, paddingRight: 5, borderRadius: 19, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  orderTxt: { fontSize: 13, fontWeight: '900', flexShrink: 0 },
   orderPrice: { flexDirection: 'row', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: 14, alignItems: 'center' },
   orderNow: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  orderWas: { color: 'rgba(255,255,255,0.65)', fontSize: 10, textDecorationLine: 'line-through', fontWeight: '600' },
-  save: { fontSize: 11, fontWeight: '700', marginTop: 6 },
+  orderWas: { color: 'rgba(255,255,255,0.78)', fontSize: 10.5, textDecorationLine: 'line-through', fontWeight: '700' },
+  save: { fontSize: 11.5, fontWeight: '800', marginTop: 6 },
+  savePill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.18)', borderWidth: 1, borderColor: 'rgba(255,215,154,0.35)' },
   plate: { position: 'absolute', right: 18, top: 28, width: 170, height: 170 },
   // Owner, 24 Nov 2026: no ring around the slideshow photo (the dark rim, outline and shadow are gone) - just the image.
-  plateRim: { width: 170, height: 170, borderRadius: 85, overflow: 'hidden' },
+  plateRim: { width: 170, height: 170, borderRadius: 85, overflow: 'hidden', borderWidth: 3, borderColor: 'rgba(255,255,255,0.22)', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
+  plateHalo: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
   plateImg: { width: '100%', height: '100%' },
   // Floating cut-out (no frame) with a soft drop shadow that follows the dish's outline: iOS draws a frameless view's
   // shadow from its content's alpha; Android and web use a drop-shadow filter (a box shadow would draw a square).
@@ -532,9 +616,10 @@ const st = StyleSheet.create({
     }),
   },
   floatImg: { width: '100%', height: '100%', resizeMode: 'contain', backgroundColor: 'transparent' },
-  dots: { flexDirection: 'row', gap: 6, paddingHorizontal: 20, marginTop: -14, height: 22 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, marginTop: -6, height: 22 },
+  dotCount: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '800', marginLeft: 6, letterSpacing: 0.3 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
-  dotOn: { width: 20, backgroundColor: '#FFFFFF' },
+  dotOn: { width: 22, backgroundColor: '#FFFFFF' },
   // fire banner
   fireBar: { marginHorizontal: 20, marginTop: 24, height: 76, borderRadius: 18, overflow: 'hidden', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingRight: 14, shadowColor: '#5A060A', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   fireCanvas: { alignSelf: 'flex-end' },
@@ -542,7 +627,24 @@ const st = StyleSheet.create({
   fireSeeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 7, paddingLeft: 13, paddingRight: 9, borderRadius: 999, marginBottom: 14, backgroundColor: 'rgba(255,120,40,0.18)', borderWidth: 1, borderColor: 'rgba(255,170,90,0.38)' },
   fireSeeAllTxt: { color: '#FFE7C2', fontSize: 12.5, fontWeight: '800' },
   // hot deals grid
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 54, rowGap: 40 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18, rowGap: 22 },
+  // SECRET EXPERIMENT (4 Dec): Swiggy-style photo deal cards
+  sCard: { width: (W - 54) / 2, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, padding: 8, paddingBottom: 12, shadowColor: '#000', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  sPhoto: { width: '100%', aspectRatio: 1, borderRadius: 18, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  sImg: { width: '100%', height: '100%' },
+  sTicketAt: { position: 'absolute', left: 10, bottom: 10 },
+  sPrice: { fontSize: 14.5, fontWeight: '800', marginTop: 4 },
+  sWas: { fontSize: 12, fontWeight: '500', textDecorationLine: 'line-through' },
+  tk: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 11, paddingRight: 12, paddingVertical: 6, borderRadius: 9, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  tkNotch: { position: 'absolute', top: '50%', marginTop: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF' },
+  tkSmall: { color: 'rgba(255,255,255,0.9)', fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6 },
+  tkBig: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', letterSpacing: 0.1 },
+  sOffer: { position: 'absolute', left: 12, right: 10, bottom: 10 },
+  sOfferBig: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', letterSpacing: -0.3 },
+  sOfferSmall: { color: 'rgba(255,255,255,0.92)', fontSize: 11, fontWeight: '800', letterSpacing: 0.4, marginTop: 1 },
+  sNameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 9 },
+  sName: { flex: 1, fontSize: 14.5, fontWeight: '800', lineHeight: 19, minHeight: 38 },
+  sStore: { fontSize: 12.5, marginTop: 2 },
   card: { width: (W - 52) / 2, borderRadius: 18, borderWidth: 1, paddingTop: 46, paddingHorizontal: 10, paddingBottom: 10, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
   cardArt: { position: 'absolute', top: -36, width: 80, height: 80, borderRadius: 40, padding: 3, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
   cardImg: { width: '100%', height: '100%', borderRadius: 37 },
@@ -559,14 +661,15 @@ const st = StyleSheet.create({
   restBar: { marginHorizontal: 20, marginTop: 30, height: 76, borderRadius: 18, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 14, gap: 10, shadowColor: '#4A0812', shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   restTitle: { color: '#FFD27A', fontSize: 18, fontWeight: '900', letterSpacing: 1.2, textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   restSub: { color: 'rgba(255,255,255,0.78)', fontSize: 10.5, fontWeight: '700', marginTop: 5 },
+  restOpen: { color: '#B8F5C8', fontWeight: '900' },
   restLogos: { flexDirection: 'row', alignItems: 'center' },
   restLogo: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
   restMore: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   restMoreTxt: { fontSize: 11, fontWeight: '800' },
   // deliver to
-  where: { alignItems: 'flex-end', maxWidth: 170 },
-  whereTop: { fontSize: 10.5, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
-  whereRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  where: { alignItems: 'flex-end', maxWidth: 170, flexShrink: 1, minWidth: 0 },
+  whereTop: { fontSize: 10.5, fontWeight: '600', color: 'rgba(255,255,255,0.7)', maxWidth: '100%' },
+  whereRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1, maxWidth: '100%' },
   whereMain: { fontSize: 12.5, fontWeight: '700', color: '#FFFFFF', flexShrink: 1 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
@@ -576,7 +679,7 @@ const st = StyleSheet.create({
   sheetNote: { fontSize: 12, marginTop: 3 },
   lbl: { fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6, marginTop: 16, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1.5, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14 },
   chipTxt: { fontSize: 12.5, fontWeight: '700' },
   input: { height: 46, borderRadius: 12, borderWidth: 1.5, paddingHorizontal: 14, fontSize: 15, fontWeight: '600' },
   err: { color: '#DC2626', fontSize: 12, marginTop: 8 },

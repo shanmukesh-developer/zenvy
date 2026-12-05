@@ -4,13 +4,13 @@
  * rotating section hints, and the section pills. Each section passes only its own accent colours.
  * Used by Food & groceries (FoodV2HomeTop) and by the other sections in app/(tabs)/others.tsx.
  */
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Animated, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import FolderTabRail from '../others/FolderTabRail';
 import ZenvBadge from '../../components/ZenvBadge';
-import { PressScale } from '../../modules/others/motion';
+import { PressScale, useReducedMotion } from '../../modules/others/motion';
 import { Icon } from './FoodV2Icons';
 import { useScreenActive } from '../../utils/useAppActive';
 import { BUTTON_ROLE } from '../../utils/pressRole';
@@ -41,12 +41,24 @@ const SIDE = 16;
 const RotatingHint = React.memo(function RotatingHint({ hints }: { hints: string[] }) {
   const [i, setI] = useState(0);
   const on = useScreenActive();
+  const reduce = useReducedMotion();
+  // Each new hint fades and rises in gently (a hard swap read as a flicker); still with reduce motion.
+  const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!on || hints.length < 2) return;
     const t = setInterval(() => setI(v => v + 1), 2500);
     return () => clearInterval(t);
   }, [on, hints.length]);
-  return <Text style={st.searchHint} numberOfLines={1}>{hints.length ? hints[i % hints.length] : 'Search'}</Text>;
+  useEffect(() => {
+    if (reduce || i === 0) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [i, reduce, fade]);
+  return (
+    <Animated.Text style={[st.searchHint, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }] }]} numberOfLines={1}>
+      {hints.length ? hints[i % hints.length] : 'Search'}
+    </Animated.Text>
+  );
 });
 
 /** One soft light from the top-right (about 10% white). */
@@ -112,7 +124,7 @@ export default function SectionHeader({ topPad, pageW, compact, colors, subtitle
         )}
         <View style={st.iconRow}>{actions.map(a => <HeaderButton key={a.label} a={a} colors={colors} />)}</View>
       </View>
-      <PressScale style={[st.search, { marginHorizontal: side }, ink && colors.pillOffLine ? { borderWidth: 1, borderColor: colors.pillOffLine } : null]} onPress={onSearch} scaleTo={0.99} accessibilityRole="search" accessibilityLabel={searchLabel}>
+      <PressScale style={[st.search, { marginHorizontal: side }, ink && colors.pillOffLine ? { borderWidth: 1, borderColor: colors.pillOffLine } : null]} onPress={onSearch} scaleTo={0.99} accessibilityRole="search" accessibilityLabel={searchLabel} accessibilityHint="Opens search">
         <Icon name="search" size={20} color="#1F3B4D" />
         <RotatingHint hints={hints} />
       </PressScale>

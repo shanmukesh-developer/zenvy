@@ -1,6 +1,7 @@
 // Report a problem with a rental (damage, no-show, late return, safety…). Goes to the Zenvy admin team.
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Alert, TouchableOpacity, Image, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, ScrollView, Alert, TouchableOpacity, Image, Platform } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { pickAndUploadImage, alertUploadError } from '../../../utils/imageUpload';

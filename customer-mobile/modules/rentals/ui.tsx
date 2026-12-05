@@ -5,9 +5,18 @@
  */
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, TouchableOpacity, TextInput, ActivityIndicator, ScrollView, StyleSheet, Platform,
-  type TextInputProps, type ViewStyle, type StyleProp,
+  View,
+  Text,
+  TouchableOpacity,
+  TextInput,
+  ScrollView,
+  StyleSheet,
+  Platform,
+  type TextInputProps,
+  type ViewStyle,
+  type StyleProp,
 } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';

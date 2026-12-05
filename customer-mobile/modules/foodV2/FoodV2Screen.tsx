@@ -34,6 +34,7 @@ import FoodV2Categories from './FoodV2Categories';
 import FoodV2SectionShops from './FoodV2SectionShops';
 import { AddedToast } from './FoodV2Motion';
 import FoodV2SampleSheet from './FoodV2SampleSheet';
+import { useFoodScale, BAR_H, BAR_GAP } from './FoodV2Scale';
 
 /** Others → Food & groceries. `sections` / `onSection` drive the section pills in the green header;
  * `openSearch` opens the store search (then `onSearchOpened` is called once).
@@ -48,6 +49,10 @@ export default React.memo(FoodV2Screen);
 function FoodV2Body() {
   const { toast, c, route, shopCount, isLoading, isFailed, isEmpty } = useFoodV2();
   const { basketBar } = useFoodV2Ui();
+  const sc = useFoodScale();
+  // The toast sits just above the floating basket bar (which itself sits above the gesture bar), so on
+  // phones with a bottom inset it no longer overlaps the bar (it was a fixed 92 px).
+  const toastBottom = shopCount > 0 ? BAR_H + BAR_GAP + Math.max(sc.insets.bottom, 0) + 10 : 24 + sc.insets.bottom;
   return (
     <View style={[s.root, { backgroundColor: c.page }]}>
       {route.name === 'home' && (
@@ -63,7 +68,7 @@ function FoodV2Body() {
       {route.name === 'section' && <FoodV2SectionShops section={route.section} />}
       <FoodV2Saved sheet />
       <FoodV2SampleSheet />
-      <AddedToast stamp={toast.stamp} label={toast.label} bottom={shopCount > 0 ? 92 : 24} />
+      <AddedToast stamp={toast.stamp} label={toast.label} bottom={toastBottom} />
     </View>
   );
 }

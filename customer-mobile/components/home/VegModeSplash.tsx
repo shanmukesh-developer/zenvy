@@ -2,18 +2,18 @@
  * "Pure Veg" splash (owner, 10 Nov 2026: "while changing to veg, full screen green like Swiggy with sound", then
  * "something perfect and luxurious like Swiggy and Zomato"). Switching Home to Veg:
  *  1. a deep emerald wash spreads over the whole screen from the Veg tab (top right), soft light from the top;
- *  2. a photoreal cluster of fresh vegetables (Gemini art, cut out) rises into the centre and settles;
+ *  2. a large veg mark rises into the centre and its dot drops in (owner, 5 Dec 2026: the vegetables picture went,
+ *     "change it to a symbol");
  *  3. "SWITCHING TO" / "Pure Veg" (serif) with the veg mark, "Only vegetarian dishes from here", and a slim line that
  *     fills while it switches;
  *  4. it fades into the green Home. About 1.9 s, covers the bottom bar, plays the app's transition sound (silent on a
  *     silenced phone). Reduce motion: everything appears at once and fades.
  */
 import React, { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Modal, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { playMoment } from '../../utils/sounds';
 
-const CLUSTER = require('../../assets/home-redesign-2026-11-09/veg-splash-cluster-gemini-2026-11-10.webp');
 const SERIF = Platform.select({ android: 'serif', ios: 'Georgia', default: 'Georgia' });
 
 export default function VegModeSplash({ visible, originY = 120, onDone }: { visible: boolean; originY?: number; onDone: () => void }) {
@@ -59,8 +59,7 @@ export default function VegModeSplash({ visible, originY = 120, onDone }: { visi
   if (!visible) return null;
   const ox = width * 0.75;
   const R = Math.ceil(Math.hypot(Math.max(ox, width - ox), Math.max(originY, height - originY))) + 40;
-  const artW = Math.min(300, width * 0.74);
-  const artH = artW * 0.86;
+  const mark = Math.min(128, width * 0.32);
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => {}}>
@@ -77,18 +76,21 @@ export default function VegModeSplash({ visible, originY = 120, onDone }: { visi
         </Animated.View>
 
         <View style={st.center} pointerEvents="none">
-          {/* the vegetables rise and settle, with a soft shadow under them */}
-          <Animated.View style={{ width: artW, height: artH, alignItems: 'center', justifyContent: 'flex-end', opacity: art, transform: [{ translateY: art.interpolate({ inputRange: [0, 1], outputRange: [46, 0] }) }, { scale: art.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
-            <View style={[st.shadow, { width: artW * 0.7 }]} />
-            <Image source={CLUSTER} style={{ position: 'absolute', top: 0, width: artW, height: artH }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          {/* the veg mark rises and settles inside a soft ring of light; its dot drops in a beat later */}
+          <Animated.View style={{ width: mark * 1.9, height: mark * 1.9, alignItems: 'center', justifyContent: 'center', opacity: art, transform: [{ translateY: art.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { scale: art.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
+            <View style={[st.ring, { width: mark * 1.9, height: mark * 1.9, borderRadius: mark }]} />
+            <View style={[st.ring2, { width: mark * 1.45, height: mark * 1.45, borderRadius: mark }]} />
+            {/* the Indian veg mark (owner's reference, 5 Dec): a white tile, a green square outline, a solid green dot */}
+            <View style={[st.tile, { width: mark, height: mark, borderRadius: mark * 0.16, padding: mark * 0.1 }]}>
+              <View style={[st.bigBox, { borderRadius: mark * 0.06, borderWidth: Math.max(5, mark * 0.07) }]}>
+                <Animated.View style={[st.bigDot, { width: mark * 0.42, height: mark * 0.42, borderRadius: mark, transform: [{ scale: words.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1.18, 1] }) }] }]} />
+              </View>
+            </View>
           </Animated.View>
 
           <Animated.View style={{ alignItems: 'center', marginTop: 26, opacity: words, transform: [{ translateY: words.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
             <Text style={st.kicker} maxFontSizeMultiplier={1.2}>SWITCHING TO</Text>
-            <View style={st.titleRow}>
-              <View style={st.vegBox}><View style={st.vegDot} /></View>
-              <Text style={st.title} maxFontSizeMultiplier={1.2}>Pure Veg</Text>
-            </View>
+            <Text style={[st.title, { marginTop: 6 }]} maxFontSizeMultiplier={1.2}>Pure Veg</Text>
             <Text style={st.sub} maxFontSizeMultiplier={1.3}>Only vegetarian dishes from here</Text>
             <View style={st.track}>
               <Animated.View style={[st.fill, { transform: [{ scaleX: line }] }]} />
@@ -102,11 +104,12 @@ export default function VegModeSplash({ visible, originY = 120, onDone }: { visi
 
 const st = StyleSheet.create({
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingBottom: 30 },
-  shadow: { height: 18, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.32)', marginBottom: -4, transform: [{ scaleY: 0.6 }] },
+  ring: { position: 'absolute', backgroundColor: 'rgba(155,237,184,0.08)', borderWidth: 1, borderColor: 'rgba(155,237,184,0.18)' },
+  ring2: { position: 'absolute', backgroundColor: 'rgba(155,237,184,0.10)' },
+  tile: { backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
+  bigBox: { flex: 1, borderColor: '#119A48', alignItems: 'center', justifyContent: 'center' },
+  bigDot: { backgroundColor: '#119A48' },
   kicker: { color: 'rgba(255,255,255,0.72)', fontSize: 11.5, fontWeight: '800', letterSpacing: 3.2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  vegBox: { width: 26, height: 26, borderRadius: 6, borderWidth: 2.5, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
-  vegDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: '#7CE3A0' },
   title: { color: '#FFFFFF', fontFamily: SERIF, fontSize: 40, fontWeight: '700', letterSpacing: 0.3 },
   sub: { color: 'rgba(255,255,255,0.82)', fontSize: 14, fontWeight: '500', marginTop: 8 },
   track: { width: 120, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 20, overflow: 'hidden' },

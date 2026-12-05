@@ -21,7 +21,7 @@ export function PopularWeek() {
   return (
     <View style={{ marginTop: 22 }}>
       <View style={[g.secRow, { justifyContent: 'space-between' }]}>
-        <Text style={g.secTitle}>Popular This Week</Text>
+        <Text style={g.secTitle}>Popular this week</Text>
         <Press onPress={() => nav.push({ name: 'explore' })} label="View all" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
           <Text style={g.viewAll}>View all</Text>
           <IArrowRight size={13} color={NIGHT.violet} strokeWidth={1.8} />

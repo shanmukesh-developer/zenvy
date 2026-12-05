@@ -1,7 +1,7 @@
 /**
  * Food & groceries v2: small delights. All respect the system "reduce motion" setting.
  *  FloatY       gentle up-down float (hero basket, ~3 s loop, 3 px)
- *  ShineSweep   soft light sweep across a pill every few seconds ("Shop now")
+ *  ShineSweep   soft light sweep across a pill (no longer used on "Shop now": owner rule, no looping shine)
  *  PulseBlock   skeleton block that breathes (never fully transparent, so it always shows)
  *  SlideChips   chip row with a green indicator that slides to the selected chip
  *  AddedToast   "Added to basket" toast with a green check that pops in
@@ -86,8 +86,8 @@ export function SlideChips({ items, active, onSelect, chipBg, textColor, moreKey
     if (!l) return;
     if (!animated || reduce) { x.setValue(l.x); w.setValue(l.w); return; }
     Animated.parallel([
-      Animated.spring(x, { toValue: l.x, useNativeDriver: false, speed: 18, bounciness: 4 }),
-      Animated.spring(w, { toValue: l.w, useNativeDriver: false, speed: 18, bounciness: 4 }),
+      Animated.spring(x, { toValue: l.x, useNativeDriver: false, speed: 18, bounciness: 2 }),
+      Animated.spring(w, { toValue: l.w, useNativeDriver: false, speed: 18, bounciness: 2 }),
     ]).start();
   };
   useEffect(() => { move(ready); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [active, ready]);
@@ -105,7 +105,7 @@ export function SlideChips({ items, active, onSelect, chipBg, textColor, moreKey
             <PressScale key={it.key} onLayout={onLayout(it.key)} onPress={() => onSelect(it.key)} scaleTo={0.95}
               accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label}
               style={[st.chip, { backgroundColor: on ? (ready ? 'transparent' : FOOD.primary) : chipBg }]}>
-              <Text style={[st.chipText, { color: on ? '#FFFFFF' : textColor, fontWeight: on ? '500' : '400' }]}>{it.label}</Text>
+              <Text style={[st.chipText, { color: on ? '#FFFFFF' : textColor, fontWeight: on ? '600' : '400' }]} numberOfLines={1}>{it.label}</Text>
             </PressScale>
           );
         })}
@@ -125,23 +125,28 @@ export function AddedToast({ stamp, label, bottom }: { stamp: number; label: str
   const reduce = useReducedMotion();
   const o = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0.4)).current;
+  const rise = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!stamp) return;
     setShown(true);
-    o.setValue(0); pop.setValue(reduce ? 1 : 0.4);
+    o.setValue(0); pop.setValue(reduce ? 1 : 0.6); rise.setValue(reduce ? 0 : 10);
     Animated.timing(o, { toValue: 1, duration: 160, useNativeDriver: true }).start();
-    if (!reduce) Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 14 }).start();
+    // Gentle rise and a soft check pop (was a 14-bounciness spring that wobbled).
+    if (!reduce) {
+      Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 6 }).start();
+      Animated.timing(rise, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    }
     const t = setTimeout(() => Animated.timing(o, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setShown(false)), 1700);
     return () => clearTimeout(t);
-  }, [stamp, reduce, o, pop]);
+  }, [stamp, reduce, o, pop, rise]);
   if (!shown) return null;
   return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={[st.toast, { bottom, opacity: o }]}>
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessibilityLabel={`Added to basket${label ? `: ${label}` : ''}`} style={[st.toast, { bottom, opacity: o, transform: [{ translateY: rise }] }]}>
       <Animated.View style={[st.toastCheck, { transform: [{ scale: pop }] }]}>
         <Icon name="checkmark" size={16} color="#FFFFFF" />
       </Animated.View>
-      <Text style={st.toastText} numberOfLines={1}>Added to basket{label ? ` · ${label}` : ''}</Text>
+      <Text style={st.toastText} numberOfLines={1}><Text style={st.toastStrong}>Added</Text>{label ? ` · ${label}` : ' to basket'}</Text>
     </Animated.View>
   );
 }
@@ -153,6 +158,7 @@ const st = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 16, borderRadius: 18 },
   chipText: { fontSize: 13 },
   toast: { position: 'absolute', alignSelf: 'center', left: 24, right: 24, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 14, borderRadius: 24, backgroundColor: 'rgba(1,34,24,0.94)', borderWidth: 1, borderColor: 'rgba(95,208,138,0.45)' },
-  toastCheck: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#22A447', alignItems: 'center', justifyContent: 'center' },
-  toastText: { flex: 1, color: '#FFFFFF', fontSize: 13.5, fontWeight: '500' },
+  toastCheck: { width: 26, height: 26, borderRadius: 13, backgroundColor: FOOD.primary, alignItems: 'center', justifyContent: 'center' },
+  toastText: { flex: 1, color: 'rgba(255,255,255,0.9)', fontSize: 13.5, fontWeight: '500' },
+  toastStrong: { color: '#FFFFFF', fontWeight: '700' },
 });

@@ -35,7 +35,7 @@ export function SpinProgressPopup({ data, onClose }: { data: SpinProgress | null
       <Pressable style={s.overlay} onPress={onClose} accessibilityLabel="Close">
         <Pressable style={[s.card, { backgroundColor: colors.card, borderColor: d.edge }]} onPress={() => {}}>
           <View style={[s.iconWell, { backgroundColor: d.soft }]}>
-            <Ionicons name={earned ? 'gift' : 'sparkles-outline'} size={30} color={d.acc} />
+            <Ionicons name={earned ? 'gift' : 'trophy-outline'} size={30} color={d.acc} />
           </View>
           <Text style={[s.title, { color: colors.text }]} accessibilityRole="header">{title}</Text>
           <Text style={[s.body, { color: colors.textSecondary }]}>{body}</Text>

@@ -3,7 +3,8 @@
  * control, avatar, seat dots, cards and the bottom sheet. Thin line icons, hairlines, light weights.
  */
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Modal, ScrollView, useWindowDimensions, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, ScrollView, useWindowDimensions, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Image } from 'expo-image';
 import type { LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
