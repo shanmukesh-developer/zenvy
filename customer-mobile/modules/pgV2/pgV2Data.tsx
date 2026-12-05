@@ -64,7 +64,12 @@ export const reloadPgV2List = (opts?: { silent?: boolean }): Promise<void> => {
         data = await readJson(res);
         pgs = res.ok && Array.isArray(data) ? data : null;
       }
-      if (pgs) emit({ list: pgs.map((p) => ({ ...p, amenities: cleanAmenities(p.amenities) })), listState: 'ready' });
+      if (pgs) {
+        // A fresh list also drops the cached PG pages: they were kept for the whole session, so a pull-to-refresh
+        // never showed a changed rent, new photos or a bed freed / taken since the first visit.
+        detailCache.clear();
+        emit({ list: pgs.map((p) => ({ ...p, amenities: cleanAmenities(p.amenities) })), listState: 'ready' });
+      }
       else if (!snap.list.length) emit({ listState: 'error' });
     } catch {
       if (!snap.list.length) emit({ listState: 'error' });
