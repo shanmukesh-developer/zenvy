@@ -21,6 +21,9 @@ test('codes: name letters + smallest free number; brackets and digits in the nam
   assert.equal(makeLoginCode('MNP Aunty Shop (since 2010)', new Set()), 'mnpauntyshop1');
   assert.equal(makeLoginCode('Babai Shop (One 8)', new Set()), 'babaishop1');
   assert.equal(makeLoginCode('!!!', new Set()), 'stall1');
+  assert.equal(makeLoginCode('Charitha Food Centre', new Set()), 'charithafoodcentre1');
+  assert.equal(makeLoginCode('Triangle Food Court', new Set()), 'trianglefoodcourt1');
+  assert.equal(makeLoginCode('Supercalifragilistic Expialidocious', new Set()), 'supercalifragilistic1');
   assert.equal(normalizeLoginCode(' Biryani-Nation 1 '), 'biryanination1');
 });
 
