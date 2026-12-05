@@ -277,7 +277,7 @@ export default function PromotersPage() {
     <div className="text-fg">
       <PageHeader
         title="Promoters"
-        description="People who share a ZENV link or code. ₹100 for every 200 verified downloads (a new account created with a verified number on the phone that installed from their link, or that typed their code at sign-up)."
+        description="People who share a ZenWe link or code. ₹100 for every 200 verified downloads (a new account created with a verified number on the phone that installed from their link, or that typed their code at sign-up)."
         actions={(
           <>
             <Button leftIcon={<IconRefresh size={14} />} loading={loading} onClick={load}>Refresh</Button>

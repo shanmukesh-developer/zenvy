@@ -144,7 +144,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       {/* A render error shows a calm "Something went wrong — Restart" screen instead of a crash. */}
-      <ErrorBoundary appName="ZCS PG Partner">
+      <ErrorBoundary appName="ZenWe PG Partner">
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
           <StatusBar style="dark" />
           <ToastProvider>

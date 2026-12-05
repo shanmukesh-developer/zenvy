@@ -57,7 +57,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       {/* A render error shows a calm "Something went wrong — Restart" screen instead of a crash. */}
-      <ErrorBoundary appName="ZCS Campus Stall">
+      <ErrorBoundary appName="ZenWe Campus Stall">
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
           <StatusBar style="dark" />
           <ToastProvider>
