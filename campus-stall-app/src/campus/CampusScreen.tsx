@@ -16,6 +16,7 @@ import { AppState } from 'react-native';
 import { BookingCard, Tile } from './CampusParts';
 import { useCampusLive } from './useCampusLive';
 import { useSession } from '../state/SessionProvider';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const TABS: { key: CbTab; label: string }[] = [
   { key: 'pending', label: 'Pending' },
@@ -24,6 +25,7 @@ const TABS: { key: CbTab; label: string }[] = [
 ];
 
 export default function CampusScreen({ onSummary, onOpenTab }: { onSummary?: (s: CbSummary) => void; onOpenTab?: (tab: MainTab) => void }) {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStack>>();
   const { restaurant } = useSession();
   const [tab, setTab] = useState<CbTab>('pending');
@@ -118,7 +120,8 @@ export default function CampusScreen({ onSummary, onOpenTab }: { onSummary?: (s:
     <FlatList
       data={list || []}
       keyExtractor={(b) => b.id}
-      contentContainerStyle={{ padding: space.md, gap: space.sm, paddingBottom: space.xxl * 2 }}
+      // The stall name sat under the phone's status bar (5 Dec 2026): start below the top inset.
+      contentContainerStyle={{ padding: space.md, paddingTop: insets.top + space.sm, gap: space.sm, paddingBottom: space.xxl * 2 }}
       ListHeaderComponent={header}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(tab, true)} colors={[color.open]} />}
       renderItem={({ item }) => <BookingCard b={item} onPress={() => open(item)} />}
