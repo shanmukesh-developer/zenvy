@@ -9,6 +9,7 @@ import { View, Text, ScrollView, RefreshControl, Alert, Linking, BackHandler, St
 import { PressScale } from '../../../modules/others/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SafeImage from '../../../components/SafeImage';
 import {
   autoRideApi, AutoRideError, newIdempotencyKey, errorCopy, inr, fmtDeparture, fmtClock, fromNow, mmss, queueLabel,
@@ -30,6 +31,8 @@ export default function AutoTripScreen() {
   const id = String(Array.isArray(params.id) ? params.id[0] : params.id || '');
   const router = useRouter();
   const p = usePalette();
+  // The bottom bar sits above the Android navigation bar (3-button nav is taller than the old fixed padding).
+  const insets = useSafeAreaInsets();
   const now = useNow(1000);
 
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -581,7 +584,7 @@ export default function AutoTripScreen() {
       </ScrollView>
 
       {/* Sticky action bar */}
-      <View style={[ts.bar, { backgroundColor: p.card, borderTopColor: p.border }]}>
+      <View style={[ts.bar, { backgroundColor: p.card, borderTopColor: p.border, paddingBottom: Math.max(20, insets.bottom + 10) }]}>
         <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', gap: 8 }}>
           {step === 'select' ? (
             canBook ? (

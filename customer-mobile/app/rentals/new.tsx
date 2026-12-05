@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 import { formatINR } from '../../utils/format';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pickAndUploadImage, alertUploadError, type MediaPurpose } from '../../utils/imageUpload';
 import {
   rentalsApi, type OwnListing, type VehicleType, type Fuel, type Transmission, type PlateType, type DateRange, type WeeklyHours,
@@ -97,6 +98,8 @@ export default function ListVehicle() {
   const editId = typeof params.id === 'string' && params.id ? params.id : null;
   const router = useRouter();
   const p = usePalette();
+  // The bottom bar sits above the Android navigation bar (3-button nav is taller than the old fixed padding).
+  const insets = useSafeAreaInsets();
   const [form, setForm] = useState<Form>(EMPTY);
   const [listingId, setListingId] = useState<string | null>(editId);
   const [status, setStatus] = useState<string | null>(null);
@@ -422,7 +425,7 @@ export default function ListVehicle() {
           </View>
         )}
       </ScrollView>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, padding: 16, paddingBottom: 26, backgroundColor: p.bg, borderTopWidth: 1, borderTopColor: p.border }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, padding: 16, paddingBottom: Math.max(26, insets.bottom + 12), backgroundColor: p.bg, borderTopWidth: 1, borderTopColor: p.border }}>
         {step > 0 ? <Btn label="Back" kind="secondary" onPress={() => setStep((s) => s - 1)} style={{ flex: 1 }} /> : null}
         {step < STEPS.length - 1
           ? <Btn label={listingId ? 'Save & continue' : 'Continue'} loading={saving} onPress={next} style={{ flex: 2 }} />

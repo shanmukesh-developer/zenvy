@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, Alert } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { campusEventsApi, CampusEventsError, errorCopy, newIdempotencyKey, fmtClock, dayLabel, istYmd, inr, REG_STATUS_META, type EventDetail, type Slot, type SlotsResponse } from '../../../modules/campusEvents/campusEventsApi';
 import { EHeader, usePalette, Card, Btn, ErrorState, StateView, Notice, Row, useNow, useCampusEventsStatus, CE_HOME } from '../../../modules/campusEvents/ui';
@@ -17,6 +18,8 @@ export default function SlotBookingScreen() {
   const id = String(Array.isArray(params.id) ? params.id[0] : params.id || '');
   const router = useRouter();
   const p = usePalette();
+  // The bottom bar sits above the Android navigation bar (3-button nav is taller than the old fixed padding).
+  const insets = useSafeAreaInsets();
   const status = useCampusEventsStatus();
   const [ev, setEv] = useState<EventDetail | null>(null);
   const [data, setData] = useState<SlotsResponse | null>(null);
@@ -125,7 +128,7 @@ export default function SlotBookingScreen() {
         )}
       </ScrollView>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: p.bg, borderTopWidth: 1, borderTopColor: p.border }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: Math.max(24, insets.bottom + 12), backgroundColor: p.bg, borderTopWidth: 1, borderTopColor: p.border }}>
         {slot ? (
           <View style={{ marginBottom: 10 }} accessible accessibilityLabel={`Selected ${dayLabel(date || '')} ${fmtClock(slot.startAt)} to ${fmtClock(slot.endAt)}, ${slot.remaining} left, ${slot.price.isFree ? 'free' : slot.price.label}`}>
             <Row label={`${date ? dayLabel(date) : ''} · ${fmtClock(slot.startAt)}–${fmtClock(slot.endAt)}`} value={slot.price.isFree ? 'Free' : inr(slot.price.total)} strong />
