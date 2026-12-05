@@ -43,12 +43,19 @@ const errorText = (err: unknown, fallback: string) =>
 
 const EMPTY_RIDER = { name: '', phone: '', password: '', vehicleType: 'Bike' };
 
+/** Exact rupees for settling: the rounded tips would leave paise behind or trip the 'Tips were NOT cleared' check. */
+const exactTips = (p: Payout) => Math.max(0, p.tipsPaise != null ? Number(p.tipsPaise) / 100 : Number(p.unsettledTips) || 0);
+const exactEarnings = (p: Payout) => (p.earningsPaise != null ? Number(p.earningsPaise) / 100 : Number(p.totalDeliveryFees) || 0);
+
 interface Payout {
   riderId: string;
   totalDeliveries: number;
   totalDeliveryFees: number;
   /** Customer tips credited to the rider and not yet paid out. */
   unsettledTips?: number;
+  /** Exact amounts in paise (unsettledTips / totalDeliveryFees are rounded to whole rupees). */
+  tipsPaise?: number;
+  earningsPaise?: number;
   /** When the server built this list; sent back as `upTo` so later deliveries are not settled with it. */
   asOf?: string;
   riderName?: string;
@@ -209,7 +216,7 @@ export default function FleetManagement() {
   };
   const submitSettle = async (p: Payout, riderName: string, utr: string) => {
     if (settlingId) return;
-    const tips = Math.max(0, Number(p.unsettledTips) || 0);
+    const tips = exactTips(p);
     if (utr.trim().length < 3) { setNotice({ kind: 'error', text: 'A UTR / payment reference (at least 3 characters) is required to record a payout.' }); return; }
     setSettling(null);
     setSettlingId(p.riderId);
@@ -619,9 +626,9 @@ export default function FleetManagement() {
         {settling && (
           <div className="space-y-4">
             <dl className="space-y-1 rounded-lg border border-line p-3 text-sm">
-              <div className="flex justify-between"><dt className="text-fg-muted">Earnings ({settling.p.totalDeliveries} deliveries)</dt><dd className="tabular-nums">{formatINR(settling.p.totalDeliveryFees)}</dd></div>
-              {(Number(settling.p.unsettledTips) || 0) > 0 && <div className="flex justify-between"><dt className="text-fg-muted">Customer tips</dt><dd className="tabular-nums">{formatINR(settling.p.unsettledTips)}</dd></div>}
-              <div className="flex justify-between border-t border-line pt-1 font-medium"><dt>Total to pay</dt><dd className="tabular-nums">{formatINR((Number(settling.p.totalDeliveryFees) || 0) + Math.max(0, Number(settling.p.unsettledTips) || 0))}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Earnings ({settling.p.totalDeliveries} deliveries)</dt><dd className="tabular-nums">{formatINR(exactEarnings(settling.p))}</dd></div>
+              {exactTips(settling.p) > 0 && <div className="flex justify-between"><dt className="text-fg-muted">Customer tips</dt><dd className="tabular-nums">{formatINR(exactTips(settling.p))}</dd></div>}
+              <div className="flex justify-between border-t border-line pt-1 font-medium"><dt>Total to pay</dt><dd className="tabular-nums">{formatINR(Math.round((exactEarnings(settling.p) + exactTips(settling.p)) * 100) / 100)}</dd></div>
             </dl>
             {(Number(settling.p.cashHeld) || 0) > 0 && (
               <NoticeBox tone="warning">They also hold {formatINR(settling.p.cashHeld)} of cash-on-delivery money. It is not deducted here; collect it on Payments and payouts, Rider cash.</NoticeBox>
