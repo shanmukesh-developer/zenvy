@@ -14,7 +14,7 @@ import { KeyboardAwareScrollView } from '../ui/KeyboardAvoidingView';
 import { AddressBlock, CollectLine, Elapsed, ItemLines, NoteCallout, ReasonPicker } from './orderParts';
 
 export function NewOrderAlert() {
-  const { alertOrders, busy, accept, actionErrors, silence } = useStore();
+  const { alertOrders, busy, accept, actionErrors, silence, isGhostTap } = useStore();
   const voice = useVoice();
   const insets = useSafeAreaInsets();
   const order = alertOrders[0] || null;
@@ -23,6 +23,8 @@ export function NewOrderAlert() {
   useEffect(() => { setMode('view'); }, [order?.id]);
 
   if (!order) return null;
+  // A double tap on the previous order's button must not open Reject on / silence this (next) order.
+  const guarded = (fn: () => void) => () => { if (!isGhostTap(order.id)) fn(); };
   const more = alertOrders.length - 1;
   const b = busy[order.id];
   const err = !b && mode === 'view' ? actionErrors[order.id] : undefined;
@@ -79,12 +81,12 @@ export function NewOrderAlert() {
                 disabled={!!b}
               />
               <View style={styles.row}>
-                <Button label="Reject" variant="onRed" onPress={() => setMode('reject')} disabled={!!b} style={{ flex: 1 }} />
+                <Button label="Reject" variant="onRed" onPress={guarded(() => setMode('reject'))} disabled={!!b} style={{ flex: 1 }} />
                 <Button
                   label="Later"
                   variant="outlineOnRed"
                   icon="volume-mute"
-                  onPress={() => silence([order.id])}
+                  onPress={guarded(() => silence([order.id]))}
                   disabled={!!b}
                   style={{ flex: 1 }}
                   a11y="Stop ringing for this order. It stays in New"

@@ -63,7 +63,8 @@ export function ItemLines({ order, showPrices, max }: { order: Order; showPrices
   const list = max ? order.items.slice(0, max) : order.items;
   const more = order.items.length - list.length;
   if (order.items.length === 0) {
-    return <Text style={[font.small, { color: color.textMuted }]}>Loading items…</Text>;
+    // Only a socket placeholder (partial) is still loading; a loaded order with no readable items must not spin forever.
+    return <Text style={[font.small, { color: color.textMuted }]}>{order.partial ? 'Loading items…' : 'No items on this order'}</Text>;
   }
   return (
     <View style={{ gap: space.xs }}>
