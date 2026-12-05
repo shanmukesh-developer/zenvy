@@ -27,7 +27,9 @@ const fmtPart = (ymd: string, o: Intl.DateTimeFormatOptions) => new Date(`${ymd}
 const shortYmd = (ymd: string) => `${fmtPart(ymd, { day: 'numeric' })} ${fmtPart(ymd, { month: 'short' })} ${fmtPart(ymd, { year: 'numeric' })}`;
 /** "Sun, 25 Oct 2026" (no stray comma before the year). */
 const prettyYmd = (ymd: string) => `${fmtPart(ymd, { weekday: 'short' })}, ${shortYmd(ymd)}`;
-const DATES = Array.from({ length: 61 }, (_, i) => istYmd(i));
+/** Today (IST) and the next 60 days. Built when the picker opens, not at app start: a list made yesterday offered a
+ * "Today" the server now rejects as a past date. */
+const nextDates = () => Array.from({ length: 61 }, (_, i) => istYmd(i));
 const typeLabel = (t: PgRoomType) => `${roomTypeName(t.sharingType)} · ${t.hasAC ? 'AC' : 'Non-AC'}`;
 
 function Picker<T extends string>({ open, title, options, value, onPick, onClose }: {
@@ -149,7 +151,7 @@ export default function PgV2Booking() {
       <Picker open={picker === 'type'} title="Room type" value={chosen?.key || null} onPick={setTypeKey} onClose={() => setPicker(null)}
         options={bookable.map((t) => ({ key: t.key, label: typeLabel(t), sub: `${rentText(t)}/month · ${t.availableBeds} bed${t.availableBeds === 1 ? '' : 's'} free` }))} />
       <Picker open={picker === 'date'} title="Check-in date" value={date} onPick={setDate} onClose={() => setPicker(null)}
-        options={DATES.map((d, i) => ({ key: d, label: prettyYmd(d), sub: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : undefined }))} />
+        options={(picker === 'date' ? nextDates() : []).map((d, i) => ({ key: d, label: prettyYmd(d), sub: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : undefined }))} />
       <PgV2SentSheet
         open={sheetOpen && !!result?.ok}
         info={result?.ok ? { pgName: pg.name, roomType: chosen ? roomTypeName(chosen.sharingType) : 'Room', moveIn: date ? shortYmd(date) : '', deskUrl: DESK_URL } : null}
