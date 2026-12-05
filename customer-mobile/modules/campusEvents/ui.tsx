@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useRouter } from 'expo-router';
+import { useTopInset } from '../../utils/useTopInset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import SafeImage from '../../components/SafeImage';
@@ -86,8 +87,10 @@ const shade = (hex: string) => {
 export function EHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: React.ReactNode; onBack?: () => void }) {
   const p = usePalette();
   const router = useRouter();
+  // The old fixed 44 / 54 stays the minimum; a taller status bar (punch-hole, notch) pushes the header below the clock.
+  const top = useTopInset(44, 54);
   return (
-    <View style={[st.header, { borderBottomColor: p.band, backgroundColor: p.band }]}>
+    <View style={[st.header, { borderBottomColor: p.band, backgroundColor: p.band, paddingTop: top }]}>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Go back"
