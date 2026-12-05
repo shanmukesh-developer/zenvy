@@ -168,7 +168,8 @@ function validateStep(step: StepKey, s: WizardState, mode: 'create' | 'edit'): E
     if (hasLat !== hasLon) e.coords = 'Enter both latitude and longitude, or leave both empty.';
     else if (hasLat && (!Number.isFinite(Number(s.lat)) || Math.abs(Number(s.lat)) > 90 || !Number.isFinite(Number(s.lon)) || Math.abs(Number(s.lon)) > 180)) e.coords = 'Latitude must be −90…90 and longitude −180…180.';
     if (s.whatsapp.trim() && !isValidIndianMobile(s.whatsapp)) e.whatsapp = 'Use a 10-digit Indian mobile number starting with 6–9.';
-    if (local && !s.whatsapp.trim()) e.whatsapp = 'Customers reach the stall about their order on this number, so it is required.';
+    // Owner, 5 Dec 2026: a local stall may join before it shares a number (it signs in to ZenWe Vendor with its Store ID),
+    // so the WhatsApp number is optional; when given it must still be a valid mobile (checked above).
   }
   if (step === 'booking' && s.campusBooking) {
     const upi = s.upiId.trim().toLowerCase();
@@ -817,13 +818,12 @@ function LocationStep({ s, set, errors, stores }: StepProps & { stores: Store[] 
 
       <Field
         label="WhatsApp / phone"
-        required={isLocalVendorType(s.vendorType)}
-        optional={!isLocalVendorType(s.vendorType)}
+        optional
         error={errors.whatsapp}
         help={isLocalVendorType(s.vendorType)
           ? s.campusBooking
             ? 'Students can call or WhatsApp the stall about their booking. The stall can also sign in to ZenWe Campus Stall with this number.'
-            : 'Customers can WhatsApp or call the stall about their order. The vendor can also sign in to ZenWe Vendor with this number.'
+            : 'Customers can WhatsApp or call the stall about their order. Optional: without it the vendor signs in to ZenWe Vendor with the store name and password.'
           : 'ZenWe support and riders use it to reach the store. Not shown to customers for regular stores.'}
         aside={wa.length === 10 && isValidIndianMobile(wa) ? <a className="text-xs font-semibold text-success-text hover:underline" href={`https://wa.me/91${wa}`} target="_blank" rel="noreferrer">Test on WhatsApp ↗</a> : null}
       >
