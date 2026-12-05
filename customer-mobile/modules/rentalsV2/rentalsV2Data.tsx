@@ -16,6 +16,7 @@ import { DEMO_ITEMS, RENTALS_V2_DEMO_CONTENT, demoArt, type Feature } from './re
 import type { Category } from './rentalsV2Theme';
 import { apiFetch, readJson } from '../../utils/auth';
 import { API_URL } from '../../constants/api';
+import { useAuth } from '../../context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type LoadState = 'loading' | 'ready' | 'error';
@@ -169,6 +170,8 @@ const loadSavedRentals = async () => {
   } catch { /* unreadable: start empty */ }
 };
 let started = false;
+/** The account the vehicle list was loaded for ('' = signed out). */
+let loadedFor = '';
 let vInflight: Promise<void> | null = null;
 let rInflight: Promise<void> | null = null;
 
@@ -240,13 +243,23 @@ const Ctx = createContext<Store | null>(null);
 
 export function RentalsV2Provider({ children }: { children: React.ReactNode }) {
   const [s, setS] = useState<Snap>(snap);
+  const { user } = useAuth();
+  const userId = String((user as any)?._id || user?.id || '');
   useEffect(() => {
     subs.add(setS);
     setS(snap);
-    if (!started) { started = true; reloadAll(); }
+    if (!started) { started = true; loadedFor = userId; reloadAll(); }
     loadSavedRentals();
     return () => { subs.delete(setS); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Signing in (or switching account) reloads the vehicles: the list loaded signed out stayed empty ("sign in"), and
+  // one loaded for another account showed that account's licence state and hid the wrong owner's vehicles.
+  useEffect(() => {
+    if (!started || loadedFor === userId) return;
+    loadedFor = userId;
+    if (!userId) { emit({ vehicles: [], elig: null, vState: 'ready', vError: 'signin' }); return; }
+    reloadVehicles();
+  }, [userId]);
   const toggleSaved = useCallback((id: string) => {
     const next = new Set(snap.saved);
     if (next.has(id)) next.delete(id); else next.add(id);
