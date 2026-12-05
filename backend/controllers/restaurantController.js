@@ -86,7 +86,7 @@ const partnerAudit = async (req, targetId, action, details) => {
 // @desc    Restaurant / vendor login
 // @route   POST /api/restaurants/login
 // Body: { phone, password, app? } (login phone; a stall may also use its WhatsApp number)
-//    or { id | name | identifier, password, app? } (store UUID, exact store name, or a 10-digit phone)
+//    or { id | name | identifier, password, app? } (store UUID, stall sign-in ID, exact store name, or a 10-digit phone)
 const { isAccountLocked, recordAccountFailure, clearAccountFailures, syncAccountLock } = require('../middleware/lockoutMiddleware');
 // C1-7: admin took a live store down (see Restaurant.suspendedAt).
 const isSuspendedStore = (store) => !!store && store.isActive === false && !!store.suspendedAt;
@@ -124,11 +124,16 @@ const restaurantLogin = async (req, res) => {
     } else if (uuidRegex.test(id)) {
       restaurant = await Restaurant.findByPk(id);
     } else {
-      // Exact store name, case-insensitive. Never a LIKE pattern: '%' used to log into any store.
-      const { fn, col, where: sqlWhere } = require('sequelize');
-      restaurant = await Restaurant.findOne({
-        where: sqlWhere(fn('lower', col('name')), id.toLowerCase())
-      });
+      // Stall sign-in ID first ("biryanination1", any case / spaces: utils/storeLoginCode), then the exact store name,
+      // case-insensitive. Never a LIKE pattern: '%' used to log into any store.
+      const code = require('../utils/storeLoginCode').normalizeLoginCode(id);
+      if (code) restaurant = await Restaurant.findOne({ where: { loginCode: code } });
+      if (!restaurant) {
+        const { fn, col, where: sqlWhere } = require('sequelize');
+        restaurant = await Restaurant.findOne({
+          where: sqlWhere(fn('lower', col('name')), id.toLowerCase())
+        });
+      }
     }
 
     // Same reply for an unknown store and a wrong password (no store-name probing).

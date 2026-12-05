@@ -1232,9 +1232,11 @@ function SuccessPanel({ result, mode, onOpenStore, onClose }: { result: WizardRe
   const campus = !!result.booking || isBookingStall(result.store);
   const app = local ? (campus ? 'ZenWe Campus Stall' : 'ZenWe Vendor') : 'ZenWe Restaurant';
   const phone = tenDigits(result.store.partnerPhone || result.store.phone || (local ? result.store.whatsappNumber : '') || '');
+  // Stalls sign in with a short ID ("biryanination1", server utils/storeLoginCode); other partners with the UUID.
+  const loginId = (local && result.store.loginCode) || id;
   // WhatsApp link text never carries the password: a wa.me URL lands in browser history and link logs.
-  const waText = `${app} app login\nStore: ${result.store.name}${phone ? `\nPhone: ${phone}` : ''}\nStore ID: ${id}\nOpen the ${app} app and sign in with ${phone ? 'your phone number' : 'the Store ID'}. Your password follows in a separate message.`;
-  const loginText = `${app} app login\nStore: ${result.store.name}${phone ? `\nPhone: ${phone}` : ''}\nStore ID: ${id}${result.password ? `\nPassword: ${result.password}` : ''}\nOpen the ${app} app and sign in with ${phone ? 'your phone number' : 'the Store ID'} and the password.`;
+  const waText = `${app} app login\nStore: ${result.store.name}${phone ? `\nPhone: ${phone}` : ''}\nStore ID: ${loginId}\nOpen the ${app} app and sign in with ${phone ? 'your phone number or the Store ID' : 'the Store ID'}. Your password follows in a separate message.`;
+  const loginText = `${app} app login\nStore: ${result.store.name}${phone ? `\nPhone: ${phone}` : ''}\nStore ID: ${loginId}${result.password ? `\nPassword: ${result.password}` : ''}\nOpen the ${app} app and sign in with ${phone ? 'your phone number or the Store ID' : 'the Store ID'} and the password.`;
   return (
     <div className="flex-1 overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-2xl space-y-6">
@@ -1262,7 +1264,7 @@ function SuccessPanel({ result, mode, onOpenStore, onClose }: { result: WizardRe
             </div>
             <dl className="space-y-2 text-sm">
               {phone && <div className="flex flex-wrap items-center gap-2"><dt className="w-24 text-fg-muted">Phone</dt><dd className="flex-1"><code className="select-all text-success-text">{phone}</code></dd><CopyButton text={phone} /></div>}
-              <div className="flex flex-wrap items-center gap-2"><dt className="w-24 text-fg-muted">Store ID</dt><dd className="flex-1"><code className="select-all break-all text-success-text">{id}</code></dd><CopyButton text={id} /></div>
+              <div className="flex flex-wrap items-center gap-2"><dt className="w-24 text-fg-muted">Store ID</dt><dd className="flex-1"><code className="select-all break-all text-success-text">{loginId}</code></dd><CopyButton text={loginId} /></div>
               {result.password && <div className="flex flex-wrap items-center gap-2"><dt className="w-24 text-fg-muted">Password</dt><dd className="flex-1"><code className="select-all font-mono text-fg">{result.password}</code></dd><CopyButton text={result.password} /></div>}
             </dl>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

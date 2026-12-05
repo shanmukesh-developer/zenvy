@@ -93,6 +93,9 @@ const initRestaurantModel = (sequelize) => {
     visibleCampuses: { type: DataTypes.JSON, allowNull: true },
     isOpenNow: { type: DataTypes.BOOLEAN, defaultValue: true },
     whatsappNumber: { type: DataTypes.STRING, allowNull: true },
+    // Stall sign-in ID for the ZenWe Vendor app: store name + a number, lowercase ("biryanination1"), set by
+    // utils/storeLoginCode for every Local stall. Unique (checked in code). Private: never in public store reads.
+    loginCode: { type: DataTypes.STRING, allowNull: true },
     subscriptionTier: { type: DataTypes.STRING, defaultValue: 'free' }, // 'free' or 'premium'
     stallDescription: { type: DataTypes.TEXT, allowNull: true },
     promoOffer: { type: DataTypes.STRING, allowNull: true }, // e.g. 'Buy 2 Get 1 Free'

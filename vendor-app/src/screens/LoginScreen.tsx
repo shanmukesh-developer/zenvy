@@ -1,4 +1,5 @@
-// Vendor login: phone number + password created by Zenvy admin (POST /api/restaurants/login).
+// Vendor login: phone number or Store ID ("biryanination1", owner 5 Dec 2026) + password created by ZenWe admin
+// (POST /api/restaurants/login).
 // No presets, no pre-filled passwords.
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -27,12 +28,12 @@ function friendly(e: unknown, serverWaking: boolean): string {
   if (e instanceof ApiError) {
     if (e.status === 401) {
       if (/no password/i.test(e.message)) return 'Your password is not set yet. Call ZenWe support to set it.';
-      return 'Wrong phone number or password. Check and try again.';
+      return 'Wrong phone number, Store ID or password. Check and try again.';
     }
     if (e.status === 403) return e.message || 'This account is not allowed to log in here. Call ZenWe support.';
     // The account lock lasts 15 minutes (the server says so); the network limiter is shorter.
     if (e.status === 423 || e.status === 429) return /minutes/i.test(e.message) ? e.message : 'Too many tries. Please wait a minute and try again.';
-    if (e.status === 400) return 'Enter your phone number and password.';
+    if (e.status === 400) return 'Enter your phone number or Store ID and the password.';
     return e.message;
   }
   if (e instanceof NetworkError) return serverWaking ? 'ZenWe is waking up. Please try again in a few seconds.' : e.message;
@@ -43,6 +44,8 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { signIn, notice, clearNotice } = useSession();
   const [phone, setPhone] = useState('');
+  // A stall without a login phone signs in with its Store ID (letters + number, from ZenWe admin).
+  const [mode, setMode] = useState<'phone' | 'id'>('phone');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -56,7 +59,11 @@ export default function LoginScreen() {
 
   useEffect(() => {
     let alive = true;
-    loadSavedPhone().then((v) => { if (alive && v) setPhone((cur) => cur || v); });
+    loadSavedPhone().then((v) => {
+      if (!alive || !v) return;
+      setPhone((cur) => cur || v);
+      if (!normalizePhone(v)) setMode('id');
+    });
     health().then((ok) => { if (alive) setServer(ok ? 'up' : 'waking'); });
     return () => { alive = false; };
   }, []);
@@ -76,11 +83,11 @@ export default function LoginScreen() {
     if (submittingRef.current || locked) return;
     const id = phone.trim();
     if (!id || !password) {
-      setError('Enter your phone number and password.');
+      setError(mode === 'id' ? 'Enter your Store ID and password.' : 'Enter your phone number and password.');
       return;
     }
-    // Digits only and not 10 long = a typo, not a stall ID.
-    if (/^[\d\s+-]+$/.test(id) && !normalizePhone(id)) {
+    // Phone tab: anything but a 10-digit mobile number is a typo.
+    if (mode === 'phone' && !normalizePhone(id)) {
       setError('Enter your 10-digit mobile number.');
       return;
     }
@@ -128,7 +135,7 @@ export default function LoginScreen() {
         <View style={styles.brand}>
           <Image source={require('../../assets/zenwe-brand-badge-2026-11-04.png')} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={[font.h1, { color: color.text }]}>ZenWe Vendor</Text>
-          <Text style={[font.body, { color: color.textSecondary, textAlign: 'center' }]}>For campus stalls — tea, tiffin, juice and more</Text>
+          <Text style={[font.body, { color: color.textSecondary, textAlign: 'center' }]}>For stalls and local kitchens that deliver themselves</Text>
         </View>
 
         {notice ? (
@@ -139,26 +146,45 @@ export default function LoginScreen() {
         ) : null}
 
         <View style={styles.card}>
-          <Text style={styles.label}>Phone number</Text>
+          <View style={styles.modeRow} accessibilityRole="tablist">
+            {([['phone', 'Phone number'], ['id', 'Store ID']] as const).map(([m, label]) => {
+              const on = mode === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => { if (!on) { setMode(m); setPhone(''); setError(null); } }}
+                  disabled={submitting}
+                  style={[styles.modeBtn, on && styles.modeBtnOn]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                >
+                  <Text style={[font.label, { color: on ? color.text : color.textSecondary }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.label}>{mode === 'phone' ? 'Phone number' : 'Store ID'}</Text>
           <View style={styles.phoneRow}>
-            <Text style={[font.h3, { color: color.textSecondary, paddingLeft: space.sm }]}>+91</Text>
+            {mode === 'phone' ? <Text style={[font.h3, { color: color.textSecondary, paddingLeft: space.sm }]}>+91</Text> : null}
             <TextInput
+              key={mode}
               value={phone}
               onChangeText={(t) => { setPhone(t.slice(0, 40)); setError(null); }}
-              placeholder="98765 43210"
+              placeholder={mode === 'phone' ? '98765 43210' : 'e.g. biryanination1'}
               placeholderTextColor={color.textMuted}
-              keyboardType="phone-pad"
+              keyboardType={mode === 'phone' ? 'phone-pad' : 'default'}
               autoCapitalize="none"
               autoCorrect={false}
-              autoComplete="tel"
-              textContentType="telephoneNumber"
+              autoComplete={mode === 'phone' ? 'tel' : 'username'}
+              textContentType={mode === 'phone' ? 'telephoneNumber' : 'username'}
               editable={!submitting}
               returnKeyType="next"
               onSubmitEditing={() => pwRef.current?.focus()}
               style={[styles.input, { flex: 1, borderWidth: 0, fontSize: 20 }]}
-              accessibilityLabel="Phone number"
+              accessibilityLabel={mode === 'phone' ? 'Phone number' : 'Store ID'}
             />
           </View>
+          {mode === 'id' ? <Text style={[font.small, { color: color.textMuted, marginTop: space.xxs }]}>Your Store ID is in the login message from ZenWe.</Text> : null}
 
           <Text style={[styles.label, { marginTop: space.md }]}>Password</Text>
           <View style={styles.pwRow}>
@@ -186,8 +212,8 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.rememberRow}>
-            <Text style={[font.body, { color: color.text, flex: 1 }]}>Remember my phone number</Text>
-            <Switch value={remember} onValueChange={setRemember} trackColor={{ true: color.open, false: color.border }} thumbColor={color.surface} accessibilityLabel="Remember my phone number" />
+            <Text style={[font.body, { color: color.text, flex: 1 }]}>{mode === 'phone' ? 'Remember my phone number' : 'Remember my Store ID'}</Text>
+            <Switch value={remember} onValueChange={setRemember} trackColor={{ true: color.open, false: color.border }} thumbColor={color.surface} accessibilityLabel={mode === 'phone' ? 'Remember my phone number' : 'Remember my Store ID'} />
           </View>
 
           {error ? (
@@ -240,6 +266,9 @@ const styles = StyleSheet.create({
     minHeight: touch.secondary + 4, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, paddingHorizontal: space.sm,
     ...font.body, color: color.text, backgroundColor: color.surface,
   },
+  modeRow: { flexDirection: 'row', backgroundColor: color.bg, borderRadius: radius.md, padding: 3, marginBottom: space.md },
+  modeBtn: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md - 2 },
+  modeBtnOn: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border },
   phoneRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: color.border, borderRadius: radius.md },
   pwRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: color.border, borderRadius: radius.md },
   eye: { width: 64, height: touch.secondary, alignItems: 'center', justifyContent: 'center' },

@@ -1481,6 +1481,11 @@ const initializeApp = async () => {
     inBootQueue(() => require('./scripts/shop_sections_v1').runShopSectionsOnce())
       .then((r) => console.log('🥨 [SHOP_SECTIONS]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [SHOP_SECTIONS] failed:', err.message));
+    // 🔑 Stall sign-in IDs (owner, 5 Dec 2026): every Local stall without one gets "storename1" for the ZenWe Vendor app
+    // (utils/storeLoginCode). Idempotent; codes never change once set.
+    inBootQueue(() => require('./utils/storeLoginCode').fillMissingLoginCodes())
+      .then((r) => console.log('🔑 [STALL_LOGIN_CODES]', JSON.stringify(r)))
+      .catch((err) => console.warn('⚠️ [STALL_LOGIN_CODES] failed:', err.message));
 
 
 

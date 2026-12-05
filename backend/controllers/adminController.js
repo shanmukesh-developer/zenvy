@@ -976,6 +976,7 @@ exports.createRestaurant = async (req, res) => {
     const { patch: compPatch, changes: compChanges } = comp.hasComplianceInput(req.body) ? comp.validateCompliance(req.body, {}, { actor: 'admin' }) : { patch: {}, changes: {} };
     Object.assign(data, compPatch);
     const restaurant = await Restaurant.create(data);
+    await require('../utils/storeLoginCode').ensureLoginCode(restaurant); // Local stalls: Vendor app sign-in ID
     if (Object.keys(compChanges).length) await logAuditAction(req, restaurant.id, 'STORE_COMPLIANCE_UPDATED', { name: restaurant.name, changes: compChanges });
     clearRestaurantsCache();
     broadcastSystemUpdate(req, 'RESTAURANT_CREATED', publicRestaurant(restaurant));
@@ -1041,6 +1042,7 @@ exports.updateRestaurant = async (req, res) => {
     const deliveryFeeBefore = restaurant.deliveryFeeOverride ?? null;
     const cycleBefore = restaurant.settlementCycle || 'weekly';
     await restaurant.update(updateData);
+    await require('../utils/storeLoginCode').ensureLoginCode(restaurant); // a store made a Local stall gets its sign-in ID
     if (updateData.password || stallSwitched || (Number(restaurant.tokenVersion) || 0) !== tvBefore) {
       clearCachedUser(restaurant.id);
       // Partner sockets opened with the revoked token stop getting this store's orders now.

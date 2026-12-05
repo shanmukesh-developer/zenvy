@@ -9,6 +9,8 @@ const STORE_PRIVATE_FIELDS = ['pan', 'payoutUpiId', 'bankAccountHolder', 'bankAc
   'campusUpiId', 'campusUpiName', 'campusUpiQrUrl',
   // Admin-set special delivery price: customers see only the resulting fee in the bill preview.
   'deliveryFeeOverride',
+  // Stall sign-in ID for the ZenWe Vendor app (utils/storeLoginCode): admin and the stall only.
+  'loginCode',
   // How often ZenWe settles the store (admin only, utils/revenueReport).
   'settlementCycle'];
 const STORE_SECRET_FIELDS = ['password', 'commissionRate', 'commissionType', 'phone', 'tokenVersion', 'fcmTokens', ...STORE_PRIVATE_FIELDS];

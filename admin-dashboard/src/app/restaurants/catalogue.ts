@@ -59,6 +59,8 @@ export interface Store {
   partnerPhone?: string | null;
   /** A partner password is set (the hash is never sent). */
   hasPassword?: boolean;
+  /** Local stall sign-in ID for ZenWe Vendor ("biryanination1"), set by the server. */
+  loginCode?: string | null;
   /** In-Campus Booking on: a pickup-only stall that students pre-book; it signs in to ZCS Campus Stall. */
   campusBookingEnabled?: boolean | null;
   /** Phones with the partner / vendor app registered for push. */

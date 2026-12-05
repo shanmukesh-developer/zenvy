@@ -313,6 +313,8 @@ function LoginTab({ store, onChanged }: { store: Store; onChanged: (s: Store) =>
   const app = partnerAppName(store);
   const savedPhone = tenDigits(store.partnerPhone || store.phone);
   const signInPhone = savedPhone || (local ? tenDigits(store.whatsappNumber) : '');
+  // Stalls sign in with a short ID ("biryanination1", server utils/storeLoginCode); other partners with the UUID.
+  const signInId = (local && store.loginCode) || id;
   const [phone, setPhone] = useState(savedPhone);
   const [phoneSaving, setPhoneSaving] = useState(false);
   const [phoneError, setPhoneError] = useState('');
@@ -325,8 +327,8 @@ function LoginTab({ store, onChanged }: { store: Store; onChanged: (s: Store) =>
   useEffect(() => { setPhone(savedPhone); }, [savedPhone]);
   const phoneDirty = tenDigits(phone) !== savedPhone;
   // WhatsApp link text never carries the password: a wa.me URL lands in browser history and link logs.
-  const waText = `${app} app login\nStore: ${store.name}${signInPhone ? `\nPhone: ${signInPhone}` : ''}\nStore ID: ${id}\nOpen the ${app} app and sign in with ${signInPhone ? 'your phone number' : 'the Store ID'}. Your password follows in a separate message.`;
-  const loginText = (password: string) => `${app} app login\nStore: ${store.name}${signInPhone ? `\nPhone: ${signInPhone}` : ''}\nStore ID: ${id}\nPassword: ${password}\nOpen the ${app} app and sign in with ${signInPhone ? 'your phone number' : 'the Store ID'} and the password.`;
+  const waText = `${app} app login\nStore: ${store.name}${signInPhone ? `\nPhone: ${signInPhone}` : ''}\nStore ID: ${signInId}\nOpen the ${app} app and sign in with ${signInPhone ? 'your phone number or the Store ID' : 'the Store ID'}. Your password follows in a separate message.`;
+  const loginText = (password: string) => `${app} app login\nStore: ${store.name}${signInPhone ? `\nPhone: ${signInPhone}` : ''}\nStore ID: ${signInId}\nPassword: ${password}\nOpen the ${app} app and sign in with ${signInPhone ? 'your phone number or the Store ID' : 'the Store ID'} and the password.`;
 
   const savePhone = async () => {
     const ten = tenDigits(phone);
@@ -376,8 +378,8 @@ function LoginTab({ store, onChanged }: { store: Store; onChanged: (s: Store) =>
           <li>Enter the password you shared.</li>
         </ol>
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <code className="flex-1 select-all break-all rounded-lg border border-line bg-surface px-3 py-2 text-xs text-success-text">{id}</code>
-          <CopyButton text={id} label="Copy Store ID" />
+          <code className="flex-1 select-all break-all rounded-lg border border-line bg-surface px-3 py-2 text-xs text-success-text">{signInId}</code>
+          <CopyButton text={signInId} label="Copy Store ID" />
         </div>
         <p className="text-xs text-fg-muted">ZenWe stores only a hash, so the current password cannot be shown. Reset it to share a new one.</p>
         {local && !store.hasPassword && (isBookingStall(store)
