@@ -5,7 +5,8 @@
  * PG-only: nothing here is shared with other sections.
  */
 import React, { useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, Animated, type StyleProp, type ViewStyle } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { PressScale } from '../others/motion';
 import { useConnectionState } from '../../utils/offlineStatus';
 import { Image } from 'expo-image';

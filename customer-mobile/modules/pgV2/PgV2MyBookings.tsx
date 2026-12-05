@@ -40,6 +40,7 @@ function BookingCard({ b, onView, onCancelled }: { b: MyPgBooking; onView: () =>
   const hostelId = b.hostel?.id || b.hostelId || b.id;
   const canCancel = isUpcoming(b);
   const doCancel = async () => {
+    if (busy) return; // the button has no disabled state: a second tap sent a second cancel
     setBusy(true);
     const r = await cancelBookingRequest(b.id);
     setBusy(false);

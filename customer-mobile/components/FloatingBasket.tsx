@@ -8,6 +8,7 @@ import { FloatingPulse } from './AnimatedSection';
 import { formatINR, plural } from '../utils/format';
 import { useNavAccent } from './local/dietLightTheme';
 import CartDropTarget from './CartDropTarget';
+import { PopOnChange, SlideUpIn } from './ZenMotion';
 
 /**
  * The floating basket on the pages that have no basket bar of their own (Home and Local): the round basket button
@@ -29,15 +30,16 @@ export const FloatingBasketBar = React.memo(function FloatingBasketBar({ isDark,
   if (!(totalItems > 0)) return null;
   return (
     <View style={s.floatingCartWrap} pointerEvents="box-none">
+      <SlideUpIn distance={36}>
       <TouchableOpacity
         activeOpacity={0.92}
         style={[s.floatingCartBar, { backgroundColor: isDark ? '#1C1917' : '#FFFFFF', borderColor: accent }]}
         onPress={() => onOpen(kind)}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-          <View style={[s.floatingCartBadge, { backgroundColor: accent }]}>
+          <PopOnChange value={totalItems} scale={1.3} style={[s.floatingCartBadge, { backgroundColor: accent }]}>
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFF' }}>{totalItems}</Text>
-          </View>
+          </PopOnChange>
           <View style={{ flex: 1 }}>
             <Text style={[s.floatingCartLabel, { color: txt }]} numberOfLines={1}>
               {plural(totalItems, 'item')} added
@@ -52,6 +54,7 @@ export const FloatingBasketBar = React.memo(function FloatingBasketBar({ isDark,
           <Ionicons name="chevron-forward" size={15} color="#FFF" />
         </View>
       </TouchableOpacity>
+      </SlideUpIn>
     </View>
   );
 });
@@ -92,9 +95,9 @@ const BasketFab = React.memo(function BasketFab({ onPress }: { onPress: () => vo
         <Ionicons name="bag-handle-outline" size={30} color={FAB_BLUE} style={{ marginTop: -1 }} />
       </Animated.View>
       {totalItems > 0 ? (
-        <View style={[s.fabBadge, { backgroundColor: FAB_BLUE, borderColor: '#FFFFFF' }]} pointerEvents="none">
+        <PopOnChange value={totalItems} scale={1.3} style={[s.fabBadge, { backgroundColor: FAB_BLUE, borderColor: '#FFFFFF' }]}>
           <Text style={[s.fabBadgeText, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.3}>{totalItems > 99 ? '99+' : totalItems}</Text>
-        </View>
+        </PopOnChange>
       ) : null}
     </DopaminePressable>
   );

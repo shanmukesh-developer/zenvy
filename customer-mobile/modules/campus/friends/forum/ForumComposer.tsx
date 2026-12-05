@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, Alert, Switch, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert, Switch, Platform } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../../components/KeyboardAvoidingView';
 import { VenetianMask, Plus, X, Link2, Search, Check, ShieldAlert, Info } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';

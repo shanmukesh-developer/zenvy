@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, RefreshControl, BackHandler, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl, BackHandler, StyleSheet, Alert } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Search, HelpCircle, Star, Bookmark, PenLine, Gavel, Plus, ChevronRight, ShieldCheck, Sparkles, Hourglass } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';
 import type { CampusRole } from '../../../../types/campus';

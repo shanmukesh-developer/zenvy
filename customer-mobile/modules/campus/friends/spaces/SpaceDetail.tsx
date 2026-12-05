@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, RefreshControl, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl, StyleSheet, Alert } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Ellipsis, Radio, Pencil, CircleX, Play, Square, Users, CalendarClock, Headphones, Hourglass, Wifi, Ban } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';
 import { FriendsColors, FS, FR, FT, fui } from '../friendsTheme';

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Platform, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform, RefreshControl } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SHADOWS, RADIUS, surfaceLift } from '../constants/theme';
@@ -21,7 +22,8 @@ import { safeId } from '../utils/ids';
 import { Ionicons } from '@expo/vector-icons';
 import { formatISTDate } from '../utils/format';
 import { useTopInset } from '../utils/useTopInset';
-import SymbolIcon from '../components/SymbolIcon';
+import { mixHex } from '../utils/themeNow';
+import { SkeletonList } from '../modules/others/motion';
 
 interface NotificationItem {
   id: string;
@@ -361,25 +363,15 @@ export default function NotificationsScreen() {
     }
   };
 
+  // One colour per kind of alert: red for emergencies, amber for warnings, green for good news (friends,
+  // badges, rewards), the diet accent for everything else. Dark mode uses the lighter shade of each.
   const getTypeColors = (type: string) => {
-    if (isDark) {
-      switch (type) {
-        case 'emergency': return ['#EF4F5F', '#EF4F5F'];
-        case 'warning': return ['#F59E0B', '#F59E0B'];
-        case 'promo': return [d.acc, d.acc];
-        case 'friend_accepted': return ['#10B981', '#10B981'];
-        case 'chat_message': return [d.acc, d.acc];
-        default: return [d.acc, d.acc];
-      }
-    } else {
-      switch (type) {
-        case 'emergency': return ['#EF4F5F', '#EF4F5F'];
-        case 'warning': return ['#D97706', '#D97706'];
-        case 'promo': return [d.acc, d.acc];
-        case 'friend_accepted': return ['#059669', '#059669'];
-        case 'chat_message': return [d.acc, d.acc];
-        default: return [d.acc, d.acc];
-      }
+    switch (type) {
+      case 'emergency': return [isDark ? '#F87171' : '#DC2626', ''];
+      case 'warning': case 'SURGE': return [isDark ? '#FBBF24' : '#B45309', ''];
+      case 'friend_accepted': case 'FRIEND_ACCEPTED': case 'BADGE': case 'WALL_WINNER_REWARD': case 'SPIN_EARNED':
+        return [isDark ? '#34D399' : '#047857', ''];
+      default: return [d.acc, ''];
     }
   };
 
@@ -390,6 +382,9 @@ export default function NotificationsScreen() {
   const cardBg = d.card;
   const border = colors.border;
   const goldColor = d.acc;
+  const hair = isDark ? d.edge : d.line;
+  // Readable red for destructive actions and errors on both the light band and dark surfaces.
+  const dangerInk = isDark ? '#F87171' : '#B91C1C';
 
   const nonVegWords = ['chicken', 'mutton', 'meat', 'beef', 'pork', 'fish', 'prawn', 'wings', 'tandoori chicken', 'shawarma'];
   const displayedNotifications = notifications.filter(n => {
@@ -403,69 +398,163 @@ export default function NotificationsScreen() {
     return true;
   });
 
+  const unreadCount = displayedNotifications.filter(n => !n.read).length;
+  // "New" (unread when this visit opened) first, then "Earlier": the list reads like an inbox, not one long stack.
+  const newOnes = displayedNotifications.filter(n => !n.read);
+  const earlier = displayedNotifications.filter(n => n.read);
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)' as any);
+    }
+  };
+
+  const renderCard = (n: NotificationItem, idx: number) => {
+    const indicatorColor = getTypeColors(n.type)[0];
+    const time = formatTime(n.timestamp);
+    return (
+      <DopaminePressable
+        key={n.id || String(idx)}
+        activeScale={0.98}
+        sound="click"
+        onPress={() => handleNotificationPress(n)}
+        accessibilityRole="button"
+        accessibilityLabel={`${n.read ? '' : 'New. '}${n.title}. ${n.body}${time ? `. ${time}` : ''}`}
+        style={[
+          s.card,
+          {
+            backgroundColor: n.read ? cardBg : (isDark ? mixHex(cardBg, indicatorColor, 0.08) : mixHex('#FFFFFF', indicatorColor, 0.04)),
+            borderColor: n.read ? hair : mixHex(isDark ? cardBg : '#FFFFFF', indicatorColor, 0.35),
+          },
+          surfaceLift(isDark),
+        ]}
+      >
+        <View style={s.cardHeader}>
+          <View style={[s.iconBadge, { backgroundColor: isDark ? mixHex(cardBg, indicatorColor, 0.18) : mixHex('#FFFFFF', indicatorColor, 0.1) }]}>
+            <Ionicons name={getIconForType(n.type)} size={20} color={indicatorColor} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={s.titleRow}>
+              {/* A dot, not a thicker left border: the card no longer jumps sideways when it turns read */}
+              {!n.read ? <View style={[s.unreadDot, { backgroundColor: indicatorColor }]} /> : null}
+              <Text style={[s.cardTitle, { color: txt }, !n.read && { fontWeight: '800' }]} numberOfLines={2}>
+                {n.title || 'Notification'}
+              </Text>
+              {time ? <Text style={[s.timeText, { color: !n.read ? indicatorColor : txtSec }]}>{time}</Text> : null}
+            </View>
+            {n.body ? (
+              <Text style={[s.cardBody, { color: n.read ? txtSec : txt }]} numberOfLines={3}>
+                {n.body}
+              </Text>
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            style={s.deleteBtn}
+            onPress={() => deleteNotification(n.id)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete notification: ${n.title || 'notification'}`}
+          >
+            <Ionicons name="close" size={16} color={txtSec} />
+          </TouchableOpacity>
+        </View>
+      </DopaminePressable>
+    );
+  };
+
+  const groupHead = (label: string, count: number) => (
+    <View style={s.groupHead}>
+      <View style={[s.groupBar, { backgroundColor: goldColor }]} />
+      <Text style={[s.groupHeadText, { color: isDark ? txt : d.dk }]} accessibilityRole="header">{label}</Text>
+      <View style={[s.groupCount, { backgroundColor: d.soft }]}>
+        <Text style={[s.groupCountText, { color: goldColor }]}>{count}</Text>
+      </View>
+    </View>
+  );
+
   return (
     <View style={[s.container, { paddingTop: topPad, backgroundColor: d.top }]}>
       {/* Header */}
-      <View style={[s.header, { borderBottomColor: d.top, backgroundColor: d.top }]}>
+      <View style={[s.header, { backgroundColor: d.top }]}>
         <TouchableOpacity
           style={[s.backBtn, { borderColor: d.line, backgroundColor: d.card }]}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/(tabs)' as any);
-            }
-          }}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          onPress={goBack}
         >
-          <Ionicons name="arrow-back" size={20} color={d.dk} />
+          <Ionicons name="chevron-back" size={20} color={d.dk} />
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={[s.subText, { color: goldColor }]}>
-            {(() => {
-              const unread = displayedNotifications.filter(n => !n.read).length;
-              return unread > 0 ? `${unread} unread` : 'All caught up';
-            })()}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[s.subText, { color: goldColor }]} accessibilityLiveRegion="polite">
+            {loading ? 'Checking…' : unreadCount > 0 ? `${unreadCount} new` : 'All caught up'}
           </Text>
-          <Text style={[s.title, { color: d.dk }]}>Notifications</Text>
+          <Text style={[s.title, { color: d.dk }]} accessibilityRole="header">Notifications</Text>
         </View>
         {notifications.length > 0 && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity onPress={markAllAsRead} style={s.actionHeaderBtn} accessibilityRole="button" accessibilityLabel="Mark all read">
-            <Text style={[s.actionHeaderBtnText, { color: goldColor }]}>Mark all read</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={clearAllNotifications} style={s.actionHeaderBtn} accessibilityRole="button" accessibilityLabel="Clear all">
-            <Text style={[s.actionHeaderBtnText, { color: COLORS.red }]}>Clear all</Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {unreadCount > 0 ? (
+            <TouchableOpacity onPress={markAllAsRead} style={[s.actionHeaderBtn, { backgroundColor: d.card, borderColor: d.line }]} accessibilityRole="button" accessibilityLabel="Mark all read">
+              <Ionicons name="checkmark-done" size={14} color={goldColor} />
+              <Text style={[s.actionHeaderBtnText, { color: goldColor }]}>Read all</Text>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity onPress={clearAllNotifications} style={[s.actionHeaderBtn, { backgroundColor: d.card, borderColor: d.line }]} accessibilityRole="button" accessibilityLabel="Clear all notifications">
+            <Ionicons name="trash-outline" size={14} color={dangerInk} />
+            <Text style={[s.actionHeaderBtnText, { color: dangerInk }]}>Clear</Text>
           </TouchableOpacity>
         </View>
         )}
       </View>
 
       {loadError && !loading ? (
-        <TouchableOpacity activeOpacity={0.85} onPress={handleRefresh} style={{ marginHorizontal: 16, marginTop: 12, padding: 10, borderRadius: 12, backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(239,68,68,0.08)' }}>
-          <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{loadError}</Text>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={handleRefresh}
+          style={[s.errorBanner, { backgroundColor: isDark ? 'rgba(248,113,113,0.12)' : '#FEF2F2', borderColor: isDark ? 'rgba(248,113,113,0.3)' : '#FECACA' }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${loadError} Tap to try again`}
+        >
+          <Ionicons name="cloud-offline-outline" size={16} color={dangerInk} />
+          <Text style={[s.errorBannerText, { color: dangerInk }]}>{loadError}</Text>
+          <Ionicons name="refresh" size={16} color={dangerInk} />
         </TouchableOpacity>
       ) : null}
 
       {/* Main Content */}
       {loading ? (
-        <View style={[s.center, { backgroundColor: bg }]}>
-          <ActivityIndicator size="large" color={goldColor} />
+        <View style={[s.loadingWrap, { backgroundColor: bg }]} accessibilityLabel="Loading notifications">
+          <SkeletonList count={5} height={78} />
         </View>
       ) : displayedNotifications.length === 0 ? (
         <ScrollView
           style={{ backgroundColor: bg }}
           contentContainerStyle={[s.center, { flexGrow: 1 }]}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={goldColor} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={goldColor} colors={[goldColor]} />}
         >
           <BounceIn>
             <View style={s.emptyState}>
-              <Ionicons name="notifications-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-              <Text style={[s.emptyTitle, { color: txt }]}>No notifications yet</Text>
+              <View style={[s.emptyIconWell, { backgroundColor: d.soft }]}>
+                <Ionicons name="notifications-outline" size={34} color={goldColor} />
+              </View>
+              <Text style={[s.emptyTitle, { color: txt }]}>{signedIn ? "You're all caught up" : 'No notifications yet'}</Text>
               <Text style={[s.emptyDesc, { color: txtSec }]}>
-                Order updates and announcements will show here. Pull down to refresh.
+                {signedIn
+                  ? 'Order updates, deliveries and campus announcements will show here. Pull down to refresh.'
+                  : 'Sign in to get updates on your orders here, on any phone.'}
               </Text>
+              {!signedIn ? (
+                <TouchableOpacity
+                  style={[s.emptyBtn, { backgroundColor: goldColor }]}
+                  onPress={() => router.push('/login' as any)}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                >
+                  <Text style={[s.emptyBtnText, { color: d.onAcc }]}>Sign in</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </BounceIn>
         </ScrollView>
@@ -474,72 +563,45 @@ export default function NotificationsScreen() {
           style={{ flex: 1, backgroundColor: bg }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={s.scrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={goldColor} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={goldColor} colors={[goldColor]} />}
         >
           <StaggeredSection delay={50} direction="up">
-            <View style={s.list}>
-              {displayedNotifications.map((n, idx) => {
-                const indicatorColor = getTypeColors(n.type)[0];
-                return (
-                  <DopaminePressable
-                    key={n.id || String(idx)}
-                    activeScale={0.97}
-                    sound="click"
-                    onPress={() => handleNotificationPress(n)}
-                    style={[
-                      s.card,
-                      {
-                        backgroundColor: cardBg,
-                        borderColor: border,
-                      },
-                      !n.read && {
-                        borderColor: indicatorColor,
-                        borderLeftWidth: 4,
-                        borderLeftColor: indicatorColor
-                      }
-                    ]}
-                  >
-                    <View style={s.cardHeader}>
-                      <View style={[s.iconBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)', borderColor: border, borderWidth: 1 }]}>
-                        <Ionicons name={getIconForType(n.type)} size={20} color={indicatorColor} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={s.titleRow}>
-                          <Text style={[s.cardTitle, { color: txt }, !n.read && { fontWeight: '900' }]} numberOfLines={1}>
-                            {n.title}
-                          </Text>
-                          <Text style={[s.timeText, { color: txtSec }]}>{formatTime(n.timestamp)}</Text>
-                        </View>
-                        <Text style={[s.cardBody, { color: txtSec }, !n.read && { color: txt, fontWeight: '700' }]}>
-                          {n.body}
-                        </Text>
-                      </View>
-
-                      <TouchableOpacity
-                        style={s.deleteBtn}
-                        onPress={() => deleteNotification(n.id)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Delete notification"
-                      >
-                        <SymbolIcon name="close" style={{ color: '#EF4444', fontSize: 13, fontWeight: '700' }} />
-                      </TouchableOpacity>
-                    </View>
-                  </DopaminePressable>
-                );
-              })}
-            </View>
+            {newOnes.length > 0 ? (
+              <>
+                {groupHead('New', newOnes.length)}
+                <View style={s.list}>{newOnes.map(renderCard)}</View>
+              </>
+            ) : null}
+            {earlier.length > 0 ? (
+              <>
+                {groupHead(newOnes.length > 0 ? 'Earlier' : 'Recent', earlier.length)}
+                <View style={s.list}>{earlier.map(renderCard)}</View>
+              </>
+            ) : null}
           </StaggeredSection>
-          {signedIn && hasMore && (
+          {signedIn && hasMore ? (
             <TouchableOpacity
-              style={[s.olderBtn, { backgroundColor: cardBg, borderColor: border }, surfaceLift(isDark)]}
+              style={[s.olderBtn, { backgroundColor: cardBg, borderColor: hair }, surfaceLift(isDark), loadingMore && { opacity: 0.8 }]}
               onPress={loadOlder}
               disabled={loadingMore}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Load older notifications"
+              accessibilityState={{ busy: loadingMore }}
             >
-              {loadingMore ? <ActivityIndicator size="small" color={goldColor} /> : <Text style={[s.olderBtnText, { color: goldColor }]}>Load older notifications</Text>}
+              {loadingMore ? <ActivityIndicator size="small" color={goldColor} /> : (
+                <>
+                  <Ionicons name="time-outline" size={15} color={goldColor} />
+                  <Text style={[s.olderBtnText, { color: goldColor }]}>Load older notifications</Text>
+                </>
+              )}
             </TouchableOpacity>
+          ) : (
+            <View style={s.endRow}>
+              <View style={[s.endLine, { backgroundColor: hair }]} />
+              <Text style={[s.endText, { color: txtSec }]}>No older notifications</Text>
+              <View style={[s.endLine, { backgroundColor: hair }]} />
+            </View>
           )}
         </ScrollView>
       )}
@@ -554,31 +616,50 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingBottom: 16,
-    borderBottomWidth: 1
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12
   },
-  backIcon: { fontSize: 32, fontWeight: '300' },
   subText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
-  title: { fontSize: 18, fontWeight: '900' },
+  title: { fontSize: 20, fontWeight: '900', letterSpacing: -0.2 },
 
   actionHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   actionHeaderBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.3,
   },
+
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  errorBannerText: { flex: 1, fontSize: 12.5, fontWeight: '700', lineHeight: 17 },
+
+  loadingWrap: { flex: 1, padding: 16 },
 
   center: {
     flex: 1,
@@ -589,40 +670,44 @@ const s = StyleSheet.create({
 
   emptyState: {
     alignItems: 'center',
-    textAlign: 'center',
   },
+  emptyIconWell: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   emptyTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.3,
-    marginBottom: 8,
+    fontSize: 17,
+    fontWeight: '800',
+    marginBottom: 6,
+    textAlign: 'center',
   },
   emptyDesc: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 16,
-    maxWidth: 240,
+    lineHeight: 19,
+    maxWidth: 270,
   },
+  emptyBtn: { marginTop: 18, minHeight: 44, paddingHorizontal: 28, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  emptyBtnText: { fontSize: 14, fontWeight: '800' },
 
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
   },
 
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 10 },
+  groupBar: { width: 4, height: 16, borderRadius: 2 },
+  groupHeadText: { fontSize: 15, fontWeight: '800' },
+  groupCount: { minWidth: 22, height: 20, paddingHorizontal: 6, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  groupCountText: { fontSize: 11.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+
   list: {
-    gap: 12,
+    gap: 10,
+    marginBottom: 18,
   },
 
   card: {
     padding: 14,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+    borderRadius: 18,
+    borderWidth: 1,
   },
 
   cardHeader: {
@@ -634,41 +719,53 @@ const s = StyleSheet.create({
   iconBadge: {
     width: 42,
     height: 42,
-    borderRadius: 14,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   titleRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
+    alignItems: 'flex-start',
+    gap: 6,
+    marginBottom: 3,
   },
 
+  unreadDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+
   cardTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    lineHeight: 19,
     flex: 1,
   },
 
   timeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 2,
+    marginLeft: 4,
   },
 
   cardBody: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: 18,
   },
 
-  olderBtn: { alignSelf: 'center', marginTop: 4, marginBottom: 24, paddingHorizontal: 20, height: 44, minWidth: 200, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1 },
-  olderBtnText: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
+  olderBtn: { flexDirection: 'row', gap: 6, alignSelf: 'center', marginTop: 2, marginBottom: 24, paddingHorizontal: 20, height: 44, minWidth: 220, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1 },
+  olderBtnText: { fontSize: 13, fontWeight: '700' },
+  endRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 20 },
+  endLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  endText: { fontSize: 12, fontWeight: '600' },
   deleteBtn: {
-    padding: 6,
-    marginLeft: 4,
-    alignSelf: 'center',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 2,
+    marginTop: -4,
+    marginRight: -6,
   }
 });

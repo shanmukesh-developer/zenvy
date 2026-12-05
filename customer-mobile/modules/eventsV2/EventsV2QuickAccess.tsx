@@ -25,7 +25,7 @@ export default function QuickAccess() {
   const items = [
     { key: 'regs', title: 'Registrations', sub: 'View and manage', Icon: IClipboard, badge: d.my.registrations, on: need(() => nav.push({ name: 'mine' })) },
     { key: 'tickets', title: 'My tickets', sub: 'Your bookings', Icon: ITicket, badge: d.my.tickets, on: need(() => nav.push({ name: 'tickets' })) },
-    { key: 'checkin', title: 'Check-in', sub: d.isStaff ? 'Scan entry tickets' : 'Show your entry QR', Icon: IScan, badge: 0, on: need(() => (d.isStaff ? nav.go('/campus-events/check-in') : nav.push({ name: 'tickets' }))) },
+    { key: 'checkin', title: 'Check-in', sub: d.isStaff ? 'Scan entry tickets' : 'Your entry QR', Icon: IScan, badge: 0, on: need(() => (d.isStaff ? nav.go('/campus-events/check-in') : nav.push({ name: 'tickets' }))) },
     { key: 'create', title: 'Create event', sub: d.isOrganizer ? 'Host your own' : 'Request to host', Icon: ICalendarPlus, badge: 0, on: need(() => nav.go('/campus-events/organizer')) },
   ];
   const cardW = Math.floor((w - 32 - 10) / 2);

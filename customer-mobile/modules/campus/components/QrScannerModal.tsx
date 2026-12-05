@@ -6,9 +6,9 @@ import {
   Modal,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, KeyRound, Users, CheckCircle2, AlertCircle } from '../../../components/lucide';

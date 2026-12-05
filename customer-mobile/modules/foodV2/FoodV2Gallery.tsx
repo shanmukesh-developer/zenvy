@@ -24,6 +24,8 @@ export default function FoodV2Gallery({ images, topPad, isSaved, onBack, onShare
   const H = Math.round(Math.min(340, Math.max(280, W * 0.82))) + topPad;
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
+  /** Photo shown in the full-screen viewer (for its "2 / 4" counter). */
+  const [viewerAt, setViewerAt] = useState(0);
   const pager = useRef<ScrollView>(null);
   const viewerPager = useRef<ScrollView>(null);
   const jump = (i: number) => { setIndex(i); pager.current?.scrollTo({ x: i * W, animated: true }); };
@@ -41,15 +43,15 @@ export default function FoodV2Gallery({ images, topPad, isSaved, onBack, onShare
           ))}
         </ScrollView>
         <View style={[st.topRow, { top: topPad + 8 }]} pointerEvents="box-none">
-          <PressScale style={st.round} onPress={onBack} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Go back">
+          <PressScale style={st.round} scaleTo={0.9} onPress={onBack} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Go back">
             <Icon name="arrow-back" size={22} color="#FFFFFF" />
           </PressScale>
           <View style={{ flex: 1 }} />
-          <PressScale style={st.round} onPress={onShare} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Share">
+          <PressScale style={st.round} scaleTo={0.9} onPress={onShare} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Share ${name}`}>
             <Icon name="share-outline" size={18} color="#FFFFFF" />
           </PressScale>
-          <PressScale style={st.round} onPress={onToggleSaved} accessibilityRole={BUTTON_ROLE} accessibilityLabel={isSaved ? 'Remove from saved' : 'Save item'}>
-            <Icon name={isSaved ? 'heart' : 'heart-outline'} size={19} color="#FFFFFF" />
+          <PressScale style={[st.round, isSaved && st.roundOn]} scaleTo={0.85} onPress={onToggleSaved} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityState={{ selected: isSaved }} accessibilityLabel={isSaved ? 'Remove from saved' : 'Save item'}>
+            <Icon name={isSaved ? 'heart' : 'heart-outline'} size={19} color={isSaved ? FOOD.primary : '#FFFFFF'} />
           </PressScale>
         </View>
         {images.length > 1 && (
@@ -57,7 +59,7 @@ export default function FoodV2Gallery({ images, topPad, isSaved, onBack, onShare
             <View style={st.dots} pointerEvents="none">
               {images.map((_, i) => <View key={i} style={[st.dot, i === index && st.dotOn]} />)}
             </View>
-            <View style={st.counter} pointerEvents="none"><Text style={st.counterText}>{index + 1}/{images.length}</Text></View>
+            <View style={st.counter} pointerEvents="none"><Text style={st.counterText}>{index + 1} / {images.length}</Text></View>
           </>
         )}
       </View>
@@ -65,23 +67,29 @@ export default function FoodV2Gallery({ images, topPad, isSaved, onBack, onShare
       {images.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={st.strip}>
           {images.map((uri, i) => (
-            <PressScale key={`t-${uri}-${i}`} onPress={() => jump(i)} style={[st.thumb, i === index && st.thumbOn]} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Show photo ${i + 1}`}>
-              <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <PressScale key={`t-${uri}-${i}`} onPress={() => jump(i)} scaleTo={0.94} style={[st.thumb, i === index ? st.thumbOn : { opacity: 0.7 }, isDark && { borderColor: i === index ? FOOD.primary : 'rgba(255,255,255,0.1)', backgroundColor: '#1D1D20' }]} accessibilityRole={BUTTON_ROLE} accessibilityState={{ selected: i === index }} accessibilityLabel={`Show photo ${i + 1} of ${images.length}`}>
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityElementsHidden />
             </PressScale>
           ))}
         </ScrollView>
       )}
 
-      <Modal visible={viewer !== null} transparent animationType="fade" onRequestClose={() => setViewer(null)} onShow={() => viewerPager.current?.scrollTo({ x: (viewer || 0) * width, animated: false })}>
-        <View style={st.viewer}>
-          <ScrollView ref={viewerPager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewer || 0) * width, y: 0 }}>
+      <Modal visible={viewer !== null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setViewer(null)} onShow={() => { setViewerAt(viewer || 0); viewerPager.current?.scrollTo({ x: (viewer || 0) * width, animated: false }); }}>
+        <View style={st.viewer} accessibilityViewIsModal>
+          <ScrollView ref={viewerPager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewer || 0) * width, y: 0 }}
+            onMomentumScrollEnd={e => setViewerAt(Math.round(e.nativeEvent.contentOffset.x / width))}>
             {images.map((uri, i) => (
               <View key={`v-${uri}-${i}`} style={{ width, height }}>
                 <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
               </View>
             ))}
           </ScrollView>
-          <PressScale style={[st.round, st.close, { top: topPad + 8 }]} onPress={() => setViewer(null)} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Close photos">
+          {images.length > 1 && (
+            <View style={[st.viewerCounter, { top: topPad + 16 }]} pointerEvents="none">
+              <Text style={st.counterText}>{viewerAt + 1} / {images.length}</Text>
+            </View>
+          )}
+          <PressScale style={[st.round, st.close, { top: topPad + 8 }]} scaleTo={0.9} onPress={() => setViewer(null)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Close photos">
             <Icon name="close" size={22} color="#FFFFFF" />
           </PressScale>
         </View>
@@ -93,12 +101,14 @@ export default function FoodV2Gallery({ images, topPad, isSaved, onBack, onShare
 const st = StyleSheet.create({
   frame: { backgroundColor: '#FFFFFF', borderBottomLeftRadius: 20, borderBottomRightRadius: 20, overflow: 'hidden' },
   topRow: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(8,30,20,0.42)', alignItems: 'center', justifyContent: 'center' },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(8,30,20,0.48)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  roundOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  viewerCounter: { position: 'absolute', left: 16, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' },
   dots: { position: 'absolute', bottom: 14, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.15)' },
   dotOn: { width: 16, backgroundColor: FOOD.primary, borderColor: FOOD.primary },
   counter: { position: 'absolute', right: 14, bottom: 10, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: 'rgba(8,30,20,0.55)', justifyContent: 'center' },
-  counterText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '500' },
+  counterText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'] },
   strip: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
   thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(16,40,30,0.08)', backgroundColor: '#FFFFFF' },
   thumbOn: { borderColor: FOOD.primary },

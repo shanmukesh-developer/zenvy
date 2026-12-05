@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, Alert, AppState, BackHandler, Linking, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert, AppState, BackHandler, Linking, Animated } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { ChevronDown, Ellipsis, Mic, MicOff, Hand, LogOut, Wifi, WifiOff, Users, Radio, UserPlus, X, Hourglass, Ban, Headphones, RotateCcw } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';
 import { requestRecordingPermissionsAsync } from 'expo-audio';

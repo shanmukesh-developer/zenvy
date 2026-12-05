@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing, StyleSheet, StyleProp, ImageStyle, ImageSourcePropType, PixelRatio, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image, ImageProps } from 'expo-image';
+import { useImageRetry } from '../utils/imageRetry';
 
 // Stand-in photos for food / product / place images only. People (a user's avatar, a rider) never get
 // a stock photo of a stranger: they fall back to a neutral person icon (or the caller's `fallback`).
@@ -139,7 +140,8 @@ export default function SafeImage({
   const givenUri = typeof source === 'object' && source && 'uri' in source ? (source.uri || '') : '';
   const rawUri = isStockPlaceholder(givenUri) ? '' : givenUri;
   const personImage = !!givenUri && getSmartFallback(givenUri) === null;
-  const [hasError, setHasError] = useState(false);
+  // A failed photo retries by itself (utils/imageRetry) instead of staying a placeholder for the whole session.
+  const { failed: hasError, retryKey, onError: markFailed } = useImageRetry(rawUri || null);
   const [loaded, setLoaded] = useState(false);
   // The CDN rendition is sized to the width the image is drawn at (numeric style width, else its layout).
   const flatStyle: any = StyleSheet.flatten(style as any) || {};
@@ -152,7 +154,7 @@ export default function SafeImage({
   };
   const drawW = styleW || layoutW;
 
-  useEffect(() => { setHasError(false); setLoaded(false); }, [rawUri]);
+  useEffect(() => { setLoaded(false); }, [rawUri, retryKey]);
 
   const failed = typeof source !== 'number' && (hasError || !rawUri.trim());
   // No photo (missing, broken or a shared stock photo): the caller's own fallback photo if it passed one,
@@ -184,6 +186,7 @@ export default function SafeImage({
   return (
     <View style={[style as any, styles.container]} onLayout={onLayout}>
       <Image
+        key={retryKey}
         cachePolicy="memory-disk"
         contentFit="cover"
         transition={fadeInDuration}
@@ -193,7 +196,7 @@ export default function SafeImage({
         style={[style as any, StyleSheet.absoluteFill]}
         onLoad={(e) => { setLoaded(true); (props as any).onLoad?.(e); }}
         onError={(e) => {
-          if (!hasError) setHasError(true);
+          if (!hasError) markFailed();
           onError?.(e);
         }}
       />
@@ -235,10 +238,9 @@ type CachedImageProps = Omit<ImageProps, 'source' | 'style'> & {
  */
 export function CachedImage({ source, style, maxWidth = 360, resizeMode, contentFit, placeholderIcon, onError, ...props }: CachedImageProps) {
   const uri = source && typeof source === 'object' && !Array.isArray(source) && 'uri' in source ? String(source.uri || '') : null;
-  const [failed, setFailed] = useState(false);
+  const { failed, retryKey, onError: markFailed } = useImageRetry(uri);
   // Sized like SafeImage: numeric style width, else the drawn width (one layout pass before a CDN request).
   const [layoutW, setLayoutW] = useState(0);
-  useEffect(() => { setFailed(false); }, [uri]);
   // A missing / broken / shared stock photo: a neutral placeholder instead of an empty or repeated picture.
   if (uri !== null && (failed || !uri.trim() || isStockPlaceholder(uri))) {
     return <ImagePlaceholder style={style} icon={placeholderIcon} />;
@@ -257,5 +259,5 @@ export function CachedImage({ source, style, maxWidth = 360, resizeMode, content
     if (w > layoutW) setLayoutW(w);
     (props as any).onLayout?.(e);
   };
-  return <Image cachePolicy="memory-disk" transition={150} {...props} onLayout={onLayout} contentFit={fit} source={src} style={style as any} onError={(e) => { setFailed(true); onError?.(e); }} />;
+  return <Image key={retryKey} cachePolicy="memory-disk" transition={150} {...props} onLayout={onLayout} contentFit={fit} source={src} style={style as any} onError={(e) => { markFailed(); onError?.(e); }} />;
 }

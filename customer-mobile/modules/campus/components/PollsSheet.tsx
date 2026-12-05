@@ -6,9 +6,9 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Alert,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { X, BarChart2, Plus } from '../../../components/lucide';
 import * as Haptics from 'expo-haptics';

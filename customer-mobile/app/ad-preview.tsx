@@ -2,7 +2,8 @@
 // will see it, even while it is switched off or scheduled. The signed code names that one ad and expires in
 // 15 minutes (backend routes/adRoutes.js). The ad plays over Home; this screen only loads it.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { router, useLocalSearchParams } from 'expo-router';
 import { API_URL } from '../constants/api';
 import { apiFetch } from '../utils/auth';

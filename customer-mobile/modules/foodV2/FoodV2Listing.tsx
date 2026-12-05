@@ -88,7 +88,7 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
   const filtered = queried.filter(chipMatch);
   const effAisle = side.some(a => a.key === aisle) ? aisle : 'all';
   const visible = side.length ? filtered.filter(p => effAisle === 'all' || sideOf(p) === effAisle) : filtered;
-  const countLine = q ? `${visible.length} result${visible.length === 1 ? '' : 's'} for '${query.trim()}'` : `${visible.length} item${visible.length === 1 ? '' : 's'} in the campus store`;
+  const countLine = q ? `${visible.length} result${visible.length === 1 ? '' : 's'} for '${query.trim()}'` : `${visible.length} item${visible.length === 1 ? '' : 's'} in ZenWe Grocery`;
 
   // Category pages: the banner block slides up by `collapse` as the products scroll.
   const collapse = isSearch ? 0 : hero ? BANNER_H + BANNER_GAP : 8;
@@ -104,13 +104,32 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
     listRef.current?.scrollToOffset({ offset: Math.min(lastY.current, collapse), animated: false });
   }, [effAisle, effChip, q, collapse]);
 
+  // A filter (chip or aisle) is narrowing the list: the empty card offers a way back to everything.
+  const filtering = effChip !== 'All' || effAisle !== 'all';
   const empty = (
-    <View style={[s.emptyCard, { backgroundColor: c.soft, marginHorizontal: 16 }]}>
-      <Icon name={q ? 'search-outline' : 'basket-outline'} size={34} color={FOOD.primary} />
-      <Text style={[s.emptyTitle, { color: c.title }]}>{q ? 'No matches' : 'Nothing here yet'}</Text>
-      <Text style={[s.emptyText, { color: c.slate }]}>{q ? `Nothing matches "${query.trim()}". New products are added often.` : 'New products are added often.'}</Text>
+    <View style={[s.emptyCard, { backgroundColor: c.soft, marginHorizontal: side.length ? 0 : 16 }]} accessibilityLiveRegion="polite">
+      <View style={[s.emptyIcon, { backgroundColor: c.card }]}>
+        <Icon name={q ? 'search-outline' : 'basket-outline'} size={30} color={isDark ? '#7FDCA3' : FOOD.primary} />
+      </View>
+      <Text style={[s.emptyTitle, { color: c.title }]} accessibilityRole="header">{q ? 'No matches' : 'Nothing here yet'}</Text>
+      <Text style={[s.emptyText, { color: c.slate }]}>{q ? `Nothing matches "${query.trim()}". Check the spelling or try a shorter word.` : 'New products are added often. Check back soon.'}</Text>
+      {!!q && (
+        <PressScale style={[s.emptyGhost, { borderColor: FOOD.primary }]} onPress={() => setQuery('')} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Clear the search">
+          <Icon name="close" size={15} color={isDark ? '#7FDCA3' : FOOD.primary} />
+          <Text style={[s.emptyGhostText, { color: isDark ? '#7FDCA3' : FOOD.primary }]}>Clear search</Text>
+        </PressScale>
+      )}
+      {!q && filtering && (
+        <PressScale style={[s.emptyGhost, { borderColor: FOOD.primary }]} onPress={() => { setChip('All'); setAisle('all'); }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Show everything in ${title}`}>
+          <Text style={[s.emptyGhostText, { color: isDark ? '#7FDCA3' : FOOD.primary }]}>Show everything</Text>
+        </PressScale>
+      )}
     </View>
   );
+  // End of the list: a quiet line instead of the rows just stopping.
+  const listEnd = visible.length > 5 ? (
+    <Text style={[st.endLine, { color: c.slate }]} accessibilityElementsHidden>{q ? `That's every match for '${query.trim()}'` : `That's everything in ${title.toLowerCase()}`}</Text>
+  ) : null;
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: NATIVE });
   const list = (
     <Animated.FlatList
@@ -132,6 +151,8 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
       removeClippedSubviews={Platform.OS === 'android'}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      ListFooterComponent={listEnd}
       scrollEventThrottle={16}
       onScroll={onScroll}
       // Never stop with the banner half-collapsed (owner, 13 Nov: "visual bug while scrolling"): settle open or shut.
@@ -145,12 +166,12 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
       {side.map(a => {
         const on = effAisle === a.key;
         return (
-          <PressScale key={a.key} style={[st.sideItem, on && { backgroundColor: isDark ? 'rgba(76,193,122,0.14)' : '#E3F5EB' }]} onPress={() => setAisle(a.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={a.label}>
+          <PressScale key={a.key} scaleTo={0.95} style={[st.sideItem, on && { backgroundColor: isDark ? 'rgba(76,193,122,0.14)' : '#E3F5EB' }]} onPress={() => setAisle(a.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={a.label}>
             {on && <View style={st.sideBar} />}
-            <View style={[st.sideIcon, { backgroundColor: on ? (isDark ? 'rgba(76,193,122,0.2)' : '#FFFFFF') : (isDark ? '#1D1D20' : '#FFFFFF') }]}>
-              <Icon name={a.icon} size={18} color={on ? FOOD.primary : (isDark ? '#A1A1AA' : '#6B7F8C')} />
+            <View style={[st.sideIcon, { backgroundColor: on ? (isDark ? 'rgba(76,193,122,0.2)' : '#FFFFFF') : (isDark ? '#1D1D20' : '#FFFFFF') }, on && !isDark && st.sideIconOn]}>
+              <Icon name={a.icon} size={18} color={on ? (isDark ? '#7FDCA3' : FOOD.primary) : (isDark ? '#A1A1AA' : '#6B7F8C')} />
             </View>
-            <Text style={[st.sideText, { color: on ? (isDark ? '#7FDCA3' : FOOD.primary) : (isDark ? '#A1A1AA' : '#6B7F8C'), fontWeight: on ? '500' : '400' }]} numberOfLines={2}>{a.label}</Text>
+            <Text style={[st.sideText, { color: on ? (isDark ? '#7FDCA3' : FOOD.primary) : (isDark ? '#A1A1AA' : '#5E7280'), fontWeight: on ? '700' : '500' }]} numberOfLines={2}>{a.label}</Text>
           </PressScale>
         );
       })}
@@ -184,11 +205,11 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
             </PressScale>
             <View style={s.srchField}>
               <Icon name="search" size={19} color="#1F3B4D" />
-              <TextInput style={s.srchInput} value={query} onChangeText={setQuery} placeholder="Search for 'milk', 'rice', 'chips'…" placeholderTextColor="#8A9BA6" autoFocus={!query} returnKeyType="search" maxLength={60} accessibilityLabel="Search the campus store" />
+              <TextInput style={s.srchInput} value={query} onChangeText={setQuery} placeholder="Search groceries, snacks and more" placeholderTextColor="#7E909B" autoFocus={!query} returnKeyType="search" maxLength={60} autoCorrect={false} autoCapitalize="none" selectionColor={FOOD.primary} accessibilityLabel="Search ZenWe Grocery" />
               {!!query && clearBtn('#3E5868', 'close', 19)}
             </View>
           </View>
-          {!isLoading && !isFailed && <Text style={s.srchCount}>{countLine}</Text>}
+          {!isLoading && !isFailed && <Text style={s.srchCount} accessibilityLiveRegion="polite" numberOfLines={1}>{countLine}</Text>}
           {chipList.length > 0 && (
             <ScrollView horizontal style={s.hScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRail}>
               {['All', ...chipList].map(g => chipOnGreen(g, g, effChip === g, () => setChip(g)))}
@@ -216,7 +237,10 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
           <PressScale onPress={pop} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Back" style={s.backBtn}>
             <Icon name="arrow-back" size={22} color="#FFFFFF" />
           </PressScale>
-          <Text style={s.listTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[s.listTitle, { flex: 0 }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
+            {!isLoading && !isFailed && real.length > 0 && <Text style={s.listSub} numberOfLines={1}>{`${real.length} item${real.length === 1 ? '' : 's'}${q || effChip !== 'All' || effAisle !== 'all' ? ` · ${visible.length} shown` : ''}`}</Text>}
+          </View>
           {headerBtn('cart-outline', 'Basket', () => router.push('/(tabs)/basket?basket=store' as any), shopCount)}
         </View>
       </LinearGradient>
@@ -259,7 +283,7 @@ export default function FoodV2Listing({ shelf }: { shelf: string }) {
           <View style={{ backgroundColor: c.page, paddingTop: 10, paddingBottom: chipList.length ? 4 : 10 }}>
             <View style={[s.field, { backgroundColor: c.field, borderColor: c.line, marginTop: 0, marginBottom: 0 }]}>
               <Icon name="search" size={19} color={isDark ? '#A1A1AA' : '#1F3B4D'} />
-              <TextInput style={[s.fieldInput, { color: c.title }]} value={query} onChangeText={setQuery} placeholder={`Search in ${title.toLowerCase()}`} placeholderTextColor={isDark ? '#71717A' : '#7E909B'} maxLength={60} returnKeyType="search" accessibilityLabel={`Search in ${title}`} />
+              <TextInput style={[s.fieldInput, { color: c.title }]} value={query} onChangeText={setQuery} placeholder={`Search in ${title.toLowerCase()}`} placeholderTextColor={isDark ? '#8B8B94' : '#7E909B'} maxLength={60} returnKeyType="search" autoCorrect={false} autoCapitalize="none" selectionColor={FOOD.primary} accessibilityLabel={`Search in ${title}`} />
               {!!query && clearBtn(c.slate, 'close-circle', 18)}
             </View>
             {chipList.length > 0 && (
@@ -285,12 +309,14 @@ const st = StyleSheet.create({
   art: { position: 'absolute', right: -8, bottom: -16, height: BANNER_H + 22 },
   dots: { left: 16, bottom: 12 },
   bannerText: { width: '56%', paddingLeft: 16, paddingTop: 10, paddingBottom: 22, justifyContent: 'center', height: BANNER_H },
-  bannerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '500', lineHeight: 23 },
-  bannerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '400', lineHeight: 16, marginTop: 4 },
+  bannerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', lineHeight: 23, letterSpacing: -0.2 },
+  bannerSub: { color: 'rgba(255,255,255,0.88)', fontSize: 12, fontWeight: '500', lineHeight: 16, marginTop: 6, letterSpacing: 0.2 },
   side: { width: 84, flexGrow: 0, flexShrink: 0, borderTopRightRadius: 14 },
   sideItem: { alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, marginVertical: 2, marginRight: 6, borderTopRightRadius: 12, borderBottomRightRadius: 12 },
   sideBar: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3, backgroundColor: FOOD.primary },
   sideIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
+  sideIconOn: { borderWidth: 1, borderColor: 'rgba(7,132,63,0.25)' },
+  endLine: { textAlign: 'center', fontSize: 12, fontWeight: '500', paddingTop: 6, paddingBottom: 12 },
   sideText: { fontSize: 11.5, lineHeight: 15, textAlign: 'center' },
   clear: { width: 44, height: 44, marginRight: -14, alignItems: 'center', justifyContent: 'center' },
 });

@@ -29,6 +29,7 @@ import { Icon } from './FoodV2Icons';
 import Thumb from './FoodV2Thumb';
 import FoodV2BasketBar from './FoodV2BasketBar';
 import { BUTTON_ROLE } from '../../utils/pressRole';
+import { STATUS } from '../others/othersTheme';
 
 const st = StyleSheet.create({
   rowCol: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'space-between' },
@@ -71,7 +72,7 @@ function PriceLine({ p, c, big = false }: { p: Item; c: RowColors; big?: boolean
   return (
     <Text style={st.priceLine} numberOfLines={1}>
       <Text style={[big ? s.priceBig : s.price, { color: c.price }]}>{fmt(p.price)}</Text>
-      {!!p.originalPrice && <Text style={[s.was, { color: c.was }]}>{'  '}{fmtMrp(p.originalPrice)}</Text>}
+      {!!p.originalPrice && <Text style={[s.was, { color: c.was }]} accessibilityLabel={`MRP ${fmtMrp(p.originalPrice)}`}>{'  '}{fmtMrp(p.originalPrice)}</Text>}
       {!!off && <Text style={[s.off, { color: c.off }]}>{'  '}{off}</Text>}
     </Text>
   );
@@ -83,16 +84,24 @@ function AddControlView({ p, q, closed, compact, isDark, c, greenGlow, actions }
 }) {
   // A sample (foodV2Demo.ts) shows its "Sample" tag here instead of "+"; the tap opens the sample sheet.
   if (p.isDemoContent) return <SampleTag isDark={isDark} onPress={() => actions.openProduct(p)} label={`${p.name} is a sample. Opens a note`} />;
-  if (!p.isAvailable) return <Text style={[s.soldText, { color: c.slate }]}>Sold out</Text>;
+  // Sold out: a soft tinted pill (it used to be bare grey text that read like a price note).
+  if (!p.isAvailable) {
+    return (
+      <View style={[s.soldPill, { backgroundColor: isDark ? STATUS.dark.errorTint : STATUS.light.errorTint }]} accessibilityLabel={`${p.name} is sold out`}>
+        <Text style={[s.soldText, { color: isDark ? STATUS.dark.error : STATUS.light.error }]}>Sold out</Text>
+      </View>
+    );
+  }
   if (!p.orderable && q === 0) {
     const label = closed || 'Closed now';
     return (
       <View style={s.closedWrap}>
         <View style={[s.closedPill, { borderColor: c.line, backgroundColor: c.card }]} accessibilityLabel={label}>
+          <Icon name="time-outline" size={12} color={c.slate} />
           <Text style={[s.closedText, { color: c.slate }]} numberOfLines={1}>{label}</Text>
         </View>
         {!compact && (
-          <PressScale style={[s.plus, { backgroundColor: isDark ? '#3F3F46' : '#C3CDCA' }]} onPress={() => actions.addProduct(p)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${p.name}: ${label}`}>
+          <PressScale style={[s.plus, { backgroundColor: isDark ? '#3F3F46' : '#C3CDCA' }]} onPress={() => actions.addProduct(p)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityState={{ disabled: true }} accessibilityLabel={`${p.name}: ${label}`} accessibilityHint="Tells you when the shop opens">
             <Icon name="add" size={18} color="#FFFFFF" />
           </PressScale>
         )}
@@ -100,23 +109,22 @@ function AddControlView({ p, q, closed, compact, isDark, c, greenGlow, actions }
     );
   }
   if (q > 0) {
+    // One mint capsule (minus, count, plus) instead of three loose circles; at 1 the minus becomes a bin.
     return (
-      <View style={s.stepper}>
-        <PressScale style={[s.stepBtn, { backgroundColor: c.mint }]} onPress={() => actions.decProduct(p.id)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 2 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Remove one ${p.name}. ${q} in basket`}>
-          <Icon name="remove" size={15} color={c.mintInk} />
+      <View style={[s.stepper, { backgroundColor: c.mint }]}>
+        <PressScale style={s.stepBtn} scaleTo={0.9} onPress={() => actions.decProduct(p.id)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 2 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={q === 1 ? `Remove ${p.name} from basket` : `Remove one ${p.name}. ${q} in basket`}>
+          <Icon name={q === 1 ? 'trash' : 'remove'} size={q === 1 ? 14 : 15} color={c.mintInk} />
         </PressScale>
-        <View style={[s.stepBtn, { backgroundColor: c.mint }]}><BounceOnChange value={q}><Text style={[s.stepQty, { color: c.title }]}>{q}</Text></BounceOnChange></View>
-        <BounceOnChange value={q}>
-          <PressScale style={[s.stepBtn, { backgroundColor: c.mint }]} onPress={() => actions.addProduct(p)} hitSlop={{ top: 6, bottom: 6, left: 2, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Add one more ${p.name}. ${q} in basket`}>
-            <Icon name="add" size={15} color={c.mintInk} />
-          </PressScale>
-        </BounceOnChange>
+        <View style={s.stepQtyBox} accessibilityLiveRegion="polite"><BounceOnChange value={q}><Text style={[s.stepQty, { color: c.mintInk }]}>{q}</Text></BounceOnChange></View>
+        <PressScale style={[s.stepBtn, { backgroundColor: FOOD.primary }]} scaleTo={0.9} onPress={() => actions.addProduct(p)} hitSlop={{ top: 6, bottom: 6, left: 2, right: 6 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Add one more ${p.name}. ${q} in basket`}>
+          <Icon name="add" size={15} color="#FFFFFF" strokeWidth={2} />
+        </PressScale>
       </View>
     );
   }
   return (
-    <PressScale style={[s.plus, { backgroundColor: FOOD.primary }, greenGlow]} onPress={() => actions.addProduct(p)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Add ${p.name} to basket`}>
-      <Icon name="add" size={18} color="#FFFFFF" />
+    <PressScale style={[s.plus, { backgroundColor: FOOD.primary }, greenGlow]} scaleTo={0.9} onPress={() => actions.addProduct(p)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`Add ${p.name} to basket`}>
+      <Icon name="add" size={18} color="#FFFFFF" strokeWidth={2} />
     </PressScale>
   );
 }
@@ -136,13 +144,15 @@ const ProductRow = React.memo(function ProductRow({ p, q, isSaved, closed, plate
   openRef.current = onOpen;
   const open = useCallback(() => { if (openRef.current) openRef.current(); else actions.openProduct(p); }, [actions, p]);
   return (
-    <View style={[s.row, { backgroundColor: c.card, height: Math.max(ROW_H, plate + 24) }, flat ? { borderRadius: 0, borderBottomWidth: 1, borderBottomColor: c.line } : shadow]}>
-      <PressScale onPress={open} accessibilityRole={BUTTON_ROLE} accessibilityLabel={p.isDemoContent ? `${p.name}${p.weight ? `, ${p.weight}` : ''}, sample, not for sale yet. Opens a note` : `${p.name}${p.weight ? `, ${p.weight}` : ''}, ${fmt(p.price)}${!p.isAvailable ? ', sold out' : ''}. Open details`}>
+    <View style={[s.row, { backgroundColor: c.card, height: Math.max(ROW_H, plate + 24) }, flat ? { borderRadius: 0, borderBottomWidth: 1, borderBottomColor: c.line } : shadow,
+      // In the basket: a soft green edge, so a long list shows at a glance what is already added.
+      !flat && q > 0 ? { borderWidth: 1, borderColor: isDark ? 'rgba(127,220,163,0.35)' : 'rgba(7,132,63,0.22)' } : null]}>
+      <PressScale onPress={open} accessibilityRole={BUTTON_ROLE} accessibilityHint="Opens the product page" accessibilityLabel={p.isDemoContent ? `${p.name}${p.weight ? `, ${p.weight}` : ''}, sample, not for sale yet. Opens a note` : `${p.name}${p.weight ? `, ${p.weight}` : ''}, ${fmt(p.price)}${!p.isAvailable ? ', sold out' : ''}. Open details`}>
         <Thumb uri={p.image} art={p.art} size={plate} isDark={isDark} group={groupOf(p)} dim={!p.isAvailable} />
       </PressScale>
       <View style={st.rowCol}>
         <PressScale style={st.rowText} onPress={open} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={[s.rowName, st.rowName, { color: c.name }]} numberOfLines={2}>{p.name}</Text>
+          <Text style={[s.rowName, st.rowName, { color: p.isAvailable ? c.name : c.slate }]} numberOfLines={2}>{p.name}</Text>
           {/* size line always has its slot, so look-alike names still differ by size */}
           <Text style={[s.rowMeta, st.rowMeta, { color: c.slate }]} numberOfLines={1}>{p.weight || ' '}</Text>
           <PriceLine p={p} c={c} />
@@ -150,8 +160,10 @@ const ProductRow = React.memo(function ProductRow({ p, q, isSaved, closed, plate
         <View style={st.rowCtl}><AddControlView p={p} q={q} closed={closed} compact={false} isDark={isDark} c={c} greenGlow={greenGlow} actions={actions} /></View>
       </View>
       {!p.isDemoContent && (
-        <PressScale style={s.rowHeart} onPress={() => { if (!savedSample) actions.toggleSaved(p); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={isSaved ? `Remove ${p.name} from saved items` : `Save ${p.name}`}>
-          <Icon name={isSaved ? 'heart' : 'heart-outline'} size={16} strokeWidth={1.5} color={isSaved ? FOOD.primary : c.was} />
+        <PressScale style={s.rowHeart} scaleTo={0.85} onPress={() => { if (!savedSample) actions.toggleSaved(p); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityState={{ selected: isSaved }} accessibilityLabel={isSaved ? `Remove ${p.name} from saved items` : `Save ${p.name}`}>
+          <BounceOnChange value={isSaved ? 1 : 0}>
+            <Icon name={isSaved ? 'heart' : 'heart-outline'} size={17} strokeWidth={1.6} color={isSaved ? FOOD.primary : c.slate} />
+          </BounceOnChange>
         </PressScale>
       )}
     </View>
@@ -166,35 +178,38 @@ export function useFoodV2Ui() {
   const headerBtn = (icon: IonName, label: string, onPress: () => void, badge = 0, dot = false) => (
     <PressScale style={s.hdrBtn} scaleTo={0.92} haptic onPress={onPress} accessibilityRole={BUTTON_ROLE} accessibilityLabel={badge ? `${label}, ${badge} item${badge === 1 ? '' : 's'}` : label}>
       <Icon name={icon} size={22} strokeWidth={1.6} color="rgba(255,255,255,0.95)" />
-      {badge > 0 && <View style={s.hdrBadge}><Text style={s.hdrBadgeText}>{badge > 99 ? '99+' : badge}</Text></View>}
+      {badge > 0 && <BounceOnChange value={badge} style={s.hdrBadge}><Text style={s.hdrBadgeText}>{badge > 99 ? '99+' : badge}</Text></BounceOnChange>}
       {dot && badge === 0 && <View style={s.hdrDot} />}
     </PressScale>
   );
 
   const chipOnWhite = (key: string, label: string, active: boolean, onPress: () => void, more = false) => (
     <PressScale key={key} onPress={onPress} scaleTo={0.95} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label}
-      style={[s.chip, { backgroundColor: active ? FOOD.primary : c.chip }, active && greenGlow]}>
-      <Text style={[s.chipText, { color: active ? '#FFFFFF' : c.slate, fontWeight: active ? '500' : '400' }]}>{label}</Text>
+      style={[s.chip, { backgroundColor: active ? FOOD.primary : c.chip }, !active && !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }, active && greenGlow]}>
+      <Text style={[s.chipText, { color: active ? '#FFFFFF' : c.slate, fontWeight: active ? '600' : '400' }]} numberOfLines={1}>{label}</Text>
       {more && <Icon name="chevron-forward" size={13} color={c.slate} />}
     </PressScale>
   );
   const chipOnGreen = (key: string, label: string, active: boolean, onPress: () => void) => (
     <PressScale key={key} onPress={onPress} scaleTo={0.95} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={label}
       style={[s.chip, active ? { backgroundColor: FOOD.onGreenChipSel } : { backgroundColor: FOOD.onGreenChip, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }]}>
-      <Text style={[s.chipText, { color: active ? FOOD.onGreenChipSelInk : '#FFFFFF', fontWeight: active ? '500' : '400' }]}>{label}</Text>
+      <Text style={[s.chipText, { color: active ? FOOD.onGreenChipSelInk : '#FFFFFF', fontWeight: active ? '600' : '400' }]} numberOfLines={1}>{label}</Text>
       {active && <View style={s.chipDot} />}
     </PressScale>
   );
 
   const head = (title: string, opts?: { sub?: string | null; onAll?: () => void; label?: string; arrow?: boolean }) => (
     <View style={s.head}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[s.headTitle, { color: c.title }]} accessibilityRole="header" numberOfLines={2}>{title}</Text>
-        {!!opts?.sub && <Text style={[s.headSub, { color: c.off }]}>{opts.sub}</Text>}
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row' }}>
+        <View style={[s.headBar, isDark && { backgroundColor: FOOD.off.dark }]} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[s.headTitle, { color: c.title }]} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          {!!opts?.sub && <Text style={[s.headSub, { color: c.off }]} numberOfLines={1}>{opts.sub}</Text>}
+        </View>
       </View>
       {!!opts?.onAll && (
-        <PressScale style={s.linkBtn} onPress={opts.onAll} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${opts.label || 'View all'}: ${title}`}>
-          <Text style={[s.link, { color: c.link }]}>{opts.label || 'View all'}</Text>
+        <PressScale style={[s.linkBtn, { backgroundColor: c.soft }]} onPress={opts.onAll} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${opts.label || 'View all'}: ${title}`}>
+          <Text style={[s.link, { color: c.link }]} numberOfLines={1}>{opts.label || 'View all'}</Text>
           <Icon name={opts.arrow ? 'arrow-forward' : 'chevron-forward'} size={15} color={c.link} />
         </PressScale>
       )}
@@ -219,25 +234,26 @@ export function useFoodV2Ui() {
   /** Product card (saved grid): photo plate with a heart, name, price and % off, "+" on the plate. */
   const productCard = (p: Item, w: number) => {
     const isSaved = savedIds.has(p.id) || (savedSample && sampleSaved.some(f => f.id === p.id));
-    const off = offLabel(p);
     return (
       <View key={p.id} style={[s.card, { width: w, backgroundColor: c.card }, shadow]}>
         <View>
-          <PressScale onPress={() => openProduct(p)} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${p.name}, ${fmt(p.price)}. Open details`}>
+          <PressScale onPress={() => openProduct(p)} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`${p.name}, ${fmt(p.price)}${offLabel(p) ? `, ${offLabel(p)}` : ''}${!p.isAvailable ? ', sold out' : ''}. Open details`}>
             <Thumb uri={p.image} size="100%" isDark={isDark} group={groupOf(p)} dim={!p.isAvailable} />
           </PressScale>
-          <PressScale style={s.cardHeart} onPress={() => { if (!savedSample) toggleSaved(p); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={isSaved ? `Remove ${p.name} from saved items` : `Save ${p.name}`}>
-            <Icon name={isSaved ? 'heart' : 'heart-outline'} size={16} strokeWidth={1.5} color={isSaved ? FOOD.primary : c.was} />
+          <PressScale style={[s.cardHeart, { backgroundColor: isDark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.9)', borderRadius: 13 }]} scaleTo={0.85} onPress={() => { if (!savedSample) toggleSaved(p); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole={BUTTON_ROLE} accessibilityState={{ selected: isSaved }} accessibilityLabel={isSaved ? `Remove ${p.name} from saved items` : `Save ${p.name}`}>
+            <BounceOnChange value={isSaved ? 1 : 0}>
+              <Icon name={isSaved ? 'heart' : 'heart-outline'} size={16} strokeWidth={1.6} color={isSaved ? FOOD.primary : c.slate} />
+            </BounceOnChange>
           </PressScale>
         </View>
         <PressScale onPress={() => openProduct(p)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={[s.cardName, { color: c.name }]} numberOfLines={2}>{p.name}</Text>
           <Text style={[s.rowMeta, { color: c.slate, paddingHorizontal: 2 }]} numberOfLines={1}>{p.weight || ' '}</Text>
-          <View style={s.priceRow}>
-            <Text style={[s.price, { color: c.price }]}>{fmt(p.price)}</Text>
-            {!!off && <Text style={[s.off, { color: c.off, marginLeft: 6 }]}>{off}</Text>}
-          </View>
+          {/* Same one-line price as the rows: price, struck MRP and % off. */}
+          <View style={{ paddingHorizontal: 2 }}><PriceLine p={p} c={c} /></View>
         </PressScale>
+        {/* Add straight from Saved items (same basket rules as everywhere: options sheet, closed shops, sold out). */}
+        <View style={s.cardCtl}>{addControl(p, true)}</View>
       </View>
     );
   };
@@ -245,10 +261,10 @@ export function useFoodV2Ui() {
   /** White tile: photo on top, label (and an optional green line) below. `img` may be a bundled photo (samples);
    *  `sample` shows the "Sample" tag in place of the green line. */
   const miniTile = (key: string, label: string, sub: string | null, img: string | ImageSourcePropType, onPress: () => void, w: number, contain = false, sample = false) => (
-    <PressScale key={key} onPress={onPress} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={sample ? `${label}, sample, not for sale yet. Opens a note` : sub ? `${label}, ${sub}` : label}>
+    <PressScale key={key} onPress={onPress} scaleTo={0.96} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={sample ? `${label}, sample, not for sale yet. Opens a note` : sub ? `${label}, ${sub}` : label}>
       <View style={[s.mini, { backgroundColor: c.card }, shadow]}>
         <View style={[s.miniImg, { backgroundColor: contain && !sample ? c.plate : c.tile }]}>
-          <Image source={typeof img === 'string' ? { uri: img } : img} style={contain && !sample ? s.miniImgContain : StyleSheet.absoluteFill} resizeMode={contain && !sample ? 'contain' : 'cover'} />
+          <Image source={typeof img === 'string' ? { uri: img } : img} style={contain && !sample ? s.miniImgContain : StyleSheet.absoluteFill} resizeMode={contain && !sample ? 'contain' : 'cover'} accessibilityElementsHidden />
         </View>
         <Text style={[s.miniLabel, { color: c.name }]} numberOfLines={2}>{label}</Text>
         {sample ? <View style={{ marginTop: 4 }}><SampleTag isDark={isDark} /></View> : !!sub && <Text style={[s.miniSub, { color: c.off }]} numberOfLines={1}>{sub}</Text>}

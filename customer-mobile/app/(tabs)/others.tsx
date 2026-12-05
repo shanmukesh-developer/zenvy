@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, memo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, useWindowDimensions, Platform, TextInput, ActivityIndicator, Alert, Modal, Animated, Vibration, RefreshControl, BackHandler, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, useWindowDimensions, Platform, TextInput, Alert, Modal, Animated, Vibration, RefreshControl, BackHandler, Share } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { PressScale, BounceOnChange, FadeInUp, StateCard, SlowLoadHint } from '../../modules/others/motion';
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
 // expo-image (memory + disk cache, downsampled CDN URLs) in place of react-native's Image
@@ -1639,12 +1640,13 @@ export function HubScreen({ hub }: { hub: Hub }) {
   if (activeTab === 'food' && !launch.on('grocery') && !launch.on('bakery')) {
     const dealsShown = launch.on('deals');
     return (
-      <View style={{ flex: 1, backgroundColor: isDark ? '#09090B' : '#FFFFFF', paddingTop: topPad + 16 }}>
+      // Same page colour and side gutter as the live Groceries landing, so switching on/off does not jump.
+      <View style={{ flex: 1, backgroundColor: isDark ? '#09090B' : '#FFFFFF', paddingTop: topPad + 24 }} accessibilityLiveRegion="polite">
         <StateCard
           kind="off"
           section="food"
-          title="Groceries are paused"
-          message="Grocery, bakery and snacks delivery is paused right now. Please check back soon."
+          title="Groceries are paused for now"
+          message="Grocery, snacks and bakery delivery to campus is paused right now. We will open the shelves again soon."
           actionLabel={dealsShown ? 'Open Deals & spin' : 'Back to Home'}
           onAction={() => (dealsShown ? router.push('/deals' as any) : router.replace('/(tabs)' as any))}
           style={{ marginHorizontal: 16 }}

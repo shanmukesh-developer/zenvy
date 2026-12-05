@@ -7,7 +7,8 @@
  * Opened from the booking success screen and from Orders, Services.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking, RefreshControl, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, Linking, RefreshControl, TextInput } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { PressScale, StateCard, SkeletonList } from '../../modules/others/motion';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,7 +19,7 @@ import { ENDPOINTS } from '../../constants/api';
 import { apiFetch } from '../../utils/auth';
 import { connectSocket } from '../../utils/socket';
 import { formatINR, formatISTDateTime } from '../../utils/format';
-import { familyOfBooking, useServicePalette, type ServiceFamily } from '../../modules/services/serviceTheme';
+import { familyOfBooking, hexAlpha, useServicePalette, type ServiceFamily } from '../../modules/services/serviceTheme';
 import { shortBookingRef, type IconName } from '../../modules/services/serviceFlow';
 import { goHome } from '../../utils/goHome';
 
@@ -42,6 +43,8 @@ const WORK_HEADLINE: Record<ServiceFamily, string> = {
 };
 const PARTNER: Record<ServiceFamily, string> = { repairs: 'technician', tailoring: 'tailor', print: 'print shop', laundry: 'laundry partner', general: 'partner' };
 const HERO_ICON: Record<ServiceFamily, IconName> = { repairs: 'construct', tailoring: 'cut', print: 'print', laundry: 'shirt', general: 'briefcase' };
+
+const RATING_WORD = ['', 'Poor', 'Below average', 'Okay', 'Good', 'Excellent'];
 
 const digits10 = (v: unknown) => String(v || '').replace(/\D/g, '').slice(-10);
 const spaced = (d: string) => (d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
@@ -142,7 +145,7 @@ export default function ServiceBookingTrackScreen() {
   // ── States ────────────────────────────────────────────────────────────────────────────────
   const header = (
     <View style={[s.header, { paddingTop: Math.max(insets.top, 12) + 4 }]}>
-      <PressScale onPress={goBack} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Back">
+      <PressScale onPress={goBack} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={6}>
         <Ionicons name="chevron-back" size={24} color={p.text} />
       </PressScale>
       <Text style={[s.headerTitle, { color: p.text }]} accessibilityRole="header">Track your booking</Text>
@@ -251,15 +254,18 @@ export default function ServiceBookingTrackScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={p.accent} colors={[p.button]} />}
       >
         {/* Current stage */}
-        <View style={[s.hero, { backgroundColor: cancelled ? p.raised : p.tint }]}>
+        <View style={[s.hero, { backgroundColor: cancelled ? p.raised : p.tint, borderColor: cancelled ? p.line : hexAlpha(p.accent, 0.2) }]}>
           <View style={[s.heroIcon, { backgroundColor: cancelled ? p.sub : p.button }]}>
             <Ionicons name={cancelled ? 'close' : status === 'COMPLETED' ? 'checkmark' : HERO_ICON[family]} size={26} color="#FFFFFF" />
           </View>
           <Text style={[s.heroTitle, { color: p.text }]} accessibilityLiveRegion="polite">{headline}</Text>
           <Text style={[s.heroSub, { color: p.sub }]}>{subline}</Text>
+          <View style={[s.refPill, { backgroundColor: p.card }]}>
+            <Text style={[s.refText, { color: p.sub }]} selectable>Booking <Text style={{ color: p.accent }}>#{shortBookingRef(b.id)}</Text></Text>
+          </View>
           {quoteWaiting ? (
-            <PressScale onPress={approveQuote} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`Approve quote, ${formatINR(b.quotedAmount)}`}
-              style={[s.cta, { backgroundColor: p.button, alignSelf: 'stretch', marginTop: 14 }]}>
+            <PressScale onPress={approveQuote} haptic disabled={!!busy} accessibilityRole="button" accessibilityState={{ disabled: !!busy, busy: busy === 'quote' }} accessibilityLabel={`Approve quote, ${formatINR(b.quotedAmount)}`}
+              style={[s.cta, { backgroundColor: p.button, alignSelf: 'stretch', marginTop: 14 }, p.shadow]}>
               {busy === 'quote' ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.ctaText}>Approve quote · {formatINR(b.quotedAmount)}</Text>}
             </PressScale>
           ) : null}
@@ -278,13 +284,13 @@ export default function ServiceBookingTrackScreen() {
             return (
               <View key={st.title} style={s.stepRow}>
                 <View style={s.rail}>
-                  <View style={[s.dot, { borderColor: dotColor, backgroundColor: done ? p.button : p.card }]}>
+                  <View style={[s.dot, { borderColor: dotColor, backgroundColor: done ? p.button : p.card }, current && { shadowColor: dotColor, shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 3 }]}>
                     {done ? <Ionicons name="checkmark" size={13} color="#FFFFFF" /> : current ? <View style={[s.dotInner, { backgroundColor: dotColor }]} /> : null}
                   </View>
                   {!last || cancelled ? <View style={[s.line, { backgroundColor: i < reached ? p.button : p.line }]} /> : null}
                 </View>
                 <View style={{ flex: 1, paddingBottom: last && !cancelled ? 0 : 18 }}>
-                  <Text style={[s.stepTitle, { color: done || current ? p.text : p.muted }]}>{st.title}</Text>
+                  <Text style={[s.stepTitle, { color: done || current ? p.text : p.muted }, current && { color: pendingAction ? p.warn : p.accent }]}>{st.title}</Text>
                   <Text style={[s.stepSub, { color: pendingAction ? p.warn : p.sub }]}>
                     {pendingAction ? 'Waiting for your approval' : h?.timestamp ? formatISTDateTime(h.timestamp) : current ? 'In progress' : 'Pending'}
                   </Text>
@@ -321,7 +327,7 @@ export default function ServiceBookingTrackScreen() {
               </Text>
             </View>
             {partnerPhone.length === 10 ? (
-              <PressScale onPress={call} accessibilityRole="button" accessibilityLabel={`Call ${partnerName || 'the partner'}`} style={[s.callBtn, { backgroundColor: p.button }]}>
+              <PressScale onPress={call} haptic accessibilityRole="button" accessibilityLabel={`Call ${partnerName || 'the partner'}`} style={[s.callBtn, { backgroundColor: p.button }]}>
                 <Ionicons name="call" size={18} color="#FFFFFF" />
               </PressScale>
             ) : null}
@@ -336,19 +342,22 @@ export default function ServiceBookingTrackScreen() {
               {[1, 2, 3, 4, 5].map((n) => {
                 const on = n <= (rated || rating);
                 return (
-                  <PressScale key={n} disabled={!!rated} onPress={() => setRating(n)} accessibilityRole="radio" accessibilityState={{ selected: n === (rated || rating) }} accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`} style={s.starBtn}>
+                  <PressScale key={n} haptic disabled={!!rated} onPress={() => setRating(n)} accessibilityRole="radio" accessibilityState={{ selected: n === (rated || rating) }} accessibilityLabel={`${n} star${n === 1 ? '' : 's'}`} style={s.starBtn}>
                     <Ionicons name={on ? 'star' : 'star-outline'} size={30} color={on ? '#F5A524' : p.muted} />
                   </PressScale>
                 );
               })}
             </View>
+            {(rated || rating) ? <Text style={[s.ratingWord, { color: p.accent }]} accessibilityLiveRegion="polite">{RATING_WORD[rated || rating]}</Text> : null}
             {rated ? (
               spec.userReview ? <Text style={[s.small, { color: p.sub }]}>{String(spec.userReview)}</Text> : <Text style={[s.small, { color: p.sub }]}>Thank you for your feedback.</Text>
             ) : (
               <>
                 <TextInput value={review} onChangeText={setReview} placeholder="Tell others how it went (optional)" placeholderTextColor={p.muted} maxLength={500} multiline
+                  selectionColor={p.accent} cursorColor={p.accent}
                   accessibilityLabel="Review" style={[s.input, { backgroundColor: p.field, borderColor: p.line, color: p.text }]} />
-                <PressScale onPress={sendRating} disabled={!!busy} accessibilityRole="button" style={[s.cta, { backgroundColor: p.button, marginTop: 12 }]}>
+                {review.length > 400 ? <Text style={[s.small, { color: p.sub, textAlign: 'right', marginTop: 4 }]}>{`${review.length}/500`}</Text> : null}
+                <PressScale onPress={sendRating} disabled={!!busy} accessibilityRole="button" accessibilityLabel={rating ? `Send ${rating} star rating` : 'Rate and review'} accessibilityState={{ disabled: !!busy, busy: busy === 'rate' }} style={[s.cta, { backgroundColor: p.button, marginTop: 12 }]}>
                   {busy === 'rate' ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.ctaText}>Rate and review</Text>}
                 </PressScale>
               </>
@@ -358,23 +367,27 @@ export default function ServiceBookingTrackScreen() {
 
         {/* Summary */}
         <View style={[s.card, { backgroundColor: p.card, paddingVertical: 6 }, p.shadow]}>
+          <Text style={[s.cardTitle, { color: p.text, paddingTop: 8, paddingBottom: 4 }]} accessibilityRole="header">Booking details</Text>
           {rows.map(([k, v], i) => (
-            <View key={`${k}-${i}`} style={[s.kv, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.line }]}>
+            <View key={`${k}-${i}`} style={[s.kv, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.line }]}>
               <Text style={[s.kvKey, { color: p.sub }]}>{k}</Text>
-              <Text style={[s.kvVal, { color: k === 'Booking ID' ? p.accent : p.text }]}>{v}</Text>
+              <Text style={[s.kvVal, { color: k === 'Booking ID' ? p.accent : p.text }]} selectable={k === 'Booking ID'}>{v}</Text>
             </View>
           ))}
         </View>
 
         {canCancel ? (
-          <PressScale onPress={cancel} disabled={!!busy} accessibilityRole="button" style={[s.cta, s.outline, { borderColor: p.error }]}>
+          <PressScale onPress={cancel} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Cancel booking" accessibilityHint="Asks you to confirm first" style={[s.cta, s.outline, { borderColor: p.error }]}>
             {busy === 'cancel' ? <ActivityIndicator color={p.error} /> : <Text style={[s.ctaText, { color: p.error }]}>Cancel booking</Text>}
           </PressScale>
         ) : !cancelled && status !== 'COMPLETED' ? (
           <Text style={[s.small, { color: p.sub, textAlign: 'center', marginTop: 4 }]}>The partner has your items, so cancelling goes through support.</Text>
         ) : null}
-        <PressScale onPress={() => router.push({ pathname: '/support', params: { bookingId: id } } as any)} style={s.textBtn} accessibilityRole="button">
-          <Text style={{ color: p.accent, fontWeight: '700', fontSize: 14 }}>Need help with this booking?</Text>
+        <PressScale onPress={() => router.push({ pathname: '/support', params: { bookingId: id } } as any)} style={s.textBtn} accessibilityRole="button" accessibilityLabel="Need help with this booking? Opens support">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={p.accent} />
+            <Text style={{ color: p.accent, fontWeight: '700', fontSize: 14 }}>Need help with this booking?</Text>
+          </View>
         </PressScale>
       </ScrollView>
     </View>
@@ -389,7 +402,10 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
   stateTitle: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
   body: { padding: 16, paddingTop: 6, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  hero: { borderRadius: 20, padding: 20, alignItems: 'center', marginBottom: 12 },
+  hero: { borderRadius: 20, padding: 20, alignItems: 'center', marginBottom: 12, borderWidth: 1 },
+  refPill: { marginTop: 12, paddingHorizontal: 12, height: 26, borderRadius: 13, justifyContent: 'center' },
+  refText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  ratingWord: { fontSize: 13, fontWeight: '700', marginTop: -4, marginBottom: 8 },
   heroIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   heroTitle: { fontSize: 19, fontWeight: '800', textAlign: 'center' },
   heroSub: { fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 4 },
@@ -412,7 +428,7 @@ const s = StyleSheet.create({
   starBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: { minHeight: 80, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, textAlignVertical: 'top' },
   kv: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 12, gap: 12 },
-  kvKey: { width: 112, fontSize: 13, fontWeight: '600' },
+  kvKey: { width: 112, flexShrink: 1, fontSize: 13, fontWeight: '600' },
   kvVal: { flex: 1, fontSize: 14, fontWeight: '700', textAlign: 'right' },
   cta: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, flexDirection: 'row', gap: 8 },
   outline: { backgroundColor: 'transparent', borderWidth: 1.5 },

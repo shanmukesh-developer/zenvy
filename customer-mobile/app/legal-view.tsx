@@ -5,7 +5,8 @@
  * shows the address.
  */
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Linking, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -32,7 +33,7 @@ export default function LegalView() {
   return (
     <View style={[st.root, { backgroundColor: d.top, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={[st.bar, { borderBottomColor: line }]}>
-        <TouchableOpacity onPress={() => router.back()} style={st.icon} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as any))} style={st.icon} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
           <Ionicons name="chevron-back" size={24} color={fg} />
         </TouchableOpacity>
         <Text style={[st.title, { color: fg }]} numberOfLines={1} accessibilityRole="header">{LEGAL_LABELS[key]}</Text>

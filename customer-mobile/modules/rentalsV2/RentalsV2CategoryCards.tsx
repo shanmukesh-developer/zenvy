@@ -135,7 +135,7 @@ export function NearCampus() {
     <View style={{ marginTop: 24 }}>
       <Press onPress={() => nav.push({ name: 'explore', near: 'srm' })} label="Near your campus" style={c.secRow} scaleTo={0.99}>
         <IPin size={17} color={NIGHT.violet} strokeWidth={1.7} />
-        <Text style={c.secTitle}>Near Your Campus</Text>
+        <Text style={c.secTitle}>Near your campus</Text>
         <IChevronRight size={15} color={NIGHT.sub} strokeWidth={1.8} />
       </Press>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10, gap: 8 }}>

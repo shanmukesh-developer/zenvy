@@ -8,7 +8,7 @@
 import { useDietLight } from '../../components/local/dietLightTheme';
 import { useTopInset } from '../../utils/useTopInset';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Modal, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Linking, Modal, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { resolveMediaUrl } from '../../utils/imageUpload';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -76,10 +76,18 @@ export default function CbOrder({ id }: { id: string }) {
   const stallName = b.stall?.name || 'the stall';
   // The stall's reasons have no full stop, the student / system ones do: end with exactly one before the refund line.
   const cancelReason = `${(b.cancellation?.reason || 'This booking was cancelled').trim().replace(/\.+$/, '')}.`;
-  const cancel = async () => {
+  // One tap used to cancel at once, and a failure set `err`, which only shows before the booking loads (so: silent).
+  const doCancel = async () => {
     if (busy) return;
     setBusy(true);
-    try { const r = await cbApi.cancel(b.id); setB(r.booking); } catch (e: any) { setErr(e?.message || 'Could not cancel.'); } finally { setBusy(false); }
+    try { const r = await cbApi.cancel(b.id); setB(r.booking); } catch (e: any) { Alert.alert('Could not cancel', e?.message || 'Please try again.'); } finally { setBusy(false); }
+  };
+  const cancel = () => {
+    if (busy) return;
+    Alert.alert('Cancel this booking?', 'The stall will be told. Any money you paid comes back as the booking says.', [
+      { text: 'Keep booking', style: 'cancel' },
+      { text: 'Cancel booking', style: 'destructive', onPress: () => { void doCancel(); } },
+    ]);
   };
   const copyCode = () => { if (!b.pickupCode) return; Clipboard.setString(b.pickupCode); setCopied(true); setTimeout(() => setCopied(false), 2000); };
   const currentIdx = b.timeline.findIndex((x) => !x.done);
@@ -334,7 +342,7 @@ export default function CbOrder({ id }: { id: string }) {
             <Text style={[s.zoomTitle, { color: gold }]}>Pickup code</Text>
             <Text style={[s.zoomDesc, { color: p.txtSec }]}>Show this code at {stallName}'s counter</Text>
             <View style={[s.zoomPinDisplay, { backgroundColor: gold, shadowColor: gold }]}><Text style={[s.zoomPinText, { color: p.onAccent }]}>{b.pickupCode}</Text></View>
-            <TouchableOpacity style={s.zoomCloseBtn} onPress={() => setZoom(false)}><Text style={s.zoomCloseText}>Close</Text></TouchableOpacity>
+            <TouchableOpacity style={[s.zoomCloseBtn, { backgroundColor: p.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]} onPress={() => setZoom(false)} accessibilityRole="button" accessibilityLabel="Close"><Text style={[s.zoomCloseText, { color: p.txt }]}>Close</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -371,7 +379,7 @@ const s = StyleSheet.create({
   ticketCode: { fontSize: 36, fontWeight: '900', letterSpacing: 9, marginVertical: 4 },
   etaPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, marginBottom: 14 },
   cardLabelCaps: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 11.5, fontWeight: '800' },
-  cancelBox: { paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(239,79,95,0.2)', backgroundColor: 'rgba(239,79,95,0.06)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  cancelBox: { minHeight: 48, paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(239,79,95,0.25)', backgroundColor: 'rgba(239,79,95,0.07)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   cancelBoxText: { fontSize: 13, fontWeight: '700', color: COLORS.red, letterSpacing: 0.2 },
   pinCard: { padding: 16, borderRadius: 20, borderWidth: 1, marginBottom: 16 },
   pinHeader: { flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 12 },
@@ -413,5 +421,5 @@ const s = StyleSheet.create({
   zoomPinDisplay: { width: '100%', backgroundColor: COLORS.gold, paddingVertical: 20, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 20, ...SHADOWS.goldGlow },
   zoomPinText: { fontSize: 48, fontWeight: '700', color: '#FFF', letterSpacing: 10 },
   zoomCloseBtn: { width: '100%', paddingVertical: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.04)', alignItems: 'center' },
-  zoomCloseText: { fontSize: 12, fontWeight: '600', color: '#888' },
+  zoomCloseText: { fontSize: 14, fontWeight: '700', color: '#888' },
 });

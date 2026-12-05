@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Bell, BellRing } from '../../../../components/lucide';
 import * as Haptics from 'expo-haptics';
 import { FriendsColors, FR } from '../friendsTheme';

@@ -1984,8 +1984,8 @@ export const RewardsArt = memo(function RewardsArt({ active, size = 320, reduceM
       <Animated.View style={[A({ left: pointerX - 4, top: 52 }), { opacity: v.zInO, transform: [{ translateX: v.zIn }, { rotate: v.zRot }, { scaleX: v.zSX }] }]}>
         <Zippy size={36} breath={v.breath} blink={v.blink} eyesOpacity={v.eyes} overlays={[{ alt: 'flat', opacity: v.flat }, { alt: 'happy', opacity: v.happy }]} />
         <Animated.View style={[A({ left: 3, top: -10, width: 30, height: 16 }), { opacity: v.starsO, transform: [{ rotate: v.starsR }] }]}>
-          <Text style={[A({ left: 0, top: 0 }), { fontSize: 12, color: '#FDE68A' }]}>✦</Text>
-          <Text style={[A({ right: 0, top: 2 }), { fontSize: 12, color: '#FDE68A' }]}>✦</Text>
+          <Text style={[A({ left: 0, top: 0 }), { fontSize: 12, color: '#FDE68A' }]}>★</Text>
+          <Text style={[A({ right: 0, top: 2 }), { fontSize: 12, color: '#FDE68A' }]}>★</Text>
         </Animated.View>
       </Animated.View>
     </CornerArt>

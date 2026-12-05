@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDietary } from '../context/DietaryContext';
 import { useDietLight } from './local/dietLightTheme';
 import { dietNow, isDarkNow, mixHex, themedSheet } from '../utils/themeNow';
-import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView, Dimensions, Platform } from 'react-native';
+import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 // expo-image (memory + disk cache, downsampled CDN URLs) in place of react-native's Image
-import { CachedImage as Image } from './SafeImage';
+import SafeImage, { CachedImage as Image } from './SafeImage';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -351,26 +353,40 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
   const border = isDark ? COLORS.borderDark : COLORS.borderLight;
   // Same accent as the search field border and spinner.
   const accent = diet.acc;
+  // One heading style across ZenWe: 4px brand bar, sentence-case title, optional count.
+  const Head = ({ title, count, center }: { title: string; count?: number; center?: boolean }) => (
+    <View style={[s.headRow, center && { justifyContent: 'center' }]}>
+      <View style={[s.headBar, { backgroundColor: accent }]} />
+      <Text style={[s.headTxt, { color: txtColor }]}>{title}{typeof count === 'number' ? <Text style={{ color: txtMuted, fontWeight: '700' }}>{`  ·  ${count}`}</Text> : null}</Text>
+    </View>
+  );
 
   return (
     <Modal visible={isOpen} animationType="fade" transparent={false} onRequestClose={onClose}>
       <View style={[s.container, { backgroundColor: isDark ? colors.bg : COLORS.bgLight }]}>
         {/* Header */}
         <View style={s.header}>
-          <TouchableOpacity onPress={onClose} style={[s.closeBtn, { borderColor: border, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F5F9' }]}>
+          <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close search" style={[s.closeBtn, { borderColor: border, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F5F9' }]}>
             <SymbolIcon name="close" style={[s.closeText, { color: txtColor }]} />
           </TouchableOpacity>
           <View style={[s.inputWrap, { borderColor: searchMode === 'grocery' ? '#22C55E' : diet.acc, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F8FAFC' }]}>
             <TextInput
               ref={inputRef}
               style={[s.input, { color: txtColor }]}
-              placeholder={searchMode === 'grocery' ? "Search groceries & essentials..." : "Search food or restaurants..."}
+              placeholder={searchMode === 'grocery' ? 'Search groceries and essentials' : 'Search dishes or places'}
+              accessibilityLabel={searchMode === 'grocery' ? 'Search groceries' : 'Search dishes or places'}
+              returnKeyType="search"
               placeholderTextColor={txtMuted}
               value={query}
               onChangeText={setQuery}
               autoCapitalize="none"
             />
             {loading && <ActivityIndicator size="small" color={searchMode === 'grocery' ? '#22C55E' : diet.acc} style={s.spinner} />}
+            {!loading && query.length > 0 && (
+              <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search" style={s.clearBtn}>
+                <Ionicons name="close-circle" size={18} color={txtMuted} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -379,15 +395,19 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
           {/* City Pulse Trending Banner */}
           {results.isTrending && (
             <View style={[s.trendingBanner, { backgroundColor: diet.soft, borderLeftColor: diet.acc }]}>
-              <Text style={[s.trendingTag, { color: diet.acc }]}>TOP PICKS</Text>
-              <Text style={[s.trendingTitle, { color: isDark ? '#FFF' : '#1E293B' }]}>Campus spots & dishes to try 🍽️</Text>
+              <Text style={[s.trendingTag, { color: diet.acc }]}>Top picks today</Text>
+              <Text style={[s.trendingTitle, { color: isDark ? '#FFF' : '#1E293B' }]}>Campus places and dishes worth a try</Text>
             </View>
           )}
 
           {/* Empty state */}
           {shown.restaurants.length === 0 && shown.items.length === 0 && query.length > 1 && !loading && (
             <View style={s.emptyState}>
-              <Text style={s.emptyText}>{searchError ? "Couldn't search right now. Check your connection and try again." : `No results found for "${query}" 😕`}</Text>
+              <View style={[s.emptyIcon, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : diet.soft }]}>
+                <Ionicons name={searchError ? 'cloud-offline-outline' : 'search'} size={26} color={accent} />
+              </View>
+              <Text style={[s.emptyTitle, { color: txtColor }]}>{searchError ? "Couldn't search right now" : `Nothing found for “${query}”`}</Text>
+              <Text style={s.emptyText}>{searchError ? 'Check your connection and try again.' : 'Try another dish name, or a place you know.'}</Text>
               {!searchError && searchMode === 'food' && !!didYouMean && (
                 <TouchableOpacity
                   onPress={() => setQuery(didYouMean)}
@@ -402,7 +422,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
               )}
               {!searchError && searchMode === 'food' && popularShown.length > 0 && (
                 <View style={s.popularWrap}>
-                  <Text style={[s.sectionTitle, { textAlign: 'center', color: isDark ? '#A1A1AA' : '#334155' }]}>POPULAR SEARCHES</Text>
+                  <Head title="Popular searches" center />
                   <View style={[s.tagsRow, { justifyContent: 'center' }]}>
                     {popularShown.map((tag) => (
                       <TouchableOpacity
@@ -440,20 +460,20 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
           {/* Restaurants section */}
           {shown.restaurants.length > 0 && (
             <View style={s.section}>
-              <Text style={[s.sectionTitle, { color: isDark ? '#A1A1AA' : '#334155' }]}>RESTAURANTS</Text>
+              <Head title="Places" count={shown.restaurants.length} />
               <View style={s.gridContainer}>
                 {shown.restaurants.map((res) => {
-                  const img = res.imageUrl || res.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
+                  const img = res.imageUrl || res.image || '';
                   return (
                     <TouchableOpacity
                       key={res._id || res.id}
                       style={[s.gridCard, { backgroundColor: cardBg, borderColor: border }]}
                       onPress={() => handleSelectRestaurant(res._id || res.id)}
                     >
-                      <Image source={{ uri: img }} style={s.gridCardImg} />
+                      <SafeImage source={{ uri: img }} style={s.gridCardImg} placeholderIcon="storefront-outline" />
                       <View style={s.gridCardInfo}>
                         <Text style={[s.gridCardName, { color: txtColor }]} numberOfLines={1}>{res.name}</Text>
-                        <Text style={[s.gridCardMeta, { color: isDark ? COLORS.textSecondary : '#617088' }]} numberOfLines={1}>{Number(res.rating) > 0 ? `⭐ ${Number(res.rating).toFixed(1)}` : 'New'} • {localityOf(res.location) || 'Campus'}</Text>
+                        <Text style={[s.gridCardMeta, { color: isDark ? COLORS.textSecondary : '#617088' }]} numberOfLines={1}>{Number(res.rating) > 0 ? `★ ${Number(res.rating).toFixed(1)}` : 'New'}  ·  {localityOf(res.location) || 'Campus'}</Text>
                       </View>
                     </TouchableOpacity>
                   );
@@ -465,10 +485,10 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
           {/* Items / Dishes section */}
           {shown.items.length > 0 && (
             <View style={s.section}>
-              <Text style={[s.sectionTitle, { color: isDark ? '#A1A1AA' : '#334155' }]}>{searchMode === 'grocery' ? 'GROCERY ITEMS' : 'DISHES'}</Text>
+              <Head title={searchMode === 'grocery' ? 'Grocery items' : 'Dishes'} count={shown.items.length} />
               <View style={s.gridContainer}>
                 {shown.items.map((item) => {
-                  const img = item.image || item.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400';
+                  const img = item.image || item.imageUrl || '';
                   
                   if (searchMode === 'grocery') {
                     const inCart = cart.find(i => i.id === item.id);
@@ -479,7 +499,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
                         style={[s.gridCard, { backgroundColor: cardBg, borderColor: border }]}
                       >
                         <View style={{ position: 'relative' }}>
-                          <Image source={{ uri: img }} style={s.gridCardImg} />
+                          <SafeImage source={{ uri: img }} style={s.gridCardImg} placeholderIcon="basket-outline" />
                           {item.discount && (
                             <View style={s.discountBadge}>
                               <Text style={s.discountText}>{item.discount}</Text>
@@ -551,7 +571,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
                                   });
                                 }}
                               >
-                                <Text style={[s.addBtnText, !item.orderable && s.addBtnOffText]}>{item.orderable ? (productOptions(item).length ? 'CHOOSE' : 'ADD +') : 'SOLD OUT'}</Text>
+                                <Text style={[s.addBtnText, !item.orderable && s.addBtnOffText]}>{item.orderable ? (productOptions(item).length ? 'Choose' : 'Add') : 'Sold out'}</Text>
                               </TouchableOpacity>
                             )}
                           </View>
@@ -566,14 +586,14 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
                       style={[s.gridCard, { backgroundColor: cardBg, borderColor: border }]}
                       onPress={() => handleSelectItem(item)}
                     >
-                      <Image source={{ uri: img }} style={s.gridCardImg} />
+                      <SafeImage source={{ uri: img }} style={s.gridCardImg} placeholderIcon="fast-food-outline" />
                       <View style={s.gridCardInfo}>
-                        <Text style={[s.gridCardName, { color: txtColor }]} numberOfLines={1}>
+                        <Text style={[s.gridCardName, { color: txtColor }]} numberOfLines={2}>
                           {item.name}
                         </Text>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
-                          <Text style={s.gridCardPrice}>₹{item.price}</Text>
-                          <Text style={s.gridCardRestName} numberOfLines={1}>{item.restaurantId?.name || ''}</Text>
+                          <Text style={[s.gridCardPrice, { color: accent }]}>₹{item.price}</Text>
+                          <Text style={[s.gridCardRestName, { color: txtMuted }]} numberOfLines={1}>{item.restaurantId?.name || ''}</Text>
                         </View>
                         {!!stallOf(item) && (() => {
                           const itemId = String(item._id || item.id);
@@ -581,14 +601,17 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
                           const soldOut = item.isAvailable === false;
                           return (
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#F97316' }}>🏪 STALL · CASH</Text>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                <Ionicons name="storefront-outline" size={12} color="#C2410C" />
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: '#C2410C' }}>Stall · cash</Text>
+                              </View>
                               <TouchableOpacity
                                 style={[s.addBtn, soldOut && s.addBtnOff]}
                                 disabled={soldOut}
                                 accessibilityLabel={`Add ${item.name} to your basket`}
                                 onPress={() => addStallDish(item)}
                               >
-                                <Text style={[s.addBtnText, soldOut && s.addBtnOffText]}>{soldOut ? 'SOLD OUT' : stallQty > 0 ? `ADD + (${stallQty})` : 'ADD +'}</Text>
+                                <Text style={[s.addBtnText, soldOut && s.addBtnOffText]}>{soldOut ? 'Sold out' : stallQty > 0 ? `Add (${stallQty})` : 'Add'}</Text>
                               </TouchableOpacity>
                             </View>
                           );
@@ -604,7 +627,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
           {/* Search suggestions when query is empty: real names from today's menus / catalogue only */}
           {query.length <= 1 && ideas.length > 0 && (
             <View style={s.section}>
-              <Text style={s.sectionTitle}>TRY SEARCHING</Text>
+              <Head title="Try searching" />
               <View style={s.tagsRow}>
                 {ideas.map((tag) => (
                   <TouchableOpacity
@@ -626,6 +649,12 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
 
 // One sheet per look (light/dark x Non-veg/Veg): the diet accent.
 const s = themedSheet(() => ({
+  headRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  headBar: { width: 4, height: 18, borderRadius: 2, marginRight: 9 },
+  headTxt: { fontSize: 17, fontWeight: '900', letterSpacing: -0.2 },
+  clearBtn: { paddingLeft: 6 },
+  emptyIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  emptyTitle: { fontSize: 16, fontWeight: '900', textAlign: 'center', marginBottom: 4 },
   container: {
     flex: 1,
     paddingTop: 48,

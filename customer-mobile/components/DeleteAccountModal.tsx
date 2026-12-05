@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Modal, View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, ScrollView, Platform, Linking,
+  Modal,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  Linking,
 } from 'react-native';
+import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from './KeyboardAvoidingView';
 import { useTheme } from '../context/ThemeContext';
 import { useDietLight } from './local/dietLightTheme';

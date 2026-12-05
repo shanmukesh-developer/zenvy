@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
-  ActivityIndicator,
   Animated,
   Pressable,
   StyleProp,
@@ -12,6 +11,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft } from '../../../../components/lucide';
 import type { FriendsSubTab } from '../../../../types/campus';

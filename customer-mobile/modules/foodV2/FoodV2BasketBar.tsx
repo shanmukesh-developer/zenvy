@@ -35,7 +35,8 @@ export default function FoodV2BasketBar() {
   }, []);
   useEffect(() => {
     if (reduce) { y.setValue(0); return; }
-    Animated.spring(y, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 8 }).start();
+    // Low bounce: the bar settles into place instead of bouncing (owner: subtle motion).
+    Animated.spring(y, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 3 }).start();
   }, [reduce, y]);
   useEffect(() => {
     if (shopCount > prev.current) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -59,7 +60,7 @@ export default function FoodV2BasketBar() {
     <Animated.View style={[st.wrap, { left: sc.gutter, right: sc.gutter, bottom: BAR_GAP + Math.max(sc.insets.bottom, 0), transform: [{ translateY: y }] }]} pointerEvents="box-none">
       {/* The add-to-cart photo lands here (components/CartDropTarget). */}
       <CartDropTarget priority={2}>
-      <PressScale onPress={() => router.push('/(tabs)/basket?basket=store' as any)} scaleTo={0.98} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`View basket: ${label}${saving > 0 ? `, you save ${fmt(saving)}` : ''}`} style={st.shadow}>
+      <PressScale onPress={() => router.push('/(tabs)/basket?basket=store' as any)} scaleTo={0.98} accessibilityRole={BUTTON_ROLE} accessibilityLabel={`View basket: ${label}${saving > 0 ? `, you save ${fmt(Math.round(saving))}` : ''}`} accessibilityHint="Opens your basket to check out" style={st.shadow}>
         <LinearGradient colors={['#0F5132', '#12643C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.bar}>
           {thumbs.length > 0 && (
             <View style={[st.thumbs, { width: 28 + (thumbs.length - 1) * 18 + (more ? 22 : 0) }]}>
@@ -75,11 +76,11 @@ export default function FoodV2BasketBar() {
             <BounceOnChange value={shopCount}>
               <Text style={[st.count, { fontSize: sc.f(15) }]} numberOfLines={1}>{label}</Text>
             </BounceOnChange>
-            <Text style={[st.sub, { fontSize: sc.f(12) }]} numberOfLines={1}>{saving > 0 ? `You save ${fmt(Math.round(saving))}` : 'Cash or Wallet'}</Text>
+            <Text style={[st.sub, saving > 0 && st.subSave, { fontSize: sc.f(12) }]} numberOfLines={1}>{saving > 0 ? `You save ${fmt(Math.round(saving))} on MRP` : 'Pay by cash or Wallet'}</Text>
           </View>
           <View style={[st.cta, sc.compact && { paddingHorizontal: 12 }]}>
             <Text style={[st.ctaText, { fontSize: sc.f(13) }]} numberOfLines={1}>{sc.compact ? 'View' : 'View basket'}</Text>
-            <Icon name="chevron-forward" size={16} color="#0B4A2A" strokeWidth={2} />
+            <Icon name="chevron-forward" size={16} color="#0B4A2A" strokeWidth={2.2} />
           </View>
         </LinearGradient>
       </PressScale>
@@ -96,12 +97,13 @@ const st = StyleSheet.create({
   }),
   bar: { height: BAR_H, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(201,162,74,0.30)', flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 11 },
   thumbs: { height: 28 },
-  thumb: { position: 'absolute', top: 0, width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#FFFFFF', backgroundColor: '#E3F5EB', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: { position: 'absolute', top: 0, width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#12643C', backgroundColor: '#E3F5EB', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   thumbImg: { width: '100%', height: '100%' },
   more: { backgroundColor: '#E3F5EB', alignItems: 'center', justifyContent: 'center' },
   moreText: { color: '#0B4A2A', fontSize: 10, fontWeight: '600' },
-  count: { color: '#FFFFFF', fontWeight: '600' },
-  sub: { color: '#A7EBC0', fontWeight: '400', marginTop: 2 },
+  count: { color: '#FFFFFF', fontWeight: '700', fontVariant: ['tabular-nums'] },
+  sub: { color: '#A7EBC0', fontWeight: '500', marginTop: 2 },
+  subSave: { color: '#E9C46A' },
   cta: { height: 38, minWidth: 64, borderRadius: 19, paddingHorizontal: 14, backgroundColor: '#E3F5EB', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  ctaText: { color: '#0B4A2A', fontWeight: '600' },
+  ctaText: { color: '#0B4A2A', fontWeight: '700' },
 });

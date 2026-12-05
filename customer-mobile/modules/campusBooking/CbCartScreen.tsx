@@ -189,7 +189,7 @@ export default function CbCartScreen({ stallId }: { stallId: string }) {
             </View>
 
             <Text style={[s.sectionTitle, { color: p.txt, marginTop: 8 }]}>Payment method</Text>
-            <View style={[s.payCardNew, { backgroundColor: p.card, borderColor: p.accent }, { backgroundColor: p.isDark ? 'rgba(239,79,95,0.06)' : 'rgba(239,79,95,0.03)' }]} accessibilityRole="radio" accessibilityState={{ selected: true, checked: true }}>
+            <View style={[s.payCardNew, { backgroundColor: p.accentSoft, borderColor: p.accent }]} accessibilityRole="radio" accessibilityState={{ selected: true, checked: true }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Ionicons name="qr-code-outline" size={22} color={p.accent} />
                 <View style={{ flex: 1 }}>
@@ -243,9 +243,12 @@ export default function CbCartScreen({ stallId }: { stallId: string }) {
               placeholder={stationery ? 'For example 2 copies, double-sided, black and white' : 'Optional, for example less sugar'}
               placeholderTextColor={p.txtSec}
               maxLength={200}
+              multiline
+              selectionColor={p.accent}
               style={[s.input, { color: p.txt, backgroundColor: p.card, borderColor: p.border }]}
               accessibilityLabel="Note for the stall"
             />
+            {note.length > 150 ? <Text style={[s.counter, { color: note.length >= 200 ? p.red : p.txtSec }]}>{`${note.length}/200`}</Text> : null}
           </StaggeredSection>
 
           <StaggeredSection delay={160} direction="up">
@@ -256,7 +259,7 @@ export default function CbCartScreen({ stallId }: { stallId: string }) {
               </View>
               <View style={s.billRow}>
                 <Text style={[s.billLabel, { color: p.txt }]}>Pickup at the stall</Text>
-                <Text style={[s.billVal, { color: COLORS.emerald }]}>No fee</Text>
+                <Text style={[s.billVal, { color: p.accent, fontWeight: '800' }]}>No fee</Text>
               </View>
               <View style={[s.billRow, { borderTopWidth: 1, borderTopColor: p.border, paddingTop: 12, marginTop: 8 }]}>
                 <Text style={{ fontSize: 14, fontWeight: '700', color: p.txt }}>Pay the stall</Text>
@@ -269,7 +272,7 @@ export default function CbCartScreen({ stallId }: { stallId: string }) {
 
           {stall && !stall.isOpen ? (
             <View style={[s.noticeCard, { backgroundColor: p.redSoft, borderColor: 'rgba(239,79,95,0.25)', marginTop: 16, marginBottom: 0 }]}>
-              <Ionicons name="moon-outline" size={20} color={p.accent} />
+              <Ionicons name="moon-outline" size={20} color={p.red} />
               <Text style={[s.noticeSub, { color: p.txt, flex: 1, marginTop: 0 }]}>{stall.closedReason || 'The stall is closed right now. You can book when it opens.'}</Text>
             </View>
           ) : null}
@@ -286,7 +289,7 @@ export default function CbCartScreen({ stallId }: { stallId: string }) {
 
 const s = StyleSheet.create({
   scroll: { padding: 16, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  sectionTitle: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, marginBottom: 12 },
+  sectionTitle: { fontSize: 14, fontWeight: '800', letterSpacing: 0, marginBottom: 12 },
   line: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 8 },
   billCard: { padding: 16, borderRadius: 20 },
   billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
@@ -301,7 +304,8 @@ const s = StyleSheet.create({
   payCardDesc: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   radioOuter: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   radioInner: { width: 8, height: 8, borderRadius: 4 },
-  input: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 13, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 14, padding: 14, paddingTop: 14, minHeight: 50, maxHeight: 110, fontSize: 13.5, fontWeight: '500', textAlignVertical: 'top' },
+  counter: { fontSize: 11, fontWeight: '600', textAlign: 'right', marginTop: 4 },
   errorText: { fontSize: 13, fontWeight: '600', marginTop: 16, textAlign: 'center' },
   placeBtnContainer: { marginTop: 24 },
 });

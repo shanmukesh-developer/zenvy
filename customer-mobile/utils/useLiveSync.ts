@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef } from 'react';
 import { NavigationContext } from 'expo-router/react-navigation';
 import { connectSocket } from './socket';
+import { bumpImageRetry } from './imageRetry';
 
 /**
  * Realtime "admin changed something" sync (backend `data:changed`, see backend/utils/realtime.js).
@@ -120,6 +121,8 @@ export function useLiveSync({
     };
 
     const onConnect = () => {
+      // Back online after a drop: photos that failed meanwhile try again (utils/imageRetry).
+      if (hadConnection) bumpImageRetry();
       if (hadConnection && refetchOnReconnect) {
         if (isFocused() || Date.now() - lastSyncAt > RECONNECT_STALE_MS) queue(RECONNECT_EVENT);
         else deferredReconnect = true;

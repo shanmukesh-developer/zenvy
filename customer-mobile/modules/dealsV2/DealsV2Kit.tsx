@@ -5,7 +5,8 @@
  *   SampleTag    small "Sample" label                          Card        white card with a layered violet shadow
  */
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { LinearGradient } from 'expo-linear-gradient';
 import { PressScale, FadeInUp } from '../others/motion';
 import { BUTTON_ROLE } from '../../utils/pressRole';

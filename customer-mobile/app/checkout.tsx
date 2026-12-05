@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   TextInput,
   Platform,
-  ActivityIndicator,
   Alert,
   BackHandler,
 } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -56,6 +56,11 @@ import { syncPlaces, addPlace, removePlace, placeText, placeFromText, PLACE_LABE
 import { setCollege, clearCollege, AMRITA_DROP } from '../utils/college';
 import { goHome } from '../utils/goHome';
 import SymbolIcon from '../components/SymbolIcon';
+import SafeImage from '../components/SafeImage';
+
+/** Savings / ready green and warning red, a deeper step on light cards so small text passes contrast. */
+const SAVE_GREEN = (dark: boolean) => (dark ? '#34D399' : '#047857');
+const WARN_RED = (dark: boolean) => (dark ? '#F87171' : '#B91C1C');
 
 const PLACE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   Hostel: 'home-outline', Library: 'library-outline', Lab: 'flask-outline', Friend: 'people-outline', Other: 'location-outline',
@@ -207,6 +212,7 @@ export default function CheckoutScreen() {
   // No silent default: the last campus picked here, else the college email's campus, else the customer picks.
   const [campus, setCampusState] = useState<CampusKey | null>(null);
   const campusTouchedRef = useRef(false);
+  const landmarkRef = useRef<TextInput>(null); // the address field's Next key moves here
   // Colleges' status (GET /api/config/campuses): a coming-soon college cannot be picked, a paused one says so (the
   // server refuses both; same defaults as the server until it answers).
   const campusesSWR = useSWRJson<{ campuses?: { key: string; status: string }[] }>('/api/config/campuses', { freshMs: 30 * 1000 });
@@ -229,6 +235,9 @@ export default function CheckoutScreen() {
     setCollege(key);
   };
   const [address, setAddress] = useState('');
+  // The address box turns red only after the student has been in it (or tried to place), not on arrival.
+  const [addressTouched, setAddressTouched] = useState(false);
+  const [focusedField, setFocusedField] = useState<'address' | 'landmark' | null>(null);
   // Amrita has one drop point, its main gate (owner, 24 Nov 2026): no hostel block or room is asked there.
   const isAmrita = campus === 'amrita';
   useEffect(() => {
@@ -566,6 +575,20 @@ export default function CheckoutScreen() {
 
   const canPlace = !placing && !isClosed && !!user && !!campus && address.trim().length >= 3 &&
     (hasOrder ? (!!quote && !quoteLoading) : hasCustom);
+  // One short line under the Place order button saying what is still missing (the button still explains on tap).
+  const placeHint = placing || canPlace
+    ? ''
+    : isClosed
+      ? 'Ordering is closed for the night.'
+      : !campus
+        ? 'Pick your college to continue.'
+        : address.trim().length < 3
+          ? 'Add your hostel block and room to continue.'
+          : hasOrder && quoteLoading
+            ? 'Updating your bill…'
+            : hasOrder && !quote && quoteError
+              ? 'Your bill needs attention above.'
+              : '';
 
   // Store name for error copy (a stall's own name, or the store the basket is from).
   const errorStoreName = isStallOrder
@@ -660,6 +683,7 @@ export default function CheckoutScreen() {
       return;
     }
     if (address.trim().length < 3) {
+      setAddressTouched(true);
       scrollToSection('college');
       Alert.alert('Where should we deliver?', `Add your hostel block and room number (e.g. Ganga, Room 304). ${isStallOrder ? stallName : 'The rider'} calls you at your hostel gate.`, [
         { text: 'OK', onPress: () => addressRef.current?.focus() },
@@ -970,15 +994,26 @@ export default function CheckoutScreen() {
 
   const header = (
     <View style={[s.header, { paddingTop: topPad, backgroundColor: diet.top, borderBottomColor: diet.top }]}>
-      <TouchableOpacity onPress={goBack} style={[s.backBtn, { backgroundColor: diet.card }]} accessibilityRole="button" accessibilityLabel="Back">
+      <TouchableOpacity onPress={goBack} style={[s.backBtn, { backgroundColor: diet.card, borderColor: diet.edge }]} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Back to your basket">
         <Ionicons name="chevron-back" size={20} color={diet.dk} />
       </TouchableOpacity>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={[s.title, { color: diet.dk }]}>{BASKET_ORDER_TITLES[basketKind]}</Text>
+      <View style={{ flexShrink: 1, flex: 1 }}>
+        <Text style={[s.title, { color: diet.dk }]} accessibilityRole="header" numberOfLines={1}>{BASKET_ORDER_TITLES[basketKind]}</Text>
         {!!headerStoreName && (
-          <Text style={{ fontSize: 12, fontWeight: '600', color: txtSec }} numberOfLines={1}>from {headerStoreName}</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: diet.dk, opacity: 0.72, marginTop: 1 }} numberOfLines={1}>
+            from {headerStoreName}{totalItems > 0 ? ` · ${plural(totalItems, 'item')}` : ''}
+          </Text>
         )}
       </View>
+    </View>
+  );
+
+  // ZenWe section title: a 4px brand accent bar before the words (same signature as Home).
+  const sectionHead = (title: string, extra?: React.ReactNode, style?: any) => (
+    <View style={[s.sectionHeadRow, style]}>
+      <View style={[s.accentBar, { backgroundColor: diet.acc }]} />
+      <Text style={[s.sectionTitle, { color: txt, marginBottom: 0, flex: 1 }]} accessibilityRole="header">{title}</Text>
+      {extra}
     </View>
   );
 
@@ -988,10 +1023,13 @@ export default function CheckoutScreen() {
       <View style={[s.container, { backgroundColor: bg }]}>
         {header}
         <View style={s.centerBox}>
-          <Ionicons name="lock-closed-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-          <Text style={[s.centerTitle, { color: txt }]}>Sign in to check out</Text>
+          <View style={[s.centerIcon, { backgroundColor: diet.soft, borderColor: diet.line }]}>
+            <Ionicons name="lock-closed-outline" size={34} color={diet.acc} />
+          </View>
+          <Text style={[s.centerTitle, { color: txt }]} accessibilityRole="header">Sign in to check out</Text>
           <Text style={[s.centerSub, { color: txtSec }]}>Your basket is saved. Sign in to see your bill and place the order.</Text>
-          <TouchableOpacity style={s.primaryBtn} onPress={() => router.push('/login' as any)}>
+          <TouchableOpacity style={s.primaryBtn} onPress={() => router.push('/login' as any)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Sign in">
+            <Ionicons name="log-in-outline" size={17} color="#fff" />
             <Text style={s.primaryBtnText}>Sign in</Text>
           </TouchableOpacity>
         </View>
@@ -1004,11 +1042,14 @@ export default function CheckoutScreen() {
       <View style={[s.container, { backgroundColor: bg }]}>
         {header}
         <View style={s.centerBox}>
-          <Ionicons name="basket-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-          <Text style={[s.centerTitle, { color: txt }]}>Your basket is empty</Text>
-          <Text style={[s.centerSub, { color: txtSec }]}>Add something from a campus store to check out.</Text>
-          <TouchableOpacity style={s.primaryBtn} onPress={() => goHome(router)}>
+          <View style={[s.centerIcon, { backgroundColor: diet.soft, borderColor: diet.line }]}>
+            <Ionicons name="basket-outline" size={34} color={diet.acc} />
+          </View>
+          <Text style={[s.centerTitle, { color: txt }]} accessibilityRole="header">Nothing to check out here</Text>
+          <Text style={[s.centerSub, { color: txtSec }]}>This order is empty. Add something from a place delivering to campus.</Text>
+          <TouchableOpacity style={s.primaryBtn} onPress={() => goHome(router)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Browse stores">
             <Text style={s.primaryBtnText}>Browse stores</Text>
+            <Ionicons name="arrow-forward" size={16} color="#fff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -1070,8 +1111,10 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
       >
         {isClosed && (
-          <View style={[s.noticeCard, { backgroundColor: diet.soft, borderColor: diet.line }]}>
-            <Ionicons name="moon-outline" size={20} color={diet.acc} />
+          <View style={[s.noticeCard, { backgroundColor: diet.soft, borderColor: diet.line }]} accessibilityRole="alert">
+            <View style={[s.noticeIcon, { backgroundColor: diet.card }]}>
+              <Ionicons name="moon-outline" size={17} color={diet.acc} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.noticeTitle, { color: txt }]}>Closed for the night</Text>
               <Text style={[s.noticeSub, { color: txtSec }]}>{closedMessage}</Text>
@@ -1081,9 +1124,17 @@ export default function CheckoutScreen() {
 
         {/* Campus Selection */}
         <StaggeredSection delay={50} direction="up" onLayout={(e) => { sectionY.current.college = e.nativeEvent.layout.y; }}>
-          <Text style={[s.sectionTitle, { color: txt }]}>Your college</Text>
+          {sectionHead('Deliver to', campus ? (
+            <View style={[s.headTag, { backgroundColor: diet.soft }]}>
+              <Ionicons name="school-outline" size={12} color={diet.acc} />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: diet.acc }}>{campusLabel}</Text>
+            </View>
+          ) : null)}
           {!campus && (
-            <Text style={[s.helperText, { color: COLORS.red }]}>Pick the college we should deliver to.</Text>
+            <View style={s.inlineWarn}>
+              <Ionicons name="alert-circle-outline" size={14} color={WARN_RED(isDark)} />
+              <Text style={[s.helperText, { color: WARN_RED(isDark), marginBottom: 0, flex: 1 }]}>Pick the college we should deliver to.</Text>
+            </View>
           )}
           <View style={s.campusRow}>
             {CAMPUSES.map(item => {
@@ -1107,14 +1158,15 @@ export default function CheckoutScreen() {
                   accessibilityLabel={`${item.label}, ${item.sub}${soon ? ', coming soon' : st === 'paused' ? ', ordering paused for now' : ''}`}
                   accessibilityState={{ selected: isActive, checked: isActive, disabled: soon }}
                 >
+                  <Ionicons name="school-outline" size={18} color={isActive ? goldColor : txtSec} style={{ marginBottom: 4 }} />
                   <Text style={[s.campusLabelNew, { color: isActive ? goldColor : txt }]}>{item.label}</Text>
-                  <Text style={[s.campusSubLabelNew, { color: st === 'paused' ? COLORS.red : txtSec }]} numberOfLines={2}>{soon ? 'Coming soon' : st === 'paused' ? 'Ordering paused' : item.sub}</Text>
+                  <Text style={[s.campusSubLabelNew, { color: st === 'paused' ? WARN_RED(isDark) : txtSec }]} numberOfLines={2}>{soon ? 'Coming soon' : st === 'paused' ? 'Ordering paused' : item.sub}</Text>
                   {isActive && (
                     // The bounce wrapper itself sits in the top-right corner (it was in the text flow, so the tick
                     // landed on the second line of "SRM University AP").
                     <BounceIn delay={0} style={s.activeCheckWrap}>
-                      <View style={[s.activeCheckBadge, { backgroundColor: goldColor }]}>
-                        <Ionicons name="checkmark" size={11} color="#000" />
+                      <View style={[s.activeCheckBadge, { backgroundColor: dFill }]}>
+                        <Ionicons name="checkmark" size={12} color="#fff" />
                       </View>
                     </BounceIn>
                   )}
@@ -1125,7 +1177,10 @@ export default function CheckoutScreen() {
 
           {/* Saved places: one tap fills the address; long press removes */}
           {!isAmrita && places.length > 0 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+            <Text style={[s.caption, { color: txtSec }]}>Saved places · long press to remove</Text>
+          )}
+          {!isAmrita && places.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
               {places.map((pl) => {
                 const text = placeText(pl);
                 const isSelected = text.toLowerCase() === address.trim().toLowerCase();
@@ -1145,7 +1200,7 @@ export default function CheckoutScreen() {
                   >
                     <Ionicons name={PLACE_ICON[pl.label] || 'location-outline'} size={14} color={isSelected ? '#FFF' : goldColor} />
                     <View style={{ maxWidth: 170 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: isSelected ? '#FFF' : txt }} numberOfLines={1}>{pl.label}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: isSelected ? '#FFF' : txt }} numberOfLines={1}>{pl.label}</Text>
                       <Text style={{ fontSize: 11, fontWeight: '400', color: isSelected ? 'rgba(255,255,255,0.85)' : txtSec }} numberOfLines={1}>{text}</Text>
                     </View>
                   </DopaminePressable>
@@ -1155,21 +1210,67 @@ export default function CheckoutScreen() {
           )}
 
           {isAmrita ? (
-            <View style={[s.input, { backgroundColor: cardBg, borderColor: goldColor, flexDirection: 'row', alignItems: 'center', gap: 8 }]} accessibilityLabel={`Deliver to ${AMRITA_DROP}`}>
-              <Ionicons name="location" size={16} color={goldColor} />
-              <Text style={{ fontSize: 14, fontWeight: '700', color: txt }}>{AMRITA_DROP}</Text>
+            <View style={[s.input, { backgroundColor: cardBg, borderColor: goldColor, flexDirection: 'row', alignItems: 'center', gap: 10 }]} accessible accessibilityLabel={`Deliver to ${AMRITA_DROP}. The rider calls you when they arrive.`}>
+              <View style={[s.fieldIcon, { backgroundColor: diet.soft }]}>
+                <Ionicons name="location" size={15} color={goldColor} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: txt }}>{AMRITA_DROP}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: txtSec, marginTop: 2 }}>The drop point for Amrita. The rider calls you when they arrive.</Text>
+              </View>
             </View>
           ) : (<>
-          <TextInput
-            ref={addressRef}
-            style={[s.input, { backgroundColor: cardBg, color: txt, borderColor: address.trim().length >= 3 ? border : 'rgba(239,68,68,0.5)' }]}
-            placeholder="Hostel block & room no. (e.g. Ganga, Room 304)"
-            placeholderTextColor={txtSec}
-            value={address}
-            onChangeText={setAddress}
-            maxLength={200}
-            returnKeyType="next"
-          />
+          <Text style={[s.fieldLabel, { color: txtSec }]}>Hostel block and room</Text>
+          <View style={s.inputWrap}>
+            <TextInput
+              ref={addressRef}
+              style={[s.input, s.inputWithClear, {
+                backgroundColor: cardBg,
+                color: txt,
+                borderColor: focusedField === 'address'
+                  ? goldColor
+                  : addressTouched && address.trim().length < 3 ? 'rgba(239,68,68,0.6)' : border,
+              }]}
+              placeholder="e.g. Ganga, Room 304"
+              placeholderTextColor={txtSec}
+              value={address}
+              onChangeText={setAddress}
+              onFocus={() => setFocusedField('address')}
+              onBlur={() => { setFocusedField(null); setAddressTouched(true); }}
+              maxLength={200}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => landmarkRef.current?.focus()}
+              accessibilityLabel="Hostel block and room number"
+              accessibilityHint="The rider calls you at your hostel gate"
+            />
+            {address.length > 0 && (
+              <TouchableOpacity
+                style={s.clearField}
+                onPress={() => { setAddress(''); addressRef.current?.focus(); }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear the address"
+              >
+                <Ionicons name="close-circle" size={18} color={txtSec} />
+              </TouchableOpacity>
+            )}
+          </View>
+          {addressTouched && address.trim().length < 3 ? (
+            <View style={[s.inlineWarn, { marginTop: -4 }]}>
+              <Ionicons name="alert-circle-outline" size={14} color={WARN_RED(isDark)} />
+              <Text style={[s.helperText, { color: WARN_RED(isDark), marginBottom: 0, flex: 1 }]}>Add your hostel block and room number.</Text>
+            </View>
+          ) : (
+            <View style={[s.inlineWarn, { marginTop: -4 }]}>
+              <Ionicons name="call-outline" size={13} color={txtSec} />
+              <Text style={[s.helperText, { color: txtSec, marginBottom: 0, flex: 1 }]}>
+                {isStallOrder ? `${stallName} calls you at your hostel gate.` : doorDeliveryOn ? 'Door delivery: the rider brings it to your room door.' : 'The rider calls you at your hostel gate.'}
+              </Text>
+            </View>
+          )}
           {typedHostel && (
             <TouchableOpacity
               onPress={saveTypedHostel}
@@ -1177,12 +1278,13 @@ export default function CheckoutScreen() {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: hostelSaved, busy: savingHostel }}
               accessibilityLabel="Save as my hostel and room"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -4, marginBottom: 10, alignSelf: 'flex-start', paddingVertical: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, marginBottom: 10, alignSelf: 'flex-start', paddingVertical: 6 }}
+              hitSlop={{ top: 4, bottom: 4, right: 8 }}
             >
-              <View style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: hostelSaved ? COLORS.emerald : border, backgroundColor: hostelSaved ? COLORS.emerald : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {savingHostel ? <ActivityIndicator size="small" color={txt} /> : hostelSaved ? <SymbolIcon name="checkmark" style={{ color: '#fff', fontSize: 12, fontWeight: '700' }} /> : null}
+              <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: hostelSaved ? SAVE_GREEN(isDark) : border, backgroundColor: hostelSaved ? SAVE_GREEN(isDark) : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {savingHostel ? <ActivityIndicator size="small" color={txt} style={{ transform: [{ scale: 0.7 }] }} /> : hostelSaved ? <SymbolIcon name="checkmark" style={{ color: '#fff', fontSize: 12, fontWeight: '700' }} /> : null}
               </View>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: hostelSaved ? COLORS.emerald : txtSec }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: hostelSaved ? SAVE_GREEN(isDark) : txtSec }}>
                 {hostelSaved ? 'Saved as my hostel & room' : 'Save as my hostel & room'}
               </Text>
             </TouchableOpacity>
@@ -1191,7 +1293,7 @@ export default function CheckoutScreen() {
           {address.trim().length >= 3 && !typedPlaceSaved && (
             pickingLabel ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: -4, marginBottom: 10 }}>
-                <Text style={{ fontSize: 12, fontWeight: '500', color: txtSec, marginRight: 2 }}>Save as</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: txtSec, marginRight: 2 }}>Save as</Text>
                 {PLACE_LABELS.map((label) => (
                   <TouchableOpacity
                     key={label}
@@ -1201,17 +1303,18 @@ export default function CheckoutScreen() {
                     accessibilityLabel={`Save this address as ${label}`}
                   >
                     <Ionicons name={PLACE_ICON[label]} size={12} color={goldColor} />
-                    <Text style={{ fontSize: 12, fontWeight: '500', color: txt }}>{label}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: txt }}>{label}</Text>
                   </TouchableOpacity>
                 ))}
-                <TouchableOpacity onPress={() => setPickingLabel(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Cancel">
-                  <Text style={{ fontSize: 12, fontWeight: '500', color: txtSec, marginLeft: 4 }}>Cancel</Text>
+                <TouchableOpacity onPress={() => setPickingLabel(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Cancel saving this place">
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: txtSec, marginLeft: 4 }}>Cancel</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <TouchableOpacity
                 onPress={() => setPickingLabel(true)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4, marginBottom: 10, alignSelf: 'flex-start', paddingVertical: 4 }}
+                hitSlop={{ top: 4, bottom: 4, right: 8 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4, marginBottom: 10, alignSelf: 'flex-start', paddingVertical: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Save this address as a place"
               >
@@ -1221,7 +1324,10 @@ export default function CheckoutScreen() {
             )
           )}
           {blockChips.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+            <Text style={[s.caption, { color: txtSec }]}>Pick your block</Text>
+          )}
+          {blockChips.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               {blockChips.map((block) => {
                 const isSelected = address.toLowerCase().startsWith(block.toLowerCase());
                 return (
@@ -1243,7 +1349,8 @@ export default function CheckoutScreen() {
                     sound="click"
                     activeScale={0.92}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: isSelected ? '#FFFFFF' : txt, letterSpacing: 0.2 }}>
+                    {isSelected && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? '#FFFFFF' : txt, letterSpacing: 0.2 }}>
                       {block}
                     </Text>
                   </DopaminePressable>
@@ -1252,30 +1359,43 @@ export default function CheckoutScreen() {
             </View>
           )}
           </>)}
+          <Text style={[s.fieldLabel, { color: txtSec }]}>Landmark or note <Text style={{ fontWeight: '600' }}>(optional)</Text></Text>
           <TextInput
-            style={[s.input, { backgroundColor: cardBg, color: txt, borderColor: border }]}
-            placeholder={isStallOrder ? `Landmark or note for ${stallName} (optional)` : 'Landmark or note for the rider (optional)'}
+            ref={landmarkRef}
+            returnKeyType="done"
+            style={[s.input, { backgroundColor: cardBg, color: txt, borderColor: focusedField === 'landmark' ? goldColor : border }]}
+            placeholder={isStallOrder ? `Anything ${stallName} should know` : 'e.g. near the mess, blue gate'}
             placeholderTextColor={txtSec}
             value={landmark}
             onChangeText={setLandmark}
+            onFocus={() => setFocusedField('landmark')}
+            onBlur={() => setFocusedField(null)}
             maxLength={120}
+            accessibilityLabel={isStallOrder ? `Landmark or note for ${stallName}, optional` : 'Landmark or note for the rider, optional'}
           />
           {deliveryNotes.length > 0 && (
-            <Text style={[s.helperText, { color: txtSec }]}>{isStallOrder ? 'Note for the stall' : 'Rider note'}: {deliveryNotes.join(', ')}</Text>
+            <View style={[s.notesRow, { backgroundColor: diet.soft, borderColor: diet.line }]} accessible accessibilityLabel={`${isStallOrder ? 'Note for the stall' : 'Rider note'}: ${deliveryNotes.join(', ')}`}>
+              <Ionicons name="chatbubble-ellipses-outline" size={14} color={diet.acc} />
+              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: txt, lineHeight: 17 }}>
+                <Text style={{ color: diet.acc }}>{isStallOrder ? 'Note for the stall' : 'Rider note'}: </Text>{deliveryNotes.join(', ')}
+              </Text>
+            </View>
           )}
         </StaggeredSection>
 
         {/* Pairs Well With Your Order (catalogue add-ons) */}
         {hasOrder && suggestions.length > 0 && (
           <StaggeredSection delay={130} direction="up">
-            <View style={{ marginTop: 20 }}>
-              <Text style={[s.sectionTitle, { color: txt, marginBottom: 8 }]}>Pairs well with your order</Text>
+            <View style={{ marginTop: 24 }}>
+              {sectionHead('Pairs well with your order', null, { marginBottom: 10 })}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.extrasScroll}>
                 {suggestions.map(extra => (
                   <TouchableOpacity
                     key={extra.id}
-                    style={[s.extraCard, { backgroundColor: cardBg }]}
+                    style={[s.extraCard, { backgroundColor: cardBg, borderColor: diet.edge }]}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${extra.name}, ${formatINR(extra.price)}`}
                     onPress={() => {
                       const added = addToCart({
                         id: extra.id,
@@ -1291,14 +1411,22 @@ export default function CheckoutScreen() {
                       if (added) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     }}
                   >
-                    {extra.emoji ? (
-                      <Text style={{ fontSize: 24, marginBottom: 4 }}>{extra.emoji}</Text>
+                    {/* The item's own photo when the catalogue has one, else its emoji, else a plain add mark. */}
+                    {extra.image ? (
+                      <SafeImage source={{ uri: extra.image }} style={[s.extraImg, { backgroundColor: diet.soft }]} />
                     ) : (
-                      <Ionicons name="add-circle-outline" size={24} color={diet.acc} style={{ marginBottom: 4 }} />
+                      <View style={[s.extraImg, { backgroundColor: diet.soft, alignItems: 'center', justifyContent: 'center' }]}>
+                        {extra.emoji
+                          ? <Text style={{ fontSize: 26 }}>{extra.emoji}</Text>
+                          : <Ionicons name="add-circle-outline" size={24} color={diet.acc} />}
+                      </View>
                     )}
                     <Text style={[s.extraName, { color: txt }]} numberOfLines={2}>{extra.name}</Text>
-                    <Text style={s.extraPrice}>{formatINR(extra.price)}</Text>
-                    <Text style={s.extraAddBtn}>Add</Text>
+                    <Text style={[s.extraPrice, { color: diet.acc }]}>{formatINR(extra.price)}</Text>
+                    <View style={[s.extraAddBtn, { backgroundColor: dFill }]}>
+                      <Ionicons name="add" size={13} color="#fff" />
+                      <Text style={s.extraAddText}>Add</Text>
+                    </View>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1308,15 +1436,17 @@ export default function CheckoutScreen() {
 
         {/* Stall order: how it works (+ leftover add-ons to remove) */}
         {isStallOrder && (
-          <View style={[s.noticeCard, { marginTop: 20, backgroundColor: isDark ? 'rgba(249,115,22,0.10)' : 'rgba(249,115,22,0.07)', borderColor: 'rgba(249,115,22,0.3)' }]}>
-            <Ionicons name="storefront-outline" size={20} color="#F97316" />
+          <View style={[s.noticeCard, { marginTop: 20, alignItems: 'flex-start', backgroundColor: isDark ? 'rgba(249,115,22,0.10)' : 'rgba(249,115,22,0.07)', borderColor: 'rgba(249,115,22,0.3)' }]}>
+            <View style={[s.noticeIcon, { backgroundColor: isDark ? 'rgba(249,115,22,0.18)' : '#FFFFFF' }]}>
+              <Ionicons name="storefront-outline" size={17} color={isDark ? '#FB923C' : '#C2410C'} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.noticeTitle, { color: txt }]}>{stallName} delivers this order</Text>
               <Text style={[s.noticeSub, { color: txtSec }]}>
                 {stallPayCopy(stallName)}. No ZenWe rider and no Delivery PIN. Coupons and add-ons don't apply to stall orders.
               </Text>
               {addOnLines.length > 0 && (
-                <TouchableOpacity style={[s.smallBtn, { marginTop: 10 }]} onPress={removeAddOns}>
+                <TouchableOpacity style={[s.smallBtn, { marginTop: 10 }]} onPress={removeAddOns} activeOpacity={0.8} accessibilityRole="button">
                   <Text style={s.smallBtnText}>Remove {plural(addOnLines.length, 'add-on')}</Text>
                 </TouchableOpacity>
               )}
@@ -1327,37 +1457,65 @@ export default function CheckoutScreen() {
         {/* Coupons */}
         {hasOrder && !isStallOrder && (
           <StaggeredSection delay={210} direction="up">
-            <View style={{ marginTop: 20 }}>
-              <Text style={[s.sectionTitle, { color: txt, marginBottom: 10 }]}>Your coupons</Text>
+            <View style={{ marginTop: 24 }}>
+              {sectionHead('Your coupons', couponCode ? (
+                <TouchableOpacity onPress={() => setCouponCode(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Remove coupon ${couponCode}`}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: diet.acc }}>Remove</Text>
+                </TouchableOpacity>
+              ) : coupons.length > 1 ? (
+                <Text style={{ fontSize: 12, fontWeight: '700', color: txtSec }}>{coupons.length} available</Text>
+              ) : null, { marginBottom: 10 })}
               {coupons.length > 0 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.couponsScroll}>
                   {coupons.map(cpn => {
                     const isActive = couponCode === cpn.code;
+                    const typeText = cpn.label || (cpn.type === 'FREEDEL' ? 'Free delivery' : 'Discount');
+                    const expiryText = typeof cpn.expiresInDays === 'number'
+                      ? (cpn.expiresInDays <= 0 ? 'Expires today' : `Expires in ${plural(cpn.expiresInDays, 'day')}`)
+                      : '';
+                    const expiringSoon = typeof cpn.expiresInDays === 'number' && cpn.expiresInDays <= 2;
                     return (
                       <TouchableOpacity
                         key={cpn.id || cpn.code}
-                        style={[s.couponCard, isActive && s.couponCardActive, { backgroundColor: cardBg }]}
-                        onPress={() => setCouponCode(isActive ? null : cpn.code)}
+                        style={[s.couponCard, { backgroundColor: isActive ? (isDark ? mixHex(diet.card, diet.acc, 0.1) : diet.sel) : cardBg, borderColor: isActive ? diet.acc : diet.edge }, isActive && { borderWidth: 1.5 }]}
+                        onPress={() => { Haptics.selectionAsync().catch(() => {}); setCouponCode(isActive ? null : cpn.code); }}
+                        activeOpacity={0.85}
                         accessibilityRole="checkbox"
-                        accessibilityLabel={`Coupon ${cpn.code}`}
-                        accessibilityState={{ checked: isActive }}
+                        accessibilityLabel={`Coupon ${cpn.code}, ${typeText}${expiryText ? `, ${expiryText.toLowerCase()}` : ''}`}
+                        accessibilityState={{ checked: isActive, busy: isActive && quoteLoading }}
                       >
-                        <Ionicons name={cpn.type === 'FREEDEL' ? 'bicycle-outline' : 'pricetag-outline'} size={20} color={diet.acc} style={{ marginBottom: 4 }} />
-                        <Text style={[s.couponCode, { color: txt }]}>{cpn.code}</Text>
-                        <Text style={s.couponType}>{cpn.label || (cpn.type === 'FREEDEL' ? 'Free delivery' : 'Discount')}</Text>
-                        {typeof cpn.expiresInDays === 'number' && (
-                          <Text style={s.couponType}>{cpn.expiresInDays <= 0 ? 'Expires today' : `Expires in ${plural(cpn.expiresInDays, 'day')}`}</Text>
+                        {/* Coupon-ticket notches (ZenWe offer badge): two half circles cut from the card's sides. */}
+                        <View style={[s.ticketNotch, { left: -7, backgroundColor: bg, borderColor: isActive ? diet.acc : diet.edge }]} />
+                        <View style={[s.ticketNotch, { right: -7, backgroundColor: bg, borderColor: isActive ? diet.acc : diet.edge }]} />
+                        <View style={[s.couponIcon, { backgroundColor: diet.soft }]}>
+                          <Ionicons name={cpn.type === 'FREEDEL' ? 'bicycle-outline' : 'pricetag-outline'} size={17} color={diet.acc} />
+                        </View>
+                        <Text style={[s.couponCode, { color: txt }]} numberOfLines={1}>{cpn.code}</Text>
+                        <Text style={[s.couponType, { color: txtSec }]} numberOfLines={2}>{typeText}</Text>
+                        <View style={[s.ticketRule, { borderColor: isActive ? diet.acc : diet.edge }]} />
+                        {isActive ? (
+                          <View style={s.couponFoot}>
+                            {quoteLoading
+                              ? <ActivityIndicator size="small" color={diet.acc} style={{ transform: [{ scale: 0.7 }] }} />
+                              : <Ionicons name="checkmark-circle" size={14} color={diet.acc} />}
+                            <Text style={[s.activeIndicator, { color: diet.acc }]}>{quoteLoading ? 'Applying…' : 'Applied'}</Text>
+                          </View>
+                        ) : (
+                          <Text style={[s.couponType, { color: expiringSoon ? diet.acc : txtSec, fontWeight: expiringSoon ? '800' : '600' }]} numberOfLines={1}>
+                            {expiryText || 'Tap to apply'}
+                          </Text>
                         )}
-                        {isActive && <Text style={s.activeIndicator}>{quoteLoading ? 'Applying…' : 'Applied'}</Text>}
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
               ) : (
-                <TouchableOpacity style={[s.emptyCoupons, { backgroundColor: cardBg }]} onPress={() => router.push('/rewards' as any)} activeOpacity={0.85}>
-                  <Ionicons name="gift-outline" size={20} color={COLORS.textSecondary} style={{ marginBottom: 4 }} />
-                  <Text style={s.emptyCouponsText}>No coupons yet</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={s.emptyCouponsSub}>Spin the wheel in Rewards to win one</Text><SymbolIcon name="chevron-forward" style={s.emptyCouponsSub} scale={1} /></View>
+                <TouchableOpacity style={[s.emptyCoupons, { backgroundColor: cardBg, borderColor: diet.edge }]} onPress={() => router.push('/rewards' as any)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="No coupons yet. Open Rewards">
+                  <View style={[s.couponIcon, { backgroundColor: diet.soft, marginBottom: 6 }]}>
+                    <Ionicons name="gift-outline" size={17} color={diet.acc} />
+                  </View>
+                  <Text style={[s.emptyCouponsText, { color: txt }]}>No coupons yet</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={[s.emptyCouponsSub, { color: diet.acc }]}>Spin the wheel in Rewards to win one</Text><SymbolIcon name="chevron-forward" style={[s.emptyCouponsSub, { color: diet.acc }]} scale={1} /></View>
                 </TouchableOpacity>
               )}
             </View>
@@ -1381,12 +1539,15 @@ export default function CheckoutScreen() {
 
         {/* Payment: Cash on Delivery or Wallet */}
         <StaggeredSection delay={290} direction="up">
-          <Text style={[s.sectionTitle, { color: txt, marginTop: 24 }]}>Payment method</Text>
+          {sectionHead('Payment method', null, { marginTop: 24, marginBottom: 4 })}
+          <Text style={[s.sectionSub, { color: txtSec }]}>
+            {isStallOrder ? 'Stall orders are paid in cash.' : 'Cash on delivery or your ZenWe Wallet. No card details needed.'}
+          </Text>
           <View style={s.payRowNew}>
             {(isStallOrder ? [
               { key: 'COD' as PayMethod, title: 'Cash on Delivery', desc: stallPayCopy(stallName), icon: 'cash-outline' as IonName, enabled: true },
             ] : [
-              { key: 'COD' as PayMethod, title: 'Cash on Delivery', desc: 'Pay the rider in cash when it arrives', icon: 'cash-outline' as IonName, enabled: true },
+              { key: 'COD' as PayMethod, title: 'Cash on Delivery', desc: doorDeliveryOn ? 'Pay the rider in cash at your door' : 'Pay the rider in cash at your hostel gate', icon: 'cash-outline' as IonName, enabled: true },
               {
                 key: 'Wallet' as PayMethod,
                 title: 'ZenWe Wallet',
@@ -1419,9 +1580,11 @@ export default function CheckoutScreen() {
                   sound="click"
                   activeScale={0.97}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', justifyContent: 'space-between' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', justifyContent: 'space-between', gap: 10 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                      <Ionicons name={item.icon} size={22} color={isActive ? diet.acc : txtSec} />
+                      <View style={[s.payIcon, { backgroundColor: isActive ? diet.soft : (isDark ? 'rgba(255,255,255,0.06)' : diet.mute) }]}>
+                        <Ionicons name={item.icon} size={20} color={isActive ? diet.acc : txtSec} />
+                      </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[s.payCardTitle, { color: isActive ? diet.acc : txt }]}>{item.title}</Text>
                         <Text style={[s.payCardDesc, { color: txtSec }]}>{item.desc}</Text>
@@ -1440,24 +1603,32 @@ export default function CheckoutScreen() {
             })}
           </View>
           {hasOrder && hasCustom && paymentMethod === 'Wallet' && (
-            <Text style={[s.helperText, { color: txtSec }]}>Your shopping list is paid in cash when it arrives.</Text>
+            <View style={s.inlineWarn}>
+              <Ionicons name="information-circle-outline" size={14} color={txtSec} />
+              <Text style={[s.helperText, { color: txtSec, marginBottom: 0, flex: 1 }]}>Your shopping list is paid in cash when it arrives.</Text>
+            </View>
           )}
 
           {/* Door delivery (SRM AP only): optional ₹10, the rider brings it to the room door. */}
           {doorDeliveryOffered && (
             <DopaminePressable
-              style={[s.payCardNew, { backgroundColor: cardBg, borderColor: doorDelivery ? goldColor : border, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }]}
+              style={[s.payCardNew, { backgroundColor: doorDelivery ? (isDark ? mixHex(diet.card, diet.acc, 0.08) : diet.sel) : cardBg, borderColor: doorDelivery ? goldColor : border, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }]}
               onPress={() => setDoorDelivery((v) => !v)}
               sound="click"
               activeScale={0.97}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: doorDelivery }}
-              accessibilityLabel={`Door delivery, ${formatINR(doorDeliveryPrice)} extra`}
+              accessibilityLabel={`Door delivery, optional, ${formatINR(doorDeliveryPrice)} extra. The rider brings it to your room door instead of the hostel gate.`}
             >
-              <Ionicons name="home-outline" size={20} color={goldColor} />
+              <View style={[s.payIcon, { backgroundColor: diet.soft }]}>
+                <Ionicons name="home-outline" size={19} color={goldColor} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: txt }}>Door delivery <Text style={{ fontWeight: '600', color: txtSec }}>(optional)</Text></Text>
-                <Text style={{ fontSize: 12, color: txtSec, marginTop: 2 }}>Rider brings it to your room door instead of the hostel gate. +{formatINR(doorDeliveryPrice)}</Text>
+                <Text style={{ fontSize: 12, color: txtSec, marginTop: 2, lineHeight: 16 }}>Rider brings it to your room door instead of the hostel gate.</Text>
+              </View>
+              <View style={[s.pricePill, { backgroundColor: doorDelivery ? dFill : diet.soft }]}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: doorDelivery ? '#fff' : diet.acc, fontVariant: ['tabular-nums'] }}>+{formatINR(doorDeliveryPrice)}</Text>
               </View>
               <Ionicons name={doorDelivery ? 'checkbox' : 'square-outline'} size={22} color={doorDelivery ? goldColor : txtSec} />
             </DopaminePressable>
@@ -1466,41 +1637,53 @@ export default function CheckoutScreen() {
 
         {/* Bill (from the server quote — exactly what you will be charged) */}
         <StaggeredSection delay={370} direction="up">
-          <View style={[s.billCard, { backgroundColor: cardBg, borderColor: border, borderWidth: 1, marginTop: 24 }]}>
+          <View style={[s.billCard, { backgroundColor: cardBg, borderColor: diet.edge, borderWidth: 1, marginTop: 24 }]}>
+            {sectionHead('Bill summary', hasOrder && quote && quoteLoading ? (
+              <Text style={{ fontSize: 11, fontWeight: '700', color: txtSec }}>Updating…</Text>
+            ) : null, { marginBottom: 12 })}
             {hasOrder && quoteLoading && !quote && (
-              <View style={{ paddingVertical: 18, alignItems: 'center' }}>
-                <ActivityIndicator color={diet.acc} />
-                <Text style={[s.helperText, { color: txtSec, marginTop: 8 }]}>Calculating your bill…</Text>
+              // Skeleton rows while the server prices the order (same shape as the bill, so nothing jumps).
+              <View accessible accessibilityLabel="Calculating your bill" style={{ paddingVertical: 4 }}>
+                {[0.4, 0.32, 0.46].map((w, idx) => (
+                  <View style={[s.billRow, { marginBottom: 10 }]} key={idx}>
+                    <View style={[s.skelBar, { width: `${w * 100}%` as any, backgroundColor: diet.track }]} />
+                    <View style={[s.skelBar, { width: 54, backgroundColor: diet.track }]} />
+                  </View>
+                ))}
+                <View style={[s.billRow, s.totalRow, { borderTopColor: diet.line, marginBottom: 0 }]}>
+                  <View style={[s.skelBar, { width: 64, backgroundColor: diet.track }]} />
+                  <View style={[s.skelBar, { width: 84, height: 20, backgroundColor: diet.track }]} />
+                </View>
               </View>
             )}
 
             {hasOrder && !quote && !quoteLoading && quoteError && (
-              <View style={{ paddingVertical: 8 }}>
-                <Text style={[s.noticeTitle, { color: txt }]}>{COLLEGE_CODES.includes(String(quoteError.code)) ? 'Not available at your college' : "We couldn't calculate your bill"}</Text>
+              <View style={{ paddingVertical: 4 }} accessibilityRole="alert">
+                <Text style={[s.noticeTitle, { color: txt, fontSize: 13 }]}>{COLLEGE_CODES.includes(String(quoteError.code)) ? 'Not available at your college' : "We couldn't calculate your bill"}</Text>
                 <Text style={[s.noticeSub, { color: txtSec, marginBottom: 10 }]}>{quoteError.message}</Text>
                 {quoteError.code === 'CAMPUS_SOON' ? null : quoteError.code === 'ITEMS_UNAVAILABLE' || quoteError.code === 'BOOKING_ONLY_ITEMS' ? (
-                  <TouchableOpacity style={s.smallBtn} onPress={() => { const u = unavailableFrom(quoteError.body); removeItems(u); }}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={() => { const u = unavailableFrom(quoteError.body); removeItems(u); }}>
                     <Text style={s.smallBtnText}>Remove unavailable items</Text>
                   </TouchableOpacity>
                 ) : quoteError.code === 'ADDONS_NOT_FOR_STALL' ? (
-                  <TouchableOpacity style={s.smallBtn} onPress={removeAddOns}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={removeAddOns}>
                     <Text style={s.smallBtnText}>Remove add-ons</Text>
                   </TouchableOpacity>
                 ) : quoteError.code === 'OPTION_INVALID' ? (
-                  <TouchableOpacity style={s.smallBtn} onPress={() => chooseOptionsAgain(quoteError.body)}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={() => chooseOptionsAgain(quoteError.body)}>
                     <Text style={s.smallBtnText}>Choose again</Text>
                   </TouchableOpacity>
                 ) : quoteError.code === 'MULTIPLE_STORES' || quoteError.code === 'ADDONS_ONLY' || quoteError.code === 'TOO_MANY_LINES' || quoteError.code === 'INVALID_QUANTITY' || quoteError.code === 'STORE_CLOSED' || quoteError.code === 'STORE_NOT_AT_CAMPUS' ? (
                   // Retrying gives the same answer: the basket itself has to change.
-                  <TouchableOpacity style={s.smallBtn} onPress={() => goHome(router, '/(tabs)/basket')}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={() => goHome(router, '/(tabs)/basket')}>
                     <Text style={s.smallBtnText}>Edit basket</Text>
                   </TouchableOpacity>
                 ) : quoteError.code === 'MIN_ORDER_NOT_MET' && quoteError.body?.storeId ? (
-                  <TouchableOpacity style={s.smallBtn} onPress={() => router.push(`/restaurant/${quoteError.body.storeId}` as any)}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={() => router.push(`/restaurant/${quoteError.body.storeId}` as any)}>
                     <Text style={s.smallBtnText}>Add more items</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity style={s.smallBtn} onPress={refreshQuote}>
+                  <TouchableOpacity style={s.smallBtn} activeOpacity={0.8} accessibilityRole="button" onPress={refreshQuote}>
                     <Text style={s.smallBtnText}>Try again</Text>
                   </TouchableOpacity>
                 )}
@@ -1510,64 +1693,79 @@ export default function CheckoutScreen() {
             {hasOrder && quote && (
               <View style={{ opacity: quoteLoading ? 0.5 : 1 }}>
                 <View style={s.billRow}>
-                  <Text style={[s.billLabel, { color: txt }]}>Item total</Text>
+                  <Text style={[s.billLabel, { color: txtSec }]}>Item total</Text>
                   <Text style={[s.billVal, { color: txt }]}>{formatINR(quote.subtotal)}</Text>
                 </View>
                 <View style={s.billRow}>
-                  <Text style={[s.billLabel, { color: txt }]}>Delivery fee</Text>
-                  <Text style={[s.billVal, { color: quote.deliveryFee === 0 ? COLORS.emerald : txt }]}>
+                  <Text style={[s.billLabel, { color: txtSec }]}>Delivery fee</Text>
+                  <Text style={[s.billVal, { color: quote.deliveryFee === 0 ? SAVE_GREEN(isDark) : txt }]}>
                     {quote.deliveryFee === 0 ? 'Free' : formatINR(quote.deliveryFee)}
                   </Text>
                 </View>
                 {Number(quote.doorDeliveryFee) > 0 && (
                   <View style={s.billRow}>
-                    <Text style={[s.billLabel, { color: txt }]}>Door delivery</Text>
+                    <Text style={[s.billLabel, { color: txtSec }]}>Door delivery</Text>
                     <Text style={[s.billVal, { color: txt }]}>{formatINR(Number(quote.doorDeliveryFee))}</Text>
                   </View>
                 )}
                 {Number(quote.platformFee) > 0 && (
                   <View style={s.billRow}>
-                    <Text style={[s.billLabel, { color: txt }]}>Platform fee</Text>
+                    <Text style={[s.billLabel, { color: txtSec }]}>Platform fee</Text>
                     <Text style={[s.billVal, { color: txt }]}>{formatINR(Number(quote.platformFee))}</Text>
                   </View>
                 )}
                 {quote.packagingFee > 0 && (
                   <View style={s.billRow}>
-                    <Text style={[s.billLabel, { color: txt }]}>Packaging</Text>
+                    <Text style={[s.billLabel, { color: txtSec }]}>Packaging</Text>
                     <Text style={[s.billVal, { color: txt }]}>{formatINR(quote.packagingFee)}</Text>
                   </View>
                 )}
                 {quote.taxes > 0 && (
                   <View style={s.billRow}>
-                    <Text style={[s.billLabel, { color: txt }]}>Taxes</Text>
+                    <Text style={[s.billLabel, { color: txtSec }]}>Taxes</Text>
                     <Text style={[s.billVal, { color: txt }]}>{formatINR(quote.taxes)}</Text>
                   </View>
                 )}
-                {(quote.discounts || []).filter((d) => d && d.amount > 0).map((d, idx) => (
-                  <View style={s.billRow} key={`${d.type}-${idx}`}>
-                    <Text style={[s.billLabel, { color: COLORS.emerald, flex: 1 }]} numberOfLines={1}>{plainDiscountLabel(d.label)}</Text>
-                    <Text style={[s.billVal, { color: COLORS.emerald }]}>{formatINR(-Math.abs(Number(d.amount) || 0))}</Text>
+                {(quote.discounts || []).filter((disc) => disc && disc.amount > 0).map((disc, idx) => (
+                  <View style={s.billRow} key={`${disc.type}-${idx}`}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+                      <Ionicons name="pricetag-outline" size={12} color={SAVE_GREEN(isDark)} />
+                      <Text style={[s.billLabel, { color: SAVE_GREEN(isDark), flex: 1 }]} numberOfLines={1}>{plainDiscountLabel(disc.label)}</Text>
+                    </View>
+                    <Text style={[s.billVal, { color: SAVE_GREEN(isDark) }]}>{formatINR(-Math.abs(Number(disc.amount) || 0))}</Text>
                   </View>
                 ))}
-                <View style={[s.billRow, { borderTopWidth: 1, borderTopColor: border, paddingTop: 12, marginTop: 8 }]}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: txt }}>{isStallOrder ? 'Pay the stall' : 'To pay'}</Text>
-                  <Text style={{ fontSize: 22, fontWeight: '700', color: diet.acc }}>{formatINR(quote.finalPrice)}</Text>
+                <View style={[s.billRow, s.totalRow, { borderTopColor: diet.line }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: txt }}>{isStallOrder ? 'Pay the stall' : 'To pay'}</Text>
+                  <Text style={[s.totalVal, { color: diet.acc }]} accessibilityLabel={`${isStallOrder ? 'Pay the stall' : 'To pay'} ${formatINR(quote.finalPrice)}`}>{formatINR(quote.finalPrice)}</Text>
                 </View>
                 {isStallOrder && (
                   <Text style={[s.helperText, { color: txtSec, marginTop: 6 }]}>{stallPayCopy(stallName)}.</Text>
                 )}
                 {quote.totalDiscount > 0 && (
-                  <Text style={[s.savingsText]}>You save {formatINR(quote.totalDiscount)} on this order</Text>
+                  <View style={[s.savePill, { backgroundColor: isDark ? 'rgba(52,211,153,0.12)' : '#ECFDF5' }]}>
+                    <Ionicons name="pricetag" size={12} color={SAVE_GREEN(isDark)} />
+                    <Text style={[s.savingsText, { color: SAVE_GREEN(isDark) }]}>You save {formatINR(quote.totalDiscount)} on this order</Text>
+                  </View>
+                )}
+                {/* Each shop is its own order (owner, 5 Nov 2026): say so when the basket holds other shops. */}
+                {!isStallOrder && restaurantGroups.length > 1 && (
+                  <View style={[s.inlineWarn, { marginTop: 10 }]}>
+                    <Ionicons name="layers-outline" size={13} color={txtSec} />
+                    <Text style={[s.helperText, { color: txtSec, marginBottom: 0, flex: 1 }]}>
+                      This order is only from {quote.store?.name || 'this store'}, with its own fees. The other {restaurantGroups.length - 1 === 1 ? 'shop stays' : 'shops stay'} in your basket for their own order.
+                    </Text>
+                  </View>
                 )}
                 <FssaiLine number={quote.store?.fssaiLicenseNumber} storeName={quote.store?.name || undefined} color={txtSec} />
               </View>
             )}
 
             {hasCustom && (
-              <View style={[hasOrder && { borderTopWidth: 1, borderTopColor: border, marginTop: 12, paddingTop: 12 }]}>
+              <View style={[hasOrder && { borderTopWidth: 1, borderTopColor: diet.line, marginTop: 12, paddingTop: 12 }]}>
                 <View style={s.billRow}>
-                  <Text style={[s.billLabel, { color: txt }]}>Shopping list (est.)</Text>
-                  <Text style={[s.billVal, { color: txt }]}>{formatINR(customEstimate)}</Text>
+                  <Text style={[s.billLabel, { color: txtSec }]}>Shopping list (estimate)</Text>
+                  <Text style={[s.billVal, { color: customEstimate > 0 ? txt : txtSec }]}>{customEstimate > 0 ? formatINR(customEstimate) : 'After shopping'}</Text>
                 </View>
                 <Text style={[s.helperText, { color: txtSec }]}>
                   A rider shops your list. You pay the actual shop bill plus shopping and delivery fees, in cash on delivery.
@@ -1577,9 +1775,32 @@ export default function CheckoutScreen() {
           </View>
         </StaggeredSection>
 
+        {/* What is about to be placed, in one glance (all real picks from this screen). */}
+        {!!campus && address.trim().length >= 3 && (
+          <View style={[s.summaryCard, { backgroundColor: diet.soft, borderColor: diet.line }]} accessible accessibilityLabel={`Delivering to ${campusLabel} - ${address.trim()}${selectedSlot ? `, ${selectedSlot.label}` : ''}. Paying by ${isStallOrder || paymentMethod === 'COD' ? 'cash on delivery' : 'ZenWe Wallet'}.`}>
+            <View style={s.summaryRow}>
+              <Ionicons name="location-outline" size={14} color={diet.acc} />
+              <Text style={[s.summaryText, { color: txt }]} numberOfLines={1}>{campusLabel} - {address.trim()}</Text>
+            </View>
+            {!!selectedSlot && (
+              <View style={s.summaryRow}>
+                <Ionicons name="time-outline" size={14} color={diet.acc} />
+                <Text style={[s.summaryText, { color: txt }]} numberOfLines={1}>{selectedSlot.label}</Text>
+              </View>
+            )}
+            <View style={s.summaryRow}>
+              <Ionicons name={!isStallOrder && paymentMethod === 'Wallet' ? 'wallet-outline' : 'cash-outline'} size={14} color={diet.acc} />
+              <Text style={[s.summaryText, { color: txt }]} numberOfLines={1}>
+                {isStallOrder ? `Cash to ${stallName}` : paymentMethod === 'Wallet' ? 'ZenWe Wallet' : 'Cash on delivery'}
+                {!isStallOrder && hasCustom && paymentMethod === 'Wallet' ? ' · list in cash' : ''}
+              </Text>
+            </View>
+          </View>
+        )}
+
         <FloatingPulse color={dFill} style={s.placeBtnContainer}>
           <ActionPressable
-            style={[s.placeBtn, { width: '100%', opacity: canPlace ? 1 : 0.5 }]}
+            style={[s.placeBtn, { width: '100%', opacity: canPlace || placing ? 1 : 0.5 }]}
             onPress={handlePlaceOrder}
             disabled={placing}
             sound="success"
@@ -1590,19 +1811,25 @@ export default function CheckoutScreen() {
             {placing ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator color="#fff" />
-                <Text style={[s.placeText, { fontSize: 13 }]}>Placing order…</Text>
+                <Text style={[s.placeText, { fontSize: 14 }]}>Placing your order…</Text>
               </View>
             ) : (
-              <Text style={s.placeText}>
-                {isClosed
-                  ? 'Closed for the night'
-                  : hasOrder && quote
-                    ? `Place order · ${formatINR(quote.finalPrice)}`
-                    : `Place order${totalItems ? ` · ${plural(totalItems, 'item')}` : ''}`}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name={isClosed ? 'moon-outline' : 'bag-check-outline'} size={18} color="#fff" />
+                <Text style={s.placeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                  {isClosed
+                    ? 'Closed for the night'
+                    : hasOrder && quote
+                      ? `Place order · ${formatINR(quote.finalPrice)}`
+                      : `Place order${totalItems ? ` · ${plural(totalItems, 'item')}` : ''}`}
+                </Text>
+              </View>
             )}
           </ActionPressable>
         </FloatingPulse>
+        {!!placeHint && (
+          <Text style={[s.placeHint, { color: txtSec }]} accessibilityLiveRegion="polite">{placeHint}</Text>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -1613,72 +1840,105 @@ const dFillNow = () => (isDarkNow() ? mixHex(dietNow().acc, '#000000', 0.3) : di
 // Diet-following sheet (one per look: light/dark x Non-veg/Veg).
 const s = themedSheet(() => ({
   container: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: Platform.OS === 'android' ? 40 : 50, paddingBottom: 16, borderBottomWidth: 1 },
-  backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginRight: 16 },
-  title: { fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: Platform.OS === 'android' ? 40 : 50, paddingBottom: 16, borderBottomWidth: 1, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  title: { fontSize: 19, fontWeight: '900', letterSpacing: -0.2 },
   scroll: { padding: 16 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, marginBottom: 12 },
-  campusRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  campusBtnNew: { flex: 1, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 16, alignItems: 'center', borderWidth: 1.5, position: 'relative', overflow: 'hidden' },
-  campusLabelNew: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
-  campusSubLabelNew: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted, marginTop: 2, textAlign: 'center' },
-  activeCheckWrap: { position: 'absolute', top: 6, right: 6 },
-  activeCheckBadge: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  input: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 13, marginBottom: 10, fontWeight: '600' },
-  blockChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1.5 },
-  placeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, borderWidth: 1.5 },
-  helperText: { fontSize: 12, fontWeight: '600', lineHeight: 15, marginBottom: 6 },
+  sectionHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  // ZenWe section signature: a 4px brand accent bar before the title.
+  accentBar: { width: 4, height: 16, borderRadius: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: '900', letterSpacing: -0.1, marginBottom: 12 },
+  sectionSub: { fontSize: 12, fontWeight: '600', lineHeight: 17, marginBottom: 12, marginLeft: 12 },
+  headTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  caption: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase', marginBottom: 8 },
+  fieldLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.1, marginBottom: 6 },
+  inlineWarn: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 10 },
+  campusRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  campusBtnNew: { flex: 1, minHeight: 92, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, position: 'relative', overflow: 'hidden' },
+  campusLabelNew: { fontSize: 15, fontWeight: '900', letterSpacing: -0.1 },
+  campusSubLabelNew: { fontSize: 12, fontWeight: '600', marginTop: 2, textAlign: 'center', lineHeight: 16 },
+  activeCheckWrap: { position: 'absolute', top: 8, right: 8 },
+  activeCheckBadge: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  input: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 14, marginBottom: 10, fontWeight: '600', minHeight: 50 },
+  inputWrap: { position: 'relative' },
+  inputWithClear: { paddingRight: 40 },
+  clearField: { position: 'absolute', right: 12, top: 0, height: 50, justifyContent: 'center' },
+  fieldIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  notesRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, marginBottom: 6 },
+  blockChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, minHeight: 34, borderRadius: 999, borderWidth: 1.5 },
+  placeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5 },
+  helperText: { fontSize: 12, fontWeight: '600', lineHeight: 17, marginBottom: 6 },
   payRowNew: { gap: 10, marginBottom: 12 },
-  payCardNew: { padding: 14, borderRadius: 16, borderWidth: 1.5 },
-  payCardTitle: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2 },
-  payCardDesc: { fontSize: 12, color: COLORS.textSecondary, fontWeight: '600', marginTop: 2 },
-  radioOuter: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  radioInner: { width: 8, height: 8, borderRadius: 4 },
-  billCard: { padding: 16, borderRadius: 20 },
-  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
-  billLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
-  billVal: { fontSize: 12, fontWeight: '600' },
-  savingsText: { fontSize: 12, fontWeight: '600', color: COLORS.emerald, marginTop: 8, textAlign: 'center' },
+  payCardNew: { padding: 14, borderRadius: 18, borderWidth: 1.5 },
+  payIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  payCardTitle: { fontSize: 14, fontWeight: '800', letterSpacing: 0.1 },
+  payCardDesc: { fontSize: 12, fontWeight: '600', marginTop: 2, lineHeight: 16 },
+  pricePill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  radioOuter: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioInner: { width: 10, height: 10, borderRadius: 5 },
+  billCard: { padding: 16, borderRadius: 20, ...SHADOWS.card },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9, gap: 10 },
+  billLabel: { fontSize: 13, fontWeight: '700', letterSpacing: 0.1 },
+  billVal: { fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  totalRow: { borderTopWidth: 1, borderStyle: 'dashed', paddingTop: 12, marginTop: 6 },
+  totalVal: { fontSize: 24, fontWeight: '900', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  skelBar: { height: 12, borderRadius: 6 },
+  savePill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, marginTop: 8 },
+  savingsText: { fontSize: 12, fontWeight: '800', textAlign: 'center' },
+  summaryCard: { marginTop: 20, padding: 12, borderRadius: 16, borderWidth: 1, gap: 6 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  summaryText: { flex: 1, fontSize: 12.5, fontWeight: '700' },
   placeBtnContainer: {
-    marginTop: 24,
-    marginBottom: Platform.OS === 'android' ? 80 : 40,
+    marginTop: 14,
+    marginBottom: 8,
   },
   placeBtn: {
     backgroundColor: dFillNow(),
+    minHeight: 56,
     paddingVertical: 16,
-    borderRadius: 16,
+    paddingHorizontal: 16,
+    borderRadius: 18,
     alignItems: 'center',
+    justifyContent: 'center',
     ...SHADOWS.redGlow,
   },
-  placeText: { fontSize: 15, fontWeight: '700', color: '#fff', letterSpacing: 0.2 },
+  placeText: { fontSize: 16, fontWeight: '900', color: '#fff', letterSpacing: 0.2 },
+  placeHint: { fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 4, marginBottom: Platform.OS === 'android' ? 80 : 40 },
 
-  noticeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 16 },
-  noticeTitle: { fontSize: 12, fontWeight: '700' },
-  noticeSub: { fontSize: 12, fontWeight: '600', marginTop: 2, lineHeight: 15 },
-  smallBtn: { alignSelf: 'flex-start', backgroundColor: dFillNow(), paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  smallBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  noticeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1, marginBottom: 16 },
+  noticeIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  noticeTitle: { fontSize: 14, fontWeight: '800' },
+  noticeSub: { fontSize: 12, fontWeight: '600', marginTop: 3, lineHeight: 17 },
+  smallBtn: { alignSelf: 'flex-start', backgroundColor: dFillNow(), paddingHorizontal: 16, minHeight: 34, justifyContent: 'center', borderRadius: 999 },
+  smallBtnText: { color: '#fff', fontSize: 12, fontWeight: '800' },
 
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  centerTitle: { fontSize: 18, fontWeight: '600', marginBottom: 8, textAlign: 'center' },
-  centerSub: { fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 20 },
-  primaryBtn: { backgroundColor: dFillNow(), paddingHorizontal: 28, paddingVertical: 14, borderRadius: 16, ...SHADOWS.redGlow },
-  primaryBtnText: { color: '#fff', fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
+  centerIcon: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  centerTitle: { fontSize: 19, fontWeight: '900', letterSpacing: -0.2, marginBottom: 8, textAlign: 'center' },
+  centerSub: { fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 22, maxWidth: 300 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: dFillNow(), paddingHorizontal: 28, minHeight: 50, borderRadius: 999, ...SHADOWS.redGlow },
+  primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
 
   // Suggested Extras
   extrasScroll: { gap: 10, paddingRight: 16 },
-  extraCard: { width: 120, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: COLORS.borderDark, alignItems: 'center' },
-  extraName: { fontSize: 12, fontWeight: '600', marginTop: 4, width: '100%', textAlign: 'center' },
-  extraPrice: { fontSize: 12, fontWeight: '700', color: dietNow().acc, marginTop: 2 },
-  extraAddBtn: { fontSize: 12, fontWeight: '700', color: '#FFF', backgroundColor: dFillNow(), paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, marginTop: 8, overflow: 'hidden' },
+  extraCard: { width: 128, padding: 10, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
+  extraImg: { width: '100%', height: 72, borderRadius: 12 },
+  extraName: { fontSize: 12, fontWeight: '700', marginTop: 8, width: '100%', textAlign: 'center', lineHeight: 16, minHeight: 32 },
+  extraPrice: { fontSize: 13, fontWeight: '900', marginTop: 2, fontVariant: ['tabular-nums'] },
+  extraAddBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 14, minHeight: 28, borderRadius: 999, marginTop: 8 },
+  extraAddText: { fontSize: 12, fontWeight: '800', color: '#FFF' },
 
-  // Coupons
-  couponsScroll: { gap: 10, paddingRight: 16 },
-  couponCard: { width: 130, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: COLORS.borderDark, alignItems: 'center', position: 'relative' },
-  couponCardActive: { borderColor: dietNow().acc, borderWidth: 1.5 },
-  couponCode: { fontSize: 12, fontWeight: '700' },
-  couponType: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary, marginTop: 2 },
-  activeIndicator: { fontSize: 12, fontWeight: '700', color: dietNow().acc, marginTop: 6 },
-  emptyCoupons: { padding: 20, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: COLORS.borderDark, alignItems: 'center' },
-  emptyCouponsText: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary },
-  emptyCouponsSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  // Coupons (ticket look: side notches + a dashed tear line)
+  couponsScroll: { gap: 12, paddingLeft: 2, paddingRight: 16 },
+  couponCard: { width: 140, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, alignItems: 'center', position: 'relative' },
+  ticketNotch: { position: 'absolute', top: 34, width: 14, height: 14, borderRadius: 7, borderWidth: 1 },
+  ticketRule: { alignSelf: 'stretch', borderTopWidth: 1, borderStyle: 'dashed', marginTop: 8, marginBottom: 6 },
+  couponIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  couponCode: { fontSize: 13, fontWeight: '900', letterSpacing: 0.6 },
+  couponType: { fontSize: 12, fontWeight: '600', marginTop: 2, textAlign: 'center', lineHeight: 16 },
+  couponFoot: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  activeIndicator: { fontSize: 12, fontWeight: '800' },
+  emptyCoupons: { padding: 18, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center' },
+  emptyCouponsText: { fontSize: 13, fontWeight: '800' },
+  emptyCouponsSub: { fontSize: 12, fontWeight: '700', marginTop: 2 },
 }));

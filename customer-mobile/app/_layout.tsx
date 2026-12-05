@@ -2,7 +2,8 @@ import 'react-native-gesture-handler';
 import React from 'react';
 import { Stack, useNavigationContainerRef, usePathname, useRouter } from 'expo-router';
 import { bootAppText, useAppTextEpoch } from '../utils/appText';
-import { Platform, View, StyleSheet, Alert, ActivityIndicator, LogBox, InteractionManager, BackHandler } from 'react-native';
+import { Platform, View, StyleSheet, Alert, LogBox, InteractionManager, BackHandler } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 
 // Web preview only: react-native-web renders nested touchables as nested <button>s and logs a
 // dev warning. It never happens on Android/iOS, so keep it out of the preview overlay.

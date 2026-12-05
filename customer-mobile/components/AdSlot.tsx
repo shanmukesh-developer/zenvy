@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Linking } from 'react-native';
+import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { COLORS, RADIUS, SHADOWS } from '../constants/theme';
 import { dietNow, themedSheet } from '../utils/themeNow';
 import { LinearGradient } from 'expo-linear-gradient';

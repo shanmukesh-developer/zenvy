@@ -4,7 +4,8 @@
  * and organizer check-in staff grants. The server re-checks eligibility on every invite / grant.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Modal, TextInput, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, Modal, TextInput, FlatList, TouchableOpacity } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Ionicons } from '@expo/vector-icons';
 import SafeImage from '../../components/SafeImage';
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';

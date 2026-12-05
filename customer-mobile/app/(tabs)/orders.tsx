@@ -1,6 +1,7 @@
 import TabBackButton from '../../components/TabBackButton';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Image, View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, RefreshControl, Animated, LayoutAnimation, UIManager, Alert, ActivityIndicator, TextInput } from 'react-native';
+import { Image, View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, RefreshControl, Animated, LayoutAnimation, UIManager, Alert, TextInput } from 'react-native';
+import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ShimmerCard } from '../../components/ShimmerLoader';
@@ -13,7 +14,9 @@ import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../utils/auth';
 import AmbientBackground from '../../components/AmbientBackground';
 import { useDietLight } from '../../components/local/dietLightTheme';
-import { StaggeredSection, BounceIn, FloatingPulse, PulseGlow } from '../../components/AnimatedSection';
+import { StaggeredSection } from '../../components/AnimatedSection';
+import Clipboard from '@react-native-clipboard/clipboard';
+import { isReduceMotionOn } from '../../utils/reduceMotion';
 import { ActionPressable } from '../../components/DopaminePressable';
 import { isVendorFulfilled } from '../../utils/localVendor';
 import { formatINR, formatISTDate, formatISTDateTime, plural } from '../../utils/format';
@@ -26,40 +29,33 @@ import { orderPicksText } from '../../components/CustomizeDrawer';
 import CbOrdersSection from '../../modules/campusBooking/CbOrdersSection';
 import SymbolIcon from '../../components/SymbolIcon';
 import { orderCode } from '../../utils/orderCode';
+import { FillIn } from '../../components/ZenMotion';
 
 // Enable LayoutAnimation for Android
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const ScalePressable = ({ children, onPress, style, activeOpacity = 0.85 }: any) => {
+const ScalePressable = ({ children, onPress, style, activeOpacity = 0.92, accessibilityLabel, accessibilityHint, accessibilityState }: any) => {
   const scale = useRef(new Animated.Value(1)).current;
-  
-  const handlePressIn = () => {
-    Animated.spring(scale, {
-      toValue: 0.97,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 4,
-    }).start();
-  };
 
-  const handlePressOut = () => {
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 4,
-    }).start();
+  // A calm press: a small, non-bouncy scale, and none at all with Reduce motion on.
+  const springTo = (toValue: number) => {
+    if (isReduceMotionOn()) return;
+    Animated.spring(scale, { toValue, useNativeDriver: true, speed: 28, bounciness: 0 }).start();
   };
 
   return (
     <TouchableOpacity
       activeOpacity={activeOpacity}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+      onPressIn={() => springTo(0.985)}
+      onPressOut={() => springTo(1)}
       onPress={onPress}
       style={style}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={accessibilityState}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
         {children}
@@ -84,9 +80,30 @@ const STATUS_LABEL: Record<string, string> = {
 const statusLabel = (s?: string) => {
   if (!s) return 'Awaiting store';
   if (STATUS_LABEL[s]) return STATUS_LABEL[s];
-  console.warn('Unknown order status:', s);
+  if (__DEV__) console.warn('Unknown order status:', s);
   return 'In progress';
 };
+/** One plain line under the live progress bar: what is happening now, from the real status only. */
+const STATUS_NOTE: Record<string, string> = {
+  Pending: 'Sent to the store. Free to cancel from tracking until they accept.',
+  Accepted: 'The store has your order.',
+  Preparing: 'The store is preparing your order.',
+  ReadyForPickup: 'Packed and waiting for the rider.',
+  Picking: 'Your rider is at the store.',
+  PickedUp: 'Your rider is on the way to campus.',
+  OutForDelivery: 'On the way to you.',
+  ArrivedAtGate: 'Your rider is at the gate. Keep your PIN ready.',
+};
+const STAGE_LABELS = ['Order placed', 'Order confirmed', 'Preparing', 'On the way', 'Delivered'];
+const stageOf = (s?: string) => (['Picking', 'PickedUp', 'OutForDelivery', 'ArrivedAtGate'].includes(String(s)) ? 3
+  : ['Preparing', 'ReadyForPickup'].includes(String(s)) ? 2 : s === 'Accepted' ? 1 : 0);
+/** Expand / collapse and filter changes glide, except with Reduce motion on. */
+const smoothLayout = () => { if (!isReduceMotionOn()) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); };
+/** "4 8 2 1": screen readers read a PIN digit by digit, not as a number. */
+const spacedDigits = (v: unknown) => String(v || '').split('').join(' ');
+const DANGER = '#DC2626';
+const DANGER_DARK = '#F87171';
+const STAR_GOLD = '#F5B301';
 /** "Ravi will call you on 98765 43210" (partner details set by Zenvy), else who usually calls. */
 const callerLine = (b: any): string => {
   const d = b && typeof b.driverDetails === 'object' && b.driverDetails ? b.driverDetails : {};
@@ -198,6 +215,18 @@ export default function OrdersScreen() {
   const [bookingDetail, setBookingDetail] = useState<Record<string, any>>({});
   const [bookingBusyId, setBookingBusyId] = useState<string | null>(null);
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  // "Copied" shows on the chip that was tapped (order ID or PIN) for a moment instead of a blocking alert.
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyText = (key: string, value: string) => {
+    if (!value) return;
+    Clipboard.setString(value);
+    setCopiedKey(key);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => { if (mountedRef.current) setCopiedKey(null); }, 1600);
+  };
+  useEffect(() => () => { if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current); }, []);
   // Stores a Reorder found gone (404: deleted, or switched off and hidden from customers). Their cards say so
   // instead of offering a Reorder that can only fail again.
   const [goneStores, setGoneStores] = useState<Set<string>>(() => new Set());
@@ -435,7 +464,7 @@ export default function OrdersScreen() {
   bookingsLoadedRef.current = bookingsLoaded;
 
   const toggleBooking = async (id: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    smoothLayout();
     const next = expanded === id ? null : id;
     setExpanded(next);
     if (!next) return;
@@ -674,6 +703,8 @@ export default function OrdersScreen() {
   const txt = colors.text;
   const txtSec = colors.textSecondary;
   const border = isDark ? d.edge : 'rgba(255,255,255,0.95)';
+  // Card borders are near-white in light mode (a glass edge), so lines drawn inside a card use the diet line colour.
+  const divider = isDark ? d.edge : d.line;
   const goldColor = d.acc;
   const dl = d;
 
@@ -681,34 +712,79 @@ export default function OrdersScreen() {
     return (
       <View style={[st.container, { paddingTop: topPad, backgroundColor: bg, justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
         <AmbientBackground />
-        <Ionicons name="lock-closed-outline" size={48} color={txtSec} style={{ marginBottom: 16 }} />
-        <Text style={{ fontSize: 18, fontWeight: '700', color: txt, letterSpacing: 0.2, textAlign: 'center', marginBottom: 8 }}>
+        <View style={[st.emptyIcon, { backgroundColor: d.soft, borderColor: d.line, width: 84, height: 84, borderRadius: 42 }]}>
+          <Ionicons name="receipt-outline" size={36} color={d.acc} />
+        </View>
+        <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '800', color: txt, letterSpacing: -0.2, textAlign: 'center', marginBottom: 8 }}>
           Sign in to see your orders
         </Text>
-        <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', textAlign: 'center', marginBottom: 24, lineHeight: 18 }}>
-          Track deliveries and get your Delivery PIN.
+        <Text style={{ fontSize: 13.5, color: txtSec, fontWeight: '500', textAlign: 'center', marginBottom: 26, lineHeight: 20, maxWidth: 300 }}>
+          Follow every delivery live, keep your Delivery PIN handy and reorder a favourite in one tap.
         </Text>
-        <TouchableOpacity 
-          style={{ 
-            backgroundColor: d.acc, 
-            paddingHorizontal: 32, 
-            paddingVertical: 14, 
-            borderRadius: 16, 
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={{
+            backgroundColor: d.acc,
+            paddingHorizontal: 32,
+            minHeight: 50,
+            justifyContent: 'center',
+            borderRadius: 999,
             ...SHADOWS.redGlow,
             shadowColor: d.acc,
-          }} 
+          }}
           onPress={() => router.push('/login' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Sign in or sign up"
         >
-          <Text style={{ color: d.onAcc, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 }}>Sign in or sign up</Text>
+          <Text style={{ color: d.onAcc, fontSize: 14, fontWeight: '800', letterSpacing: 0.2 }}>Sign in or sign up</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={{ marginTop: 14, minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}
+          onPress={() => router.push('/(tabs)' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="See places delivering to campus"
+        >
+          <Text style={{ fontSize: 13, fontWeight: '700', color: d.acc }}>See places delivering to campus</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
   const toggleExpand = (id: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    smoothLayout();
     setExpanded(expanded === id ? null : id);
   };
+  const danger = isDark ? DANGER_DARK : DANGER;
+  // Bill amounts line up in one column (tabular figures).
+  const billValue = (c: string) => ({ fontSize: 12.5, color: c, fontWeight: '700' as const, fontVariant: ['tabular-nums' as const] });
+  // Unlit stars and empty tracks follow the theme (a light grey star glowed on dark cards).
+  const starOff = isDark ? 'rgba(255,255,255,0.22)' : '#E2E2E6';
+  /** Soft accent circle behind every empty / error icon, so those states share one look. */
+  const EmptyIcon = ({ name }: { name: any }) => (
+    <View style={[st.emptyIcon, { backgroundColor: d.soft, borderColor: d.line }]}>
+      <Ionicons name={name} size={30} color={d.acc} />
+    </View>
+  );
+  /** Section title with ZenWe's 4px accent bar and a round count pill. */
+  const SectionTitle = ({ title, count, top }: { title: string; count?: string; top: number }) => (
+    <View style={[st.sectionRow, { marginTop: top }]}>
+      <View style={[st.sectionBar, { backgroundColor: d.acc }]} />
+      <Text accessibilityRole="header" style={[st.sectionTitle, { color: txt }]}>{title}</Text>
+      {count ? (
+        <View style={[st.countPill, { backgroundColor: d.soft }]}>
+          <Text style={[st.countPillText, { color: d.acc }]}>{count}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+  const filterMatch = (o: any) => {
+    if (filter === 'ACTIVE') return isActiveStatus(o.status);
+    if (filter === 'PAST') return !isActiveStatus(o.status);
+    return true;
+  };
+  const visibleOrders = listOrders.filter(filterMatch);
+  const activeCount = orders.filter((o) => isActiveStatus(o.status)).length;
+  const openBookings = bookings.filter((b) => isServiceOpen(b.status)).length;
 
   const statusColor = (s: string) => {
     if (s === 'Delivered') return txtSec;
@@ -719,7 +795,7 @@ export default function OrdersScreen() {
   const renderServices = () => {
     if (bookingsLoading && !bookingsLoaded) {
       return (
-        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+        <View style={{ paddingHorizontal: 16, gap: 12 }} accessible accessibilityLabel="Loading your service bookings">
           <ShimmerCard />
           <ShimmerCard />
         </View>
@@ -728,10 +804,11 @@ export default function OrdersScreen() {
     if (bookingsError && bookings.length === 0) {
       return (
         <View style={[st.emptyBox, { backgroundColor: cardBg, borderColor: border }, lift]}>
-          <Ionicons name="cloud-offline-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-          <Text style={[st.emptyTitle, { color: txt }]}>Couldn't load your bookings</Text>
+          <EmptyIcon name="cloud-offline-outline" />
+          <Text accessibilityRole="header" style={[st.emptyTitle, { color: txt }]}>Couldn't load your bookings</Text>
           <Text style={[st.emptyDesc, { color: txtSec }]}>{bookingsError}</Text>
-          <TouchableOpacity style={[st.browseBtn, { backgroundColor: d.acc }]} activeOpacity={0.85} onPress={fetchBookings}>
+          <TouchableOpacity style={[st.browseBtn, { backgroundColor: d.acc, shadowColor: d.acc }]} activeOpacity={0.85} onPress={fetchBookings} accessibilityRole="button" accessibilityLabel="Try loading bookings again">
+            <Ionicons name="refresh" size={15} color={d.onAcc} />
             <Text style={[st.browseBtnText, { color: d.onAcc }]}>Try again</Text>
           </TouchableOpacity>
         </View>
@@ -740,13 +817,14 @@ export default function OrdersScreen() {
     if (bookings.length === 0) {
       return (
         <View style={[st.emptyBox, { backgroundColor: cardBg, borderColor: border }, lift]}>
-          <Ionicons name="construct-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-          <Text style={[st.emptyTitle, { color: txt }]}>No service bookings yet</Text>
+          <EmptyIcon name="shirt-outline" />
+          <Text accessibilityRole="header" style={[st.emptyTitle, { color: txt }]}>No service bookings yet</Text>
           <Text style={[st.emptyDesc, { color: txtSec }]}>
-            Laundry and other services you book will show up here with their live status.
+            Book laundry or another campus service and follow every step of it right here.
           </Text>
-          <TouchableOpacity style={[st.browseBtn, { backgroundColor: d.acc }]} activeOpacity={0.85} onPress={() => router.push({ pathname: '/(tabs)/services', params: { tab: 'services' } } as any)}>
+          <TouchableOpacity style={[st.browseBtn, { backgroundColor: d.acc, shadowColor: d.acc }]} activeOpacity={0.85} onPress={() => router.push({ pathname: '/(tabs)/services', params: { tab: 'services' } } as any)} accessibilityRole="button" accessibilityLabel="Browse services">
             <Text style={[st.browseBtnText, { color: d.onAcc }]}>Browse services</Text>
+            <Ionicons name="arrow-forward" size={15} color={d.onAcc} />
           </TouchableOpacity>
         </View>
       );
@@ -763,75 +841,111 @@ export default function OrdersScreen() {
       const qtyText = qty > 0 ? `${qty} ${spec.unit === 'kg' ? 'kg (approx.)' : qty === 1 ? 'item' : 'items'}` : '';
       const history: any[] = Array.isArray(detail.trackingHistory) ? detail.trackingHistory : [];
       const busy = bookingBusyId === bid;
-      const color = b.status === 'COMPLETED' ? (isDark ? COLORS.emerald : txtSec) : b.status === 'CANCELLED' ? (isDark ? '#EF4444' : txtSec) : goldColor;
+      const closed = !isOpen;
       return (
         <StaggeredSection key={bid} delay={Math.min(idx % 10, 6) * 60} direction="up">
-          <ScalePressable style={[st.card, { backgroundColor: cardBg, borderColor: border }, lift]} onPress={() => toggleBooking(bid)}>
+          {idx === 0 ? <SectionTitle title="Service bookings" count={openBookings > 0 ? `${openBookings} open` : undefined} top={2} /> : null}
+          <ScalePressable
+            style={[st.card, { backgroundColor: cardBg, borderColor: border }, lift]}
+            onPress={() => toggleBooking(bid)}
+            accessibilityLabel={`${b.title || 'Service booking'}, ${serviceStatusLabel(b.status)}${amount > 0 ? `, ${formatINR(amount)}` : ''}`}
+            accessibilityHint={isExpanded ? 'Hides booking details' : 'Shows booking details'}
+            accessibilityState={{ expanded: isExpanded }}
+          >
             <View style={st.cardHeader}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700', letterSpacing: 0.3 }}>
-                  <Text style={{ color: goldColor, fontWeight: '600' }}>Booking #{shortRef(bid)}</Text>
-                </Text>
-                <Text style={[st.restaurantName, { color: txt }]} numberOfLines={2}>{b.title || 'Service booking'}</Text>
-                <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>
-                  {[b.pickupSlot, formatWhen(b.createdAt)].filter(Boolean).join(' · ')}
-                </Text>
+              <View style={[st.cardImg, { backgroundColor: d.soft, alignItems: 'center', justifyContent: 'center', marginRight: 12 }]}>
+                <Ionicons name={b.status === 'CANCELLED' ? 'close-circle-outline' : 'construct-outline'} size={22} color={closed ? dl.muteInk : goldColor} />
               </View>
-              <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
-                <Text style={[st.statusBadge, { color }]}>{serviceStatusLabel(b.status)}</Text>
-                <Text style={[st.price, { color: txt }]}>{amount > 0 ? formatINR(amount) : 'Quote pending'}</Text>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                <Text style={[st.restaurantName, { color: txt, fontSize: 16 }]} numberOfLines={2}>{b.title || 'Service booking'}</Text>
+                <Text style={{ fontSize: 12, color: txtSec, fontWeight: '500', lineHeight: 17 }} numberOfLines={2}>
+                  {[`Booking #${shortRef(bid)}`, b.pickupSlot, formatWhen(b.createdAt)].filter(Boolean).join(' · ')}
+                </Text>
+                <View style={[st.statusPill, { backgroundColor: closed ? dl.mute : dl.soft }]}>
+                  {closed ? (
+                    <Ionicons name={b.status === 'CANCELLED' ? 'close' : 'checkmark'} size={12} color={dl.muteInk} />
+                  ) : <View style={[st.liveDot, { backgroundColor: goldColor }]} />}
+                  <Text style={[st.statusPillText, { color: closed ? dl.muteInk : goldColor }]}>{serviceStatusLabel(b.status)}</Text>
+                </View>
+              </View>
+              <View style={{ alignItems: 'flex-end', alignSelf: 'flex-start' }}>
+                {amount > 0 ? (
+                  <Text style={[st.price, { color: txt }]}>{formatINR(amount)}</Text>
+                ) : (
+                  <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700', marginTop: 4 }}>Quote pending</Text>
+                )}
                 {amount > 0 && b.status !== 'COMPLETED' ? (
-                  <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700' }}>estimate</Text>
+                  <Text style={{ fontSize: 11, color: txtSec, fontWeight: '600', marginTop: 2 }}>Estimate</Text>
                 ) : null}
               </View>
             </View>
 
             {/* Quote waiting for the student, and who will call (the partner or the Zenvy team) */}
             {b.status === 'DIAGNOSED_QUOTED' && Number(b.quotedAmount) > 0 && (
-              <View style={[st.quotePill, { borderColor: goldColor }]}>
+              <View style={[st.quotePill, { borderColor: goldColor, backgroundColor: d.soft }]}>
                 <Ionicons name="pricetag-outline" size={14} color={goldColor} />
                 <Text style={[st.quotePillText, { color: txt }]}>Quote ready: {formatINR(b.quotedAmount)}. Approve it to go ahead.</Text>
               </View>
             )}
             {isOpen && (
-              <Text style={[st.callLine, { color: txtSec }]}>
-                {callerLine(detail)}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 10 }}>
+                <Ionicons name="call-outline" size={13} color={txtSec} style={{ marginTop: 2 }} />
+                <Text style={[st.callLine, { color: txtSec, marginTop: 0, flex: 1 }]}>
+                  {callerLine(detail)}
+                </Text>
+              </View>
             )}
-            <TouchableOpacity
-              style={{ marginTop: 8, alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}
-              onPress={() => router.push(`/service-booking/${bid}` as any)}
-              accessibilityRole="button"
-              accessibilityLabel={`Track booking ${shortRef(bid)}`}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 13, fontWeight: '700', color: goldColor }}>Track booking</Text><SymbolIcon name="chevron-forward" style={{ fontSize: 13, fontWeight: '700', color: goldColor }} scale={1} /></View>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+              <TouchableOpacity
+                style={{ minHeight: 40, justifyContent: 'center' }}
+                onPress={() => router.push(`/service-booking/${bid}` as any)}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 12 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Track booking ${shortRef(bid)}`}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 13, fontWeight: '800', color: goldColor }}>Track booking</Text><SymbolIcon name="chevron-forward" style={{ fontSize: 13, fontWeight: '700', color: goldColor }} scale={1} /></View>
+              </TouchableOpacity>
+              <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={txtSec} />
+            </View>
 
             {isExpanded && (
-              <View style={[st.details, { borderTopColor: border }]}>
+              <View style={[st.details, { borderTopColor: divider }]}>
                 {detail.description ? (
-                  <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', marginBottom: 8 }}>{detail.description}</Text>
+                  <Text style={{ fontSize: 12.5, color: txtSec, fontWeight: '500', lineHeight: 18, marginBottom: 8 }}>{detail.description}</Text>
                 ) : null}
                 {qtyText || detail.hostelBlock || detail.roomNumber ? (
-                  <Text style={{ fontSize: 12, color: txt, fontWeight: '700', marginBottom: 8 }}>
-                    {[qtyText, [detail.hostelBlock, detail.roomNumber ? `Room ${detail.roomNumber}` : ''].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-                  </Text>
-                ) : null}
-                {history.map((h: any, i: number) => (
-                  <View key={`h-${i}`} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
-                    <Text style={{ fontSize: 12, color: i === history.length - 1 ? goldColor : txtSec }}>●</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, color: txt, fontWeight: '600' }}>{serviceStatusLabel(h.stage)}</Text>
-                      {h.note ? <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>{h.note}</Text> : null}
-                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>{formatWhen(h.timestamp)}</Text>
-                    </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                    <Ionicons name="location-outline" size={13} color={goldColor} />
+                    <Text style={{ fontSize: 12, color: txt, fontWeight: '700', flex: 1 }}>
+                      {[qtyText, [detail.hostelBlock, detail.roomNumber ? `Room ${detail.roomNumber}` : ''].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+                    </Text>
                   </View>
-                ))}
-                <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', marginTop: 6 }}>
-                  {b.paymentMethod === 'Wallet' ? 'Pay from ZenWe Wallet' : 'Pay in cash when the job is done'}
-                </Text>
+                ) : null}
+                {/* Timeline: real dots joined by a thin line; the latest stage is the accent one. */}
+                {history.map((h: any, i: number) => {
+                  const last = i === history.length - 1;
+                  return (
+                    <View key={`h-${i}`} style={{ flexDirection: 'row', gap: 10 }}>
+                      <View style={{ alignItems: 'center', width: 12 }}>
+                        <View style={[st.tlDot, { backgroundColor: last ? goldColor : 'transparent', borderColor: last ? goldColor : txtSec }]} />
+                        {!last ? <View style={[st.tlLine, { backgroundColor: divider }]} /> : null}
+                      </View>
+                      <View style={{ flex: 1, paddingBottom: last ? 4 : 12 }}>
+                        <Text style={{ fontSize: 12.5, color: txt, fontWeight: last ? '800' : '600' }}>{serviceStatusLabel(h.stage)}</Text>
+                        {h.note ? <Text style={{ fontSize: 12, color: txtSec, fontWeight: '500', lineHeight: 17 }}>{h.note}</Text> : null}
+                        <Text style={{ fontSize: 11.5, color: txtSec, fontWeight: '500', marginTop: 1 }}>{formatWhen(h.timestamp)}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                  <Ionicons name={b.paymentMethod === 'Wallet' ? 'wallet-outline' : 'cash-outline'} size={14} color={txtSec} />
+                  <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>
+                    {b.paymentMethod === 'Wallet' ? 'Pay from ZenWe Wallet' : 'Pay in cash when the job is done'}
+                  </Text>
+                </View>
                 {b.status === 'DIAGNOSED_QUOTED' && (
-                  <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12 }} onPress={() => { if (!busy) acceptQuote(b); }} sound="click">
+                  <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12, opacity: busy ? 0.7 : 1 }} onPress={() => { if (!busy) acceptQuote(b); }} sound="click" accessibilityRole="button" accessibilityLabel={`Accept quote of ${formatINR(b.quotedAmount)}`} accessibilityState={{ busy, disabled: busy }}>
                     <LinearGradient colors={[d.acc, d.acc]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.trackBtnGradient}>
                       {busy ? <ActivityIndicator size="small" color={d.onAcc} /> : <Text style={[st.trackBtnText, { color: d.onAcc }]}>Accept quote · {formatINR(b.quotedAmount)}</Text>}
                     </LinearGradient>
@@ -840,16 +954,21 @@ export default function OrdersScreen() {
                 {isOpen && !PICKED_UP_STATUSES.includes(b.status) && (
                   <TouchableOpacity
                     disabled={busy}
-                    style={{ marginTop: 12, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: '#EF4444', alignItems: 'center' }}
+                    style={[st.dangerBtn, { borderColor: danger, backgroundColor: isDark ? 'rgba(248,113,113,0.08)' : 'rgba(220,38,38,0.05)' }, busy && { opacity: 0.6 }]}
                     onPress={() => cancelBooking(b)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel booking"
+                    accessibilityState={{ disabled: busy, busy }}
                   >
-                    {busy ? <ActivityIndicator size="small" color="#EF4444" /> : (
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#EF4444', letterSpacing: 0.3 }}>Cancel booking</Text>
+                    {busy ? <ActivityIndicator size="small" color={danger} /> : (
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: danger, letterSpacing: 0.2 }}>Cancel booking</Text>
                     )}
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => router.push({ pathname: '/support', params: { bookingId: bid } } as any)}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 12, fontWeight: '600', color: goldColor }}>Need help with this booking?</Text><SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} /></View>
+                <TouchableOpacity style={st.helpLink} onPress={() => router.push({ pathname: '/support', params: { bookingId: bid } } as any)} accessibilityRole="button" accessibilityLabel="Get help with this booking">
+                  <Ionicons name="help-buoy-outline" size={14} color={goldColor} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: goldColor }}>Need help with this booking?</Text>
+                  <SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} />
                 </TouchableOpacity>
               </View>
             )}
@@ -865,39 +984,59 @@ export default function OrdersScreen() {
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={250}
         onScroll={onOrdersScroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={goldColor} colors={[d.acc]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={goldColor} colors={[d.acc]} progressBackgroundColor={isDark ? d.card : '#FFFFFF'} />
         }
       >
-        <View style={{ backgroundColor: d.top, paddingTop: topPad + 8, paddingBottom: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, marginBottom: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 16 }}>
+        <View style={{ backgroundColor: d.top, paddingTop: topPad + 8, paddingBottom: 14, borderBottomLeftRadius: 26, borderBottomRightRadius: 26, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 14 }}>
           <TabBackButton />
-          <Text style={[st.pageTitle, { color: d.dk, paddingHorizontal: 0, marginBottom: 0 }]}>Your orders</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text accessibilityRole="header" style={[st.pageTitle, { color: d.dk, paddingHorizontal: 0, marginBottom: 0 }]} numberOfLines={1}>Your orders</Text>
+            {/* Only a real count: the line is hidden when nothing is on the way. */}
+            {activeCount > 0 ? (
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: d.dk, opacity: 0.72, marginTop: 1 }} numberOfLines={1}>
+                {activeCount === 1 ? '1 order on the way' : `${activeCount} orders on the way`}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
-        <View style={[st.filterRow, { flexWrap: 'nowrap', gap: 4, marginHorizontal: 16, paddingHorizontal: 4, paddingVertical: 4, marginBottom: 0, borderRadius: 16, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.65)' }]}>
+        <View accessibilityRole="tablist" style={[st.filterRow, { flexWrap: 'nowrap', gap: 4, marginHorizontal: 16, paddingHorizontal: 4, paddingVertical: 4, marginBottom: 0, borderRadius: 999, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.65)' }]}>
           {['ALL', 'ACTIVE', 'PAST', 'SERVICES'].map((f) => {
             const isActive = filter === f;
+            const badge = f === 'ACTIVE' ? activeCount : f === 'SERVICES' ? openBookings : 0;
             return (
               <TouchableOpacity
                 key={f}
+                activeOpacity={0.8}
                 style={[
                   st.filterBtn,
-                  { 
+                  {
                     backgroundColor: isActive ? d.card : 'transparent',
                     borderColor: 'transparent'
                   },
-                  { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-                  isActive && { shadowColor: d.acc, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+                  { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, flexDirection: 'row', gap: 5 },
+                  isActive && { shadowColor: d.acc, shadowOpacity: isDark ? 0 : 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
                 ]}
-                onPress={() => setFilter(f as any)}
+                onPress={() => { if (filter !== f) { smoothLayout(); setFilter(f as any); } }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={badge > 0 ? `${FILTER_LABEL[f]}, ${badge}` : FILTER_LABEL[f]}
               >
-                <Text maxFontSizeMultiplier={1.3} style={[
-                  st.filterBtnText, 
-                  { color: isActive ? d.acc : d.dk }
+                <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[
+                  st.filterBtnText,
+                  { color: isActive ? d.acc : d.dk, opacity: isActive ? 1 : 0.78, fontWeight: isActive ? '800' : '600' }
                 ]}>
                   {FILTER_LABEL[f] || f}
                 </Text>
+                {badge > 0 ? (
+                  <View style={[st.tabBadge, { backgroundColor: isActive ? d.acc : (isDark ? 'rgba(255,255,255,0.12)' : d.soft) }]}>
+                    <Text maxFontSizeMultiplier={1.2} style={[st.tabBadgeText, { color: isActive ? d.onAcc : d.acc }]}>{badge > 9 ? '9+' : badge}</Text>
+                  </View>
+                ) : null}
               </TouchableOpacity>
             );
           })}
@@ -910,25 +1049,37 @@ export default function OrdersScreen() {
         )}
 
         {filter !== 'SERVICES' && orders.length > 0 && (
-          <View style={[st.orderSearch, { backgroundColor: cardBg, borderColor: border }, lift]}>
-            <Ionicons name="search-outline" size={16} color={txtSec} />
+          <View style={[st.orderSearch, { backgroundColor: cardBg, borderColor: searchFocused ? d.acc : border }, lift]}>
+            <Ionicons name="search-outline" size={16} color={searchFocused ? d.acc : txtSec} />
             <TextInput
               value={orderSearch}
               onChangeText={setOrderSearch}
-              placeholder="Search by store or dish"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              placeholder="Search by store, dish or order ID"
               placeholderTextColor={txtSec}
+              selectionColor={d.acc}
+              cursorColor={d.acc}
               style={[st.orderSearchInput, { color: txt }]}
               returnKeyType="search"
               autoCorrect={false}
+              autoCapitalize="none"
+              maxLength={60}
               accessibilityLabel="Search your orders"
             />
-            {searching ? <ActivityIndicator size="small" color={txtSec} /> : !!orderSearch && (
-              <TouchableOpacity onPress={() => setOrderSearch('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Clear search">
-                <Ionicons name="close-circle" size={17} color={txtSec} />
+            {searching ? <ActivityIndicator size="small" color={d.acc} accessibilityLabel="Searching" /> : !!orderSearch && (
+              <TouchableOpacity onPress={() => setOrderSearch('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Clear search">
+                <Ionicons name="close-circle" size={18} color={txtSec} />
               </TouchableOpacity>
             )}
           </View>
         )}
+        {/* How many orders the search found (real count of the filtered list). */}
+        {filter !== 'SERVICES' && !!searchQ && !searching && visibleOrders.length > 0 ? (
+          <Text accessibilityLiveRegion="polite" style={{ marginHorizontal: 20, marginTop: -6, marginBottom: 10, fontSize: 12, fontWeight: '600', color: txtSec }}>
+            {visibleOrders.length === 1 ? '1 order matches' : `${visibleOrders.length} orders match`}
+          </Text>
+        ) : null}
 
         {filter === 'SERVICES' ? renderServices() : null}
 
@@ -936,91 +1087,95 @@ export default function OrdersScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => fetchOrders('silent')}
-            style={{ marginHorizontal: 16, marginBottom: 12, padding: 10, borderRadius: 12, backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(239,68,68,0.08)' }}
+            style={[st.refreshError, { backgroundColor: isDark ? 'rgba(248,113,113,0.12)' : 'rgba(220,38,38,0.06)', borderColor: isDark ? 'rgba(248,113,113,0.25)' : 'rgba(220,38,38,0.16)' }]}
+            accessibilityRole="button"
+            accessibilityLabel="Couldn't refresh your orders. Tap to try again."
           >
-            <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
-              Couldn't refresh your orders. Tap to try again.
+            <Ionicons name="cloud-offline-outline" size={15} color={danger} />
+            <Text style={{ color: danger, fontSize: 12.5, fontWeight: '700', flex: 1 }}>
+              Couldn't refresh your orders.
             </Text>
+            <Text style={{ color: danger, fontSize: 12.5, fontWeight: '800' }}>Try again</Text>
           </TouchableOpacity>
         ) : null}
 
         {filter === 'SERVICES' ? null : loading ? (
-          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }} accessible accessibilityLabel="Loading your orders">
             <ShimmerCard />
             <ShimmerCard />
             <ShimmerCard />
           </View>
         ) : error && orders.length === 0 ? (
           <View style={[st.emptyBox, { backgroundColor: cardBg, borderColor: border }, lift]}>
-            <Ionicons name="cloud-offline-outline" size={44} color={txtSec} style={{ marginBottom: 12 }} />
-            <Text style={[st.emptyTitle, { color: txt }]}>Couldn't load your orders</Text>
+            <EmptyIcon name="cloud-offline-outline" />
+            <Text accessibilityRole="header" style={[st.emptyTitle, { color: txt }]}>Couldn't load your orders</Text>
             <Text style={[st.emptyDesc, { color: txtSec }]}>
               {error}
             </Text>
             <TouchableOpacity
-              style={[st.browseBtn, { backgroundColor: d.acc }]}
+              style={[st.browseBtn, { backgroundColor: d.acc, shadowColor: d.acc }]}
               activeOpacity={0.85}
               onPress={() => fetchOrders('initial')}
+              accessibilityRole="button"
+              accessibilityLabel="Try loading orders again"
             >
+              <Ionicons name="refresh" size={15} color={d.onAcc} />
               <Text style={[st.browseBtnText, { color: d.onAcc }]}>Try again</Text>
             </TouchableOpacity>
           </View>
         ) : orders.length === 0 ? (
           <View style={[st.emptyBox, { backgroundColor: cardBg, borderColor: border }, lift]}>
-            <FloatingPulse>
-              <Ionicons name="receipt-outline" size={50} color={txtSec} style={{ marginBottom: 16 }} />
-            </FloatingPulse>
-            <Text style={[st.emptyTitle, { color: txt }]}>No orders yet</Text>
+            <EmptyIcon name="receipt-outline" />
+            <Text accessibilityRole="header" style={[st.emptyTitle, { color: txt }]}>No orders yet</Text>
             <Text style={[st.emptyDesc, { color: txtSec }]}>
-              Your food and grocery orders will show up here.
+              Your food and grocery orders will live here, with live tracking and one-tap reorder.
             </Text>
-            <TouchableOpacity 
-              style={[st.browseBtn, { backgroundColor: d.acc }]}
+            <TouchableOpacity
+              style={[st.browseBtn, { backgroundColor: d.acc, shadowColor: d.acc }]}
               activeOpacity={0.85}
               onPress={() => router.push('/(tabs)' as any)}
+              accessibilityRole="button"
+              accessibilityLabel="See places delivering to campus"
             >
-              <Text style={[st.browseBtnText, { color: d.onAcc }]}>Browse restaurants</Text>
+              <Text style={[st.browseBtnText, { color: d.onAcc }]}>See places delivering to campus</Text>
+              <Ionicons name="arrow-forward" size={15} color={d.onAcc} />
             </TouchableOpacity>
           </View>
-        ) : !loading && listOrders.filter(o => {
-          if (filter === 'ACTIVE') return o.status !== 'Delivered' && o.status !== 'Cancelled';
-          if (filter === 'PAST') return o.status === 'Delivered' || o.status === 'Cancelled';
-          return true;
-        }).length === 0 ? (
+        ) : !loading && visibleOrders.length === 0 ? (
           <View style={[st.emptyBox, { backgroundColor: cardBg, borderColor: border }, lift]}>
-            <Ionicons name={filter === 'ACTIVE' ? 'bicycle-outline' : 'document-text-outline'} size={44} color={txtSec} style={{ marginBottom: 12 }} />
-            <Text style={[st.emptyTitle, { color: txt }]}>
-              {searchQ ? 'No matching orders' : filter === 'ACTIVE' ? 'No active orders' : 'No past orders'}
+            <EmptyIcon name={searchQ ? 'search-outline' : filter === 'ACTIVE' ? 'bicycle-outline' : 'document-text-outline'} />
+            <Text accessibilityRole="header" style={[st.emptyTitle, { color: txt }]}>
+              {searchQ ? 'No matching orders' : filter === 'ACTIVE' ? 'Nothing on the way' : 'No past orders'}
             </Text>
             <Text style={[st.emptyDesc, { color: txtSec }]}>
               {searchQ
-                ? `No ${filter === 'ACTIVE' ? 'active ' : filter === 'PAST' ? 'past ' : ''}orders match "${orderSearch.trim()}".`
+                ? `No ${filter === 'ACTIVE' ? 'active ' : filter === 'PAST' ? 'past ' : ''}orders match "${orderSearch.trim()}". Try a store name, a dish or an order ID.`
                 : filter === 'ACTIVE'
-                ? 'You have no orders on the way right now.'
+                ? 'You have no orders on the way right now. Your next one will show up here with its live status.'
                 : 'Delivered and cancelled orders will show up here.'}
             </Text>
-            <TouchableOpacity 
-              style={[st.browseBtn, { backgroundColor: d.acc }]}
+            <TouchableOpacity
+              style={[st.browseBtn, { backgroundColor: d.acc, shadowColor: d.acc }]}
               activeOpacity={0.85}
-              onPress={() => searchQ ? setOrderSearch('') : filter === 'ACTIVE' ? router.push('/(tabs)' as any) : setFilter('ALL')}
+              onPress={() => searchQ ? setOrderSearch('') : filter === 'ACTIVE' ? router.push('/(tabs)' as any) : (smoothLayout(), setFilter('ALL'))}
+              accessibilityRole="button"
             >
               <Text style={[st.browseBtnText, { color: d.onAcc }]}>
-                {searchQ ? 'Clear search' : filter === 'ACTIVE' ? 'Browse restaurants' : 'See all orders'}
+                {searchQ ? 'Clear search' : filter === 'ACTIVE' ? 'See places delivering to campus' : 'See all orders'}
               </Text>
             </TouchableOpacity>
           </View>
         ) : null}
 
-        {filter !== 'SERVICES' && !loading && listOrders.filter(o => {
-          if (filter === 'ACTIVE') return o.status !== 'Delivered' && o.status !== 'Cancelled';
-          if (filter === 'PAST') return o.status === 'Delivered' || o.status === 'Cancelled';
-          return true;
-        }).sort((a, b) => (Number(isActiveStatus(b.status)) - Number(isActiveStatus(a.status)))).slice(0, orderLimit).map((o, idx, arr) => {
+        {filter !== 'SERVICES' && !loading && [...visibleOrders].sort((a, b) => (Number(isActiveStatus(b.status)) - Number(isActiveStatus(a.status)))).slice(0, orderLimit).map((o, idx, arr) => {
           const id = orderCode(o);
           // onTheWayHeading (owner, 10 Nov 2026): "On the way" above the live orders, "Earlier" above the rest.
+          // Counts come from the whole filtered list (not just the cards mounted so far) and read "1 order", never "1 orders".
           const liveHere = isActiveStatus(o.status);
+          const liveTotal = visibleOrders.filter((x) => isActiveStatus(x.status)).length;
+          const pastTotal = visibleOrders.length - liveTotal;
           const headingHere = (idx === 0 || isActiveStatus(arr[idx - 1].status) !== liveHere)
-            ? (liveHere ? { title: 'On the way', count: `${arr.filter((x) => isActiveStatus(x.status)).length} active` } : { title: 'Earlier', count: `${arr.filter((x) => !isActiveStatus(x.status)).length} orders` })
+            ? (liveHere ? { title: 'On the way', count: `${liveTotal} active` } : { title: 'Earlier', count: plural(pastTotal, 'order') })
             : null;
           const isExpanded = expanded === (o._id || o.id);
           const orderItems: any[] = parseItems(o.items);
@@ -1045,322 +1200,393 @@ export default function OrdersScreen() {
                 ...(Number(o.gateDiscount) > 0 ? [{ label: 'Member discount', amount: Number(o.gateDiscount) }] : []),
               ];
           const paymentLabel = o.paymentMethod === 'Wallet' ? 'Paid from ZenWe Wallet' : o.paymentMethod === 'COD' ? 'Cash on Delivery' : null;
+          const oid = String(o._id || o.id);
+          const isCancelled = o.status === 'Cancelled';
+          const storeGone = storeGoneFromOrder(o) || goneStores.has(storeIdOf(o));
+          const slotText = orderSlotLabel(o);
+          const statusNote = STATUS_NOTE[o.status as string] || null;
+          // Another card's reorder is running: this card's Reorder waits (handleReorder ignores it anyway).
+          const reorderBlocked = !!reorderingId && reorderingId !== (o._id || o.id);
 
           // Entry delay capped: cards that mount later (paging, "Load older", a filter) waited idx x 80 ms invisible.
           return (
             <StaggeredSection key={o._id || o.id} delay={Math.min(idx % 10, 6) * 60} direction="up">
               {headingHere ? (
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginHorizontal: 18, marginTop: idx === 0 ? 4 : 10, marginBottom: 10 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: txt }}>{headingHere.title}</Text>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: goldColor }}>{headingHere.count}</Text>
-                </View>
+                <SectionTitle title={headingHere.title} count={headingHere.count} top={idx === 0 ? 2 : 12} />
               ) : null}
-              <ScalePressable 
-                style={[st.card, { backgroundColor: cardBg, borderColor: border }, lift]} 
+              <ScalePressable
+                style={[st.card, { backgroundColor: cardBg, borderColor: liveHere ? d.line : border }, lift]}
                 onPress={() => toggleExpand(o._id || o.id)}
+                accessibilityLabel={`${restaurantName}, ${statusLabel(o.status)}, ${formatINR(charged)}, order ${id}`}
+                accessibilityHint={isExpanded ? 'Hides order details' : 'Shows order details'}
+                accessibilityState={{ expanded: isExpanded }}
               >
-              {false ? (
-                <View style={st.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700', letterSpacing: 0.3 }}>
-                      {o.status === 'Cancelled' ? '✕' : o.status === 'Delivered' ? '✓' : '◉'}{' '}
-                      <Text style={{ color: goldColor, fontWeight: '600' }}>Order {id}</Text>
-                    </Text>
-                    <Text style={[st.restaurantName, { color: txt }]} numberOfLines={1}>{restaurantName}</Text>
-                    <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>{[plural(orderItems.length, 'item'), formatISTDate(o.createdAt)].filter(Boolean).join(' · ')}</Text>
-                    {!!orderSlotLabel(o) && o.status !== 'Cancelled' && (
-                      <Text style={{ fontSize: 12, color: txt, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>Delivery: {orderSlotLabel(o)}</Text>
-                    )}
-                  </View>
-                  <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-                      {o.status !== 'Delivered' && o.status !== 'Cancelled' && (
-                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: isDark ? '#10B981' : goldColor }} />
-                      )}
-                      <Text style={[st.statusBadge, { color: statusColor(o.status) }]}>{statusLabel(o.status)}</Text>
+              {/* orderCardReplica (owner, 10 Nov 2026) */}
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                {(() => {
+                  const img = o.restaurant?.image || o.restaurant?.imageUrl || o.restaurant?.logo || o.restaurantImage || null;
+                  return img ? (
+                    <Image source={{ uri: String(img) }} resizeMode="cover" style={[st.cardImg, { backgroundColor: dl.soft, borderColor: divider, opacity: isCancelled ? 0.55 : 1 }]} accessibilityIgnoresInvertColors />
+                  ) : (
+                    <View style={[st.cardImg, { backgroundColor: dl.soft, borderColor: divider, alignItems: 'center', justifyContent: 'center' }]}>
+                      <Ionicons name={o.category === 'Mega Basket' ? 'basket-outline' : 'storefront-outline'} size={22} color={isCancelled ? dl.muteInk : goldColor} />
                     </View>
-                    <Text style={[st.price, { color: txt }]}>{formatINR(charged)}</Text>
-                  </View>
-                </View>
-              ) : (
-                // orderCardReplica (owner, 10 Nov 2026)
-                <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                  {(() => {
-                    const img = o.restaurant?.image || o.restaurant?.imageUrl || o.restaurant?.logo || o.restaurantImage || null;
-                    return img ? (
-                      <Image source={{ uri: String(img) }} style={st.cardImg} />
-                    ) : (
-                      <View style={[st.cardImg, { backgroundColor: dl.soft, alignItems: 'center', justifyContent: 'center' }]}>
-                        <Ionicons name="storefront-outline" size={22} color={goldColor} />
+                  );
+                })()}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[st.restaurantName, { color: txt, fontSize: 16, lineHeight: 20 }]} numberOfLines={2}>{restaurantName}</Text>
+                  <Text style={{ fontSize: 12, color: txtSec, marginTop: 2, lineHeight: 16 }} numberOfLines={1}>{[`#${id}`, plural(orderItems.length, 'item'), formatISTDate(o.createdAt)].filter(Boolean).join(' · ')}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 7 }}>
+                    <View style={[st.statusPill, { marginTop: 0, backgroundColor: liveHere ? dl.soft : dl.mute }]}>
+                      {liveHere ? <View style={[st.liveDot, { backgroundColor: goldColor }]} /> : (
+                        <Ionicons name={o.status === 'Delivered' ? 'checkmark' : 'close'} size={12} color={dl.muteInk} />
+                      )}
+                      <Text style={[st.statusPillText, { color: liveHere ? goldColor : dl.muteInk }]}>{statusLabel(o.status)}</Text>
+                    </View>
+                    {/* Campus delivery-slot pill: only when the order really has a slot. */}
+                    {!!slotText && !isCancelled ? (
+                      <View style={[st.slotPill, { borderColor: dl.line }]}>
+                        <Ionicons name="time-outline" size={11} color={txtSec} />
+                        <Text style={[st.slotPillText, { color: txt }]} numberOfLines={1}>{slotText}</Text>
                       </View>
-                    );
-                  })()}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[st.restaurantName, { color: txt, fontSize: 16 }]} numberOfLines={1}>{restaurantName}</Text>
-                    <Text style={{ fontSize: 12, color: txtSec, marginTop: 1 }} numberOfLines={2}>{[`Order #${id}`, plural(orderItems.length, 'item'), formatISTDate(o.createdAt)].filter(Boolean).join(' · ')}</Text>
-                    {!!orderSlotLabel(o) && o.status !== 'Cancelled' ? (
-                      <Text style={{ fontSize: 12, color: txt, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>Delivery: {orderSlotLabel(o)}</Text>
                     ) : null}
-                    {(() => {
-                      const liveO = o.status !== 'Delivered' && o.status !== 'Cancelled';
-                      return (
-                        <View style={[st.statusPill, { backgroundColor: liveO ? dl.soft : dl.mute }]}>
-                          {liveO ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: goldColor }} /> : (
-                            <Ionicons name={o.status === 'Delivered' ? 'checkmark' : 'close'} size={12} color={dl.muteInk} />
-                          )}
-                          <Text style={{ fontSize: 11.5, fontWeight: '800', color: liveO ? goldColor : dl.muteInk }}>{statusLabel(o.status)}</Text>
-                        </View>
-                      );
-                    })()}
-                  </View>
-                  <View style={{ alignItems: 'flex-end', alignSelf: 'flex-start' }}>
-                    <Text style={[st.price, { color: txt }]}>{formatINR(charged)}</Text>
-                    {paymentLabel ? <Text style={{ fontSize: 11, color: txtSec, marginTop: 2 }} numberOfLines={1}>{o.paymentMethod === 'COD' ? 'Cash on delivery' : 'ZenWe Wallet'}</Text> : null}
                   </View>
                 </View>
-              )}
+                <View style={{ alignItems: 'flex-end', alignSelf: 'flex-start' }}>
+                  {/* A cancelled order's amount is struck through: nothing was taken (Cash) or it was refunded (Wallet). */}
+                  <Text style={[st.price, { color: isCancelled ? txtSec : txt }, isCancelled && { textDecorationLine: 'line-through' }]}>{formatINR(charged)}</Text>
+                  {paymentLabel ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 }}>
+                      <Ionicons name={o.paymentMethod === 'COD' ? 'cash-outline' : 'wallet-outline'} size={11} color={txtSec} />
+                      <Text style={{ fontSize: 11, color: txtSec, fontWeight: '600' }} numberOfLines={1}>
+                        {isCancelled && o.paymentMethod === 'Wallet' ? 'Refunded' : o.paymentMethod === 'COD' ? 'Cash' : 'Wallet'}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
 
               {/* v7ProgressBar: the replica's live block (light mode) */}
-              {o.status !== 'Delivered' && o.status !== 'Cancelled' && !isExpanded ? (() => {
+              {liveHere && !isExpanded ? (() => {
                 // Owner, 10 Nov 2026: five steps - Order placed, Order confirmed, Preparing, On the way, Delivered.
-                const stage = ['Picking', 'PickedUp', 'OutForDelivery', 'ArrivedAtGate'].includes(o.status) ? 3 : ['Preparing', 'ReadyForPickup'].includes(o.status) ? 2 : o.status === 'Accepted' ? 1 : 0;
-                const labels = ['Order placed', 'Order confirmed', 'Preparing', 'On the way', 'Delivered'];
+                const stage = stageOf(o.status);
                 return (
                   <View style={{ marginTop: 14 }}>
-                    <View style={{ flexDirection: 'row', gap: 4 }}>
-                      {labels.map((l, i) => (
+                    <View style={{ flexDirection: 'row', gap: 4 }} accessible accessibilityLabel={`Step ${stage + 1} of 5: ${STAGE_LABELS[stage]}`}>
+                      {STAGE_LABELS.map((l, i) => (
                         <View key={l} style={{ flex: 1, height: 4, borderRadius: 3, backgroundColor: dl.track, overflow: 'hidden' }}>
                           {/* Reached steps are full bars; nothing is drawn towards a step that has not happened. */}
-                          {i <= stage ? <View style={{ flex: 1, backgroundColor: goldColor }} /> : null}
+                          {i < stage ? <View style={{ flex: 1, backgroundColor: goldColor }} /> : i === stage ? <FillIn color={goldColor} delay={150} /> : null}
                         </View>
                       ))}
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
-                      {labels.map((l, i) => <Text key={l} numberOfLines={2} style={{ flex: 1, textAlign: 'center', fontSize: 10, lineHeight: 12.5, fontWeight: i === stage ? '800' : '700', color: i === stage ? goldColor : txtSec }}>{l}</Text>)}
+                    <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }} importantForAccessibility="no-hide-descendants">
+                      {STAGE_LABELS.map((l, i) => <Text key={l} numberOfLines={2} maxFontSizeMultiplier={1.2} style={{ flex: 1, textAlign: 'center', fontSize: 10, lineHeight: 12.5, fontWeight: i === stage ? '800' : '600', color: i === stage ? goldColor : txtSec, opacity: i > stage ? 0.7 : 1 }}>{l}</Text>)}
                     </View>
+                    {statusNote ? (
+                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '500', lineHeight: 17, marginTop: 10 }}>{statusNote}</Text>
+                    ) : null}
                     {showPin ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, backgroundColor: dl.soft }}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={(e) => { e.stopPropagation?.(); copyText(`pin-${oid}`, String(o.deliveryPin)); }}
+                        style={[st.pinStrip, { backgroundColor: dl.soft, borderColor: dl.line }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delivery PIN ${spacedDigits(o.deliveryPin)}. Tap to copy.`}
+                      >
+                        <Ionicons name="key-outline" size={16} color={goldColor} />
                         <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 11.5, color: dl.dk, opacity: 0.8 }}>Delivery PIN</Text>
-                          <Text style={{ fontSize: 11.5, color: dl.dk, opacity: 0.8 }}>Share it with your rider at handover only</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: dl.dk }}>Delivery PIN</Text>
+                          <Text style={{ fontSize: 11.5, color: dl.dk, opacity: 0.78 }}>{copiedKey === `pin-${oid}` ? 'Copied' : 'Share it with your rider at handover only'}</Text>
                         </View>
                         <Text style={{ fontSize: 24, fontWeight: '900', letterSpacing: 5, color: goldColor, fontVariant: ['tabular-nums'] }}>{o.deliveryPin}</Text>
-                      </View>
+                      </TouchableOpacity>
                     ) : null}
-                    <TouchableOpacity onPress={(e) => { e.stopPropagation?.(); router.push(`/tracking/${o._id || o.id}` as any); }} style={{ marginTop: 12, backgroundColor: goldColor, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }} accessibilityRole="button">
-                      <Text style={{ color: dl.onAcc, fontSize: 13.5, fontWeight: '800' }}>Track order</Text>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={(e) => { e.stopPropagation?.(); router.push(`/tracking/${oid}` as any); }}
+                      style={[st.primaryBtn, { backgroundColor: goldColor }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Track order from ${restaurantName}`}
+                    >
+                      <Ionicons name="navigate-outline" size={16} color={dl.onAcc} />
+                      <Text style={{ color: dl.onAcc, fontSize: 14, fontWeight: '800' }}>Track order</Text>
                     </TouchableOpacity>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: goldColor }}>Order details</Text>
+                    <TouchableOpacity
+                      onPress={(e) => { e.stopPropagation?.(); toggleExpand(o._id || o.id); }}
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 4, minHeight: 36 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Show order details"
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: goldColor }}>Order details</Text>
                       <Ionicons name="chevron-down" size={13} color={goldColor} />
-                    </View>
+                    </TouchableOpacity>
                   </View>
                 );
               })() : null}
-              {(o.status === 'Delivered' || o.status === 'Cancelled') && !isExpanded ? (
+              {!liveHere && !isExpanded ? (
                 <View style={{ marginTop: 12 }}>
+                  {cancelReason ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                      <Ionicons name="information-circle-outline" size={14} color={danger} />
+                      <Text style={{ flex: 1, fontSize: 12, color: danger, fontWeight: '600' }} numberOfLines={1}>{cancelReason}</Text>
+                    </View>
+                  ) : null}
                   {needsRating ? (
-                    <TouchableOpacity onPress={(e) => { e.stopPropagation?.(); router.push(`/tracking/${o._id || o.id}` as any); }} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.6)', marginBottom: 10 }} accessibilityRole="button" accessibilityLabel="Rate this order">
-                      <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: txt }}>Rate this order</Text>
-                      <View style={{ flexDirection: 'row', gap: 4 }}>
-                        {[0, 1, 2, 3, 4].map((i) => <Ionicons key={i} name="star" size={18} color={isDark ? 'rgba(255,255,255,0.2)' : '#E5E7EB'} />)}
+                    <TouchableOpacity
+                      onPress={(e) => { e.stopPropagation?.(); router.push(`/tracking/${oid}` as any); }}
+                      style={[st.rateRow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : dl.page, borderColor: dl.line }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Rate your order from ${restaurantName}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: txt }}>How was it?</Text>
+                        <Text style={{ fontSize: 11.5, fontWeight: '500', color: txtSec, marginTop: 1 }}>Rate this order</Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 3 }}>
+                        {[0, 1, 2, 3, 4].map((i) => <Ionicons key={i} name="star-outline" size={18} color={isDark ? 'rgba(255,255,255,0.45)' : '#C9C3B8'} />)}
                       </View>
                     </TouchableOpacity>
                   ) : o.rating != null ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 10 }}>
-                      {[1, 2, 3, 4, 5].map((i) => <Ionicons key={i} name="star" size={15} color={i <= Number(o.rating) ? '#F5B301' : '#E5E7EB'} />)}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 10 }} accessible accessibilityLabel={`You rated this order ${Number(o.rating)} out of 5`}>
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: txtSec, marginRight: 4 }}>You rated</Text>
+                      {[1, 2, 3, 4, 5].map((i) => <Ionicons key={i} name="star" size={14} color={i <= Number(o.rating) ? STAR_GOLD : starOff} />)}
                     </View>
                   ) : null}
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {!(storeGoneFromOrder(o) || goneStores.has(storeIdOf(o))) ? (
-                      <TouchableOpacity onPress={(e) => { e.stopPropagation?.(); handleReorder(o); }} style={{ flex: 1, backgroundColor: dl.soft, borderRadius: 12, paddingVertical: 11, alignItems: 'center' }} accessibilityRole="button">
-                        {reorderingId === (o._id || o.id) ? <ActivityIndicator size="small" color={goldColor} /> : <Text style={{ color: goldColor, fontSize: 13, fontWeight: '800' }}>Reorder</Text>}
+                    {!storeGone ? (
+                      <TouchableOpacity
+                        onPress={(e) => { e.stopPropagation?.(); handleReorder(o); }}
+                        disabled={reorderBlocked}
+                        style={[st.softBtn, { backgroundColor: dl.soft }, reorderBlocked && { opacity: 0.5 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Reorder from ${restaurantName}`}
+                        accessibilityState={{ busy: reorderingId === (o._id || o.id), disabled: reorderBlocked }}
+                      >
+                        {reorderingId === (o._id || o.id) ? <ActivityIndicator size="small" color={goldColor} /> : (
+                          <>
+                            <Ionicons name="refresh" size={15} color={goldColor} />
+                            <Text style={{ color: goldColor, fontSize: 13, fontWeight: '800' }}>Reorder</Text>
+                          </>
+                        )}
                       </TouchableOpacity>
                     ) : null}
-                    <TouchableOpacity onPress={(e) => { e.stopPropagation?.(); toggleExpand(o._id || o.id); }} style={{ flex: 1, backgroundColor: dl.soft, borderRadius: 12, paddingVertical: 11, alignItems: 'center' }} accessibilityRole="button">
+                    <TouchableOpacity
+                      onPress={(e) => { e.stopPropagation?.(); toggleExpand(o._id || o.id); }}
+                      style={[st.softBtn, { backgroundColor: storeGone ? dl.soft : 'transparent', borderWidth: storeGone ? 0 : 1, borderColor: dl.line }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Show order details"
+                    >
                       <Text style={{ color: goldColor, fontSize: 13, fontWeight: '800' }}>Details</Text>
+                      <Ionicons name="chevron-down" size={14} color={goldColor} />
                     </TouchableOpacity>
                   </View>
+                  {storeGone ? (
+                    <Text style={{ fontSize: 11.5, color: txtSec, fontWeight: '500', marginTop: 8, textAlign: 'center' }}>{STORE_GONE_TEXT}</Text>
+                  ) : null}
                 </View>
               ) : null}
 
-              {/* Quick 1-Tap Track Strip on Active Orders (dark mode) */}
-              {false && o.status !== 'Delivered' && o.status !== 'Cancelled' && !isExpanded && (
-                <TouchableOpacity
-                  style={{
-                    marginTop: 10,
-                    paddingVertical: 8,
-                    paddingHorizontal: 12,
-                    borderRadius: 12,
-                    backgroundColor: d.soft,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    router.push(`/tracking/${o._id || o.id}` as any);
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: goldColor, letterSpacing: 0.2 }}>
-                    {statusLabel(o.status)} · Track order
-                  </Text>
-                  <Ionicons name="chevron-forward" size={14} color={goldColor} />
-                </TouchableOpacity>
-              )}
-
-              {/* Rate a delivered order (the tracking screen opens the rating sheet) */}
-              {false && needsRating && !isExpanded && (
-                <TouchableOpacity
-                  style={{
-                    marginTop: 10,
-                    paddingVertical: 8,
-                    paddingHorizontal: 12,
-                    borderRadius: 12,
-                    backgroundColor: d.soft,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    router.push(`/tracking/${o._id || o.id}` as any);
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: goldColor, letterSpacing: 0.2 }}>Rate this order</Text>
-                  <Ionicons name="chevron-forward" size={14} color={goldColor} />
-                </TouchableOpacity>
-              )}
-
               {isExpanded && (
-                <View style={[st.details, { borderTopColor: border }]}>
+                <View style={[st.details, { borderTopColor: divider }]}>
                   {showPin && (
-                    <View style={[st.otpSection, { borderColor: d.line, backgroundColor: d.soft }]}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: goldColor, letterSpacing: 0.3, marginBottom: 4 }}>Delivery PIN</Text>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => copyText(`pin-${oid}`, String(o.deliveryPin))}
+                      style={[st.otpSection, { borderColor: d.line, backgroundColor: d.soft }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delivery PIN ${spacedDigits(o.deliveryPin)}. Tap to copy.`}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: goldColor, letterSpacing: 0.3, marginBottom: 4 }}>Delivery PIN</Text>
                       <View style={st.otpBox}>
                         <Text style={[st.otpText, { color: goldColor }]}>{o.deliveryPin}</Text>
-                        <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700', lineHeight: 14 }}>Share this PIN with your{'\n'}rider at handover only</Text>
+                        <Text style={{ flex: 1, fontSize: 12, color: txtSec, fontWeight: '600', lineHeight: 16 }}>
+                          {copiedKey === `pin-${oid}` ? 'Copied' : 'Share this PIN with your rider at handover only. Tap to copy.'}
+                        </Text>
                       </View>
-                    </View>
+                    </TouchableOpacity>
                   )}
                   {cancelReason ? (
-                    <Text style={{ fontSize: 12, color: '#EF4444', fontWeight: '700', marginBottom: 8 }}>{cancelReason}</Text>
+                    <View style={[st.reasonBox, { backgroundColor: isDark ? 'rgba(248,113,113,0.1)' : 'rgba(220,38,38,0.06)' }]}>
+                      <Ionicons name="information-circle-outline" size={15} color={danger} />
+                      <Text style={{ flex: 1, fontSize: 12, color: danger, fontWeight: '700', lineHeight: 17 }}>{cancelReason}</Text>
+                    </View>
+                  ) : null}
+                  {/* Order ID with one-tap copy (support asks for it), and when it was placed. */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8 }}>
+                    <Text style={{ flex: 1, fontSize: 12, color: txtSec, fontWeight: '500' }} numberOfLines={1}>
+                      {o.createdAt ? `Placed ${formatISTDateTime(o.createdAt)}` : `Order #${id}`}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => copyText(`id-${oid}`, id)}
+                      style={[st.copyChip, { borderColor: dl.line }]}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Copy order ID ${id}`}
+                    >
+                      <Ionicons name={copiedKey === `id-${oid}` ? 'checkmark' : 'copy-outline'} size={12} color={goldColor} />
+                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: goldColor }}>{copiedKey === `id-${oid}` ? 'Copied' : `#${id}`}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {orderItems.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: txtSec, fontWeight: '500', marginBottom: 4 }}>Item details aren't available for this order.</Text>
                   ) : null}
                   {orderItems.map((item: any, i: number) => {
                     const qty = Number(item.quantity) || 1;
                     const line = Number(item.lineTotal ?? (Number(item.unitPrice ?? item.price ?? 0) * qty)) || 0;
                     const picks = orderPicksText(item.customizations);
                     return (
-                      <View key={i} style={st.itemRow}>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                          <Text style={{ fontSize: 12, color: txt, fontWeight: '600' }} numberOfLines={2}>{qty} × {item.name}</Text>
-                          {picks ? <Text style={{ fontSize: 11, color: txtSec, marginTop: 1 }} numberOfLines={2}>{picks}</Text> : null}
+                      <View key={`${item?.name || 'item'}-${i}`} style={st.itemRow}>
+                        <View style={{ flex: 1, marginRight: 8, flexDirection: 'row', gap: 6 }}>
+                          <Text style={{ fontSize: 12.5, color: goldColor, fontWeight: '800', minWidth: 22, fontVariant: ['tabular-nums'] }}>{qty}×</Text>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 12.5, color: txt, fontWeight: '600' }} numberOfLines={2}>{item.name}</Text>
+                            {picks ? <Text style={{ fontSize: 11, color: txtSec, marginTop: 1 }} numberOfLines={2}>{picks}</Text> : null}
+                          </View>
                         </View>
-                        <Text style={{ fontSize: 12, color: txt, fontWeight: '600' }}>{formatINR(line)}</Text>
+                        {line > 0 ? <Text style={billValue(txt)}>{formatINR(line)}</Text> : null}
                       </View>
                     );
                   })}
-                  <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: border }}>
+                  <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }}>
                     <View style={st.itemRow}>
                       <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>Item total</Text>
-                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700' }}>{formatINR(subtotal)}</Text>
+                      <Text style={billValue(txtSec)}>{formatINR(subtotal)}</Text>
                     </View>
                     {deliveryFee > 0 && (
                       <View style={st.itemRow}>
                         <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>Delivery fee</Text>
-                        <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700' }}>{formatINR(deliveryFee)}</Text>
+                        <Text style={billValue(txtSec)}>{formatINR(deliveryFee)}</Text>
                       </View>
                     )}
                     {platformFee > 0 && (
                       <View style={st.itemRow}>
                         <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600' }}>Platform fee</Text>
-                        <Text style={{ fontSize: 12, color: txtSec, fontWeight: '700' }}>{formatINR(platformFee)}</Text>
+                        <Text style={billValue(txtSec)}>{formatINR(platformFee)}</Text>
                       </View>
                     )}
-                    {discounts.map((d: any, i: number) => (
+                    {discounts.map((dc: any, i: number) => (
                       <View key={`d-${i}`} style={st.itemRow}>
-                        <Text style={{ fontSize: 12, color: goldColor, fontWeight: '600', flex: 1, marginRight: 8 }} numberOfLines={1}>{plainDiscountLabel(d.label)}</Text>
-                        <Text style={{ fontSize: 12, color: goldColor, fontWeight: '700' }}>{formatINR(-Math.abs(Number(d.amount)))}</Text>
+                        <Text style={{ fontSize: 12, color: goldColor, fontWeight: '600', flex: 1, marginRight: 8 }} numberOfLines={1}>{plainDiscountLabel(dc.label)}</Text>
+                        <Text style={billValue(goldColor)}>{formatINR(-Math.abs(Number(dc.amount)))}</Text>
                       </View>
                     ))}
-                    <View style={st.itemRow}>
-                      <Text style={{ fontSize: 12, color: txt, fontWeight: '700' }}>{o.status === 'Cancelled' ? 'Order total' : 'Total'}</Text>
-                      <Text style={{ fontSize: 12, color: txt, fontWeight: '700' }}>{formatINR(charged)}</Text>
+                    <View style={[st.itemRow, { marginTop: 4, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+                      <Text style={{ fontSize: 14, color: txt, fontWeight: '800' }}>{isCancelled ? 'Order total' : 'Total'}</Text>
+                      <Text style={{ fontSize: 14, color: txt, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatINR(charged)}</Text>
                     </View>
                     {paymentLabel && (
-                      <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', marginTop: 2 }}>
-                        {paymentLabel}
-                        {o.status === 'Cancelled' && o.paymentMethod === 'Wallet' ? ' · refunded to Wallet' : ''}
-                        {o.status === 'Cancelled' && o.paymentMethod === 'COD' ? ' · no payment taken' : ''}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                        <Ionicons name={o.paymentMethod === 'COD' ? 'cash-outline' : 'wallet-outline'} size={13} color={txtSec} />
+                        <Text style={{ flex: 1, fontSize: 12, color: txtSec, fontWeight: '600' }}>
+                          {paymentLabel}
+                          {isCancelled && o.paymentMethod === 'Wallet' ? ' · refunded to Wallet' : ''}
+                          {isCancelled && o.paymentMethod === 'COD' ? ' · no payment taken' : ''}
+                        </Text>
+                      </View>
+                    )}
+                    {typeof o.deliveryAddress === 'string' && o.deliveryAddress.trim() ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
+                        <Ionicons name="location-outline" size={13} color={txtSec} style={{ marginTop: 1 }} />
+                        <Text style={{ flex: 1, fontSize: 12, color: txtSec, fontWeight: '500', lineHeight: 17 }} numberOfLines={2}>{o.deliveryAddress.trim()}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, marginTop: 6 }}>
+                    <TouchableOpacity
+                      style={st.helpLink}
+                      onPress={() => router.push({ pathname: '/support', params: { orderId: oid, orderCode: o.orderCode || '' } } as any)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Get help with this order"
+                    >
+                      <Ionicons name="help-buoy-outline" size={14} color={goldColor} />
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: goldColor }}>Need help?</Text>
+                      <SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} />
+                    </TouchableOpacity>
+                    {needsRating && (
+                      <TouchableOpacity
+                        style={st.helpLink}
+                        onPress={() => router.push(`/tracking/${oid}` as any)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Rate this order"
+                      >
+                        <Ionicons name="star-outline" size={14} color={goldColor} />
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: goldColor }}>Rate this order</Text>
+                        <SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} />
+                      </TouchableOpacity>
                     )}
                   </View>
-                  <TouchableOpacity
-                    style={{ marginTop: 10, alignSelf: 'flex-start' }}
-                    onPress={() => router.push({ pathname: '/support', params: { orderId: String(o._id || o.id), orderCode: o.orderCode || '' } } as any)}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 12, fontWeight: '600', color: goldColor }}>Need help with this order?</Text><SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} /></View>
-                  </TouchableOpacity>
-                  {needsRating && (
-                    <TouchableOpacity
-                      style={{ marginTop: 8, alignSelf: 'flex-start' }}
-                      onPress={() => router.push(`/tracking/${o._id || o.id}` as any)}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Text style={{ fontSize: 12, fontWeight: '600', color: goldColor }}>Rate this order</Text><SymbolIcon name="chevron-forward" style={{ fontSize: 12, fontWeight: '600', color: goldColor }} scale={1} /></View>
-                    </TouchableOpacity>
-                  )}
-                  {o.status !== 'Delivered' && o.status !== 'Cancelled' ? (
-                    <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12 }} onPress={() => router.push(`/tracking/${o._id || o.id}` as any)} sound="click">
+                  {liveHere ? (
+                    <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12 }} onPress={() => router.push(`/tracking/${oid}` as any)} sound="click" accessibilityRole="button" accessibilityLabel={`Track order from ${restaurantName}`}>
                       <LinearGradient
                         colors={[goldColor, goldColor]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
-                        style={st.trackBtnGradient}
+                        style={[st.trackBtnGradient, { flexDirection: 'row', gap: 6 }]}
                       >
+                        <Ionicons name="navigate-outline" size={16} color={dl.onAcc} />
                         <Text style={[st.trackBtnText, { color: dl.onAcc }]}>Track order</Text>
                       </LinearGradient>
                     </ActionPressable>
-                  ) : storeGoneFromOrder(o) || goneStores.has(storeIdOf(o)) ? (
+                  ) : storeGone ? (
                     <Text style={{ fontSize: 12, color: txtSec, fontWeight: '600', marginTop: 12, textAlign: 'center' }}>{STORE_GONE_TEXT}</Text>
                   ) : (
-                    <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12 }} onPress={() => handleReorder(o)} sound="click">
+                    <ActionPressable style={{ borderRadius: 16, overflow: 'hidden', marginTop: 12, opacity: reorderBlocked ? 0.5 : 1 }} onPress={() => { if (!reorderBlocked) handleReorder(o); }} sound="click" accessibilityRole="button" accessibilityLabel={`Reorder from ${restaurantName}`}>
                       <LinearGradient
                         colors={[goldColor, goldColor]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
-                        style={st.trackBtnGradient}
+                        style={[st.trackBtnGradient, { flexDirection: 'row', gap: 6 }]}
                       >
                         {reorderingId === (o._id || o.id) ? (
-                          <ActivityIndicator size="small" color="#fff" />
+                          <ActivityIndicator size="small" color={dl.onAcc} />
                         ) : (
-                          <Text style={[st.trackBtnText, { color: '#fff' }]}>Reorder</Text>
+                          <>
+                            <Ionicons name="refresh" size={16} color={dl.onAcc} />
+                            <Text style={[st.trackBtnText, { color: dl.onAcc }]}>Reorder</Text>
+                          </>
                         )}
                       </LinearGradient>
                     </ActionPressable>
                   )}
+                  <TouchableOpacity
+                    onPress={() => toggleExpand(o._id || o.id)}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 8, minHeight: 36 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Hide order details"
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: txtSec }}>Hide details</Text>
+                    <Ionicons name="chevron-up" size={13} color={txtSec} />
+                  </TouchableOpacity>
                 </View>
               )}
             </ScalePressable>
             </StaggeredSection>
           );
         })}
-        {filter !== 'SERVICES' && !loading && !searchQ && hasMoreOrders && orderLimit >= listOrders.filter(o => {
-          if (filter === 'ACTIVE') return o.status !== 'Delivered' && o.status !== 'Cancelled';
-          if (filter === 'PAST') return o.status === 'Delivered' || o.status === 'Cancelled';
-          return true;
-        }).length && (
+        {filter !== 'SERVICES' && !loading && !searchQ && hasMoreOrders && orderLimit >= visibleOrders.length && (
           <TouchableOpacity
-            style={[st.olderBtn, { backgroundColor: cardBg, borderColor: border }, lift]}
+            style={[st.olderBtn, { backgroundColor: cardBg, borderColor: border }, lift, loadingOlder && { opacity: 0.8 }]}
             onPress={loadOlderOrders}
             disabled={loadingOlder}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Load older orders"
+            accessibilityLabel="Show older orders"
+            accessibilityState={{ busy: loadingOlder, disabled: loadingOlder }}
           >
-            {loadingOlder ? <ActivityIndicator size="small" color={goldColor} /> : <Text style={[st.olderBtnText, { color: goldColor }]}>Load older orders</Text>}
+            {loadingOlder ? <ActivityIndicator size="small" color={goldColor} /> : (
+              <>
+                <Ionicons name="time-outline" size={15} color={goldColor} />
+                <Text style={[st.olderBtnText, { color: goldColor }]}>Show older orders</Text>
+              </>
+            )}
           </TouchableOpacity>
         )}
-        <View style={{ height: 100 }} />
+        {/* A quiet end marker once every order is on screen (long lists only). */}
+        {filter !== 'SERVICES' && !loading && !searchQ && !hasMoreOrders && visibleOrders.length > 5 && orderLimit >= visibleOrders.length ? (
+          <Text style={{ textAlign: 'center', fontSize: 11.5, fontWeight: '600', color: txtSec, marginTop: 6, opacity: 0.8 }}>That's all your orders</Text>
+        ) : null}
+        <View style={{ height: 110 }} />
       </ScrollView>
     </View>
   );
@@ -1371,33 +1597,56 @@ const st = StyleSheet.create({
   quotePillText: { flex: 1, fontSize: 13, fontWeight: '600' },
   callLine: { fontSize: 12, fontWeight: '600', marginTop: 8, lineHeight: 17 },
   container: { flex: 1, paddingTop: Platform.OS === 'android' ? 40 : 50, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  pageTitle: { fontSize: 24, fontWeight: '700', letterSpacing: 0.3, paddingHorizontal: 16, marginBottom: 16 },
+  pageTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4, paddingHorizontal: 16, marginBottom: 16 },
   empty: { padding: 40, alignItems: 'center' },
   emptyText: { fontSize: 12, fontWeight: '600' },
-  emptyBox: { marginHorizontal: 16, marginTop: 20, padding: 32, borderRadius: 24, alignItems: 'center', borderWidth: 1, ...SHADOWS.card },
-  emptyTitle: { fontSize: 18, fontWeight: '600', marginBottom: 8, textAlign: 'center' },
-  emptyDesc: { fontSize: 13, textAlign: 'center', lineHeight: 20, marginBottom: 24, paddingHorizontal: 12 },
-  browseBtn: { paddingHorizontal: 24, paddingVertical: 14, borderRadius: 16, ...SHADOWS.redGlow },
-  browseBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
+  emptyBox: { marginHorizontal: 16, marginTop: 12, paddingVertical: 30, paddingHorizontal: 22, borderRadius: 24, alignItems: 'center', borderWidth: 1, ...SHADOWS.card },
+  emptyIcon: { width: 68, height: 68, borderRadius: 34, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  emptyTitle: { fontSize: 17, fontWeight: '800', marginBottom: 6, textAlign: 'center', letterSpacing: -0.2 },
+  emptyDesc: { fontSize: 13, textAlign: 'center', lineHeight: 19, marginBottom: 22, paddingHorizontal: 6, maxWidth: 320 },
+  browseBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 22, minHeight: 48, borderRadius: 999, ...SHADOWS.redGlow },
+  browseBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800', letterSpacing: 0.1 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, marginBottom: 20, gap: 8 },
-  filterBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
-  filterBtnText: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2 },
-  orderSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: -8, marginBottom: 16, paddingHorizontal: 14, height: 42, borderRadius: 14, borderWidth: 1 },
-  orderSearchInput: { flex: 1, fontSize: 13, fontWeight: '600', paddingVertical: 0 },
-  olderBtn: { alignSelf: 'center', marginTop: 4, marginBottom: 8, paddingHorizontal: 20, paddingVertical: 10, minWidth: 160, alignItems: 'center', borderRadius: 14, borderWidth: 1 },
-  olderBtnText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  cardImg: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#F3EDE4' },
+  filterBtn: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1 },
+  filterBtnText: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1 },
+  tabBadge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  tabBadgeText: { fontSize: 10.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  orderSearch: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 0, marginBottom: 14, paddingHorizontal: 14, height: 46, borderRadius: 999, borderWidth: 1 },
+  orderSearchInput: { flex: 1, fontSize: 14, fontWeight: '600', paddingVertical: 0 },
+  refreshError: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 14, minHeight: 44, borderRadius: 14, borderWidth: 1 },
+  olderBtn: { flexDirection: 'row', gap: 6, justifyContent: 'center', alignSelf: 'center', marginTop: 4, marginBottom: 8, paddingHorizontal: 20, minHeight: 44, minWidth: 180, alignItems: 'center', borderRadius: 999, borderWidth: 1 },
+  olderBtnText: { fontSize: 13, fontWeight: '800', letterSpacing: 0.1 },
+  cardImg: { width: 56, height: 56, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, marginTop: 7 },
-  card: { marginHorizontal: 16, marginBottom: 12, borderRadius: 20, padding: 16, borderWidth: 1, ...SHADOWS.card },
+  statusPillText: { fontSize: 11.5, fontWeight: '800' },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  slotPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1, maxWidth: 180 },
+  slotPillText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 18, marginBottom: 10 },
+  sectionBar: { width: 4, height: 18, borderRadius: 2 },
+  sectionTitle: { flex: 1, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  countPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  countPillText: { fontSize: 11.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  card: { marginHorizontal: 16, marginBottom: 12, borderRadius: 22, padding: 16, borderWidth: 1, ...SHADOWS.card },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  restaurantName: { fontSize: 15, fontWeight: '700', marginVertical: 3, letterSpacing: -0.2 },
+  restaurantName: { fontSize: 15, fontWeight: '800', marginVertical: 2, letterSpacing: -0.2 },
   statusBadge: { fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
-  price: { fontSize: 16, fontWeight: '700', marginTop: 4 },
-  details: { marginTop: 12, paddingTop: 12, borderTopWidth: 1 },
-  otpSection: { marginBottom: 12, padding: 12, borderRadius: 12, borderWidth: 1 },
+  price: { fontSize: 16, fontWeight: '800', marginTop: 2, fontVariant: ['tabular-nums'] },
+  details: { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  otpSection: { marginBottom: 12, padding: 12, borderRadius: 14, borderWidth: 1 },
   otpBox: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  otpText: { fontSize: 28, fontWeight: '700', color: '#D4AF7A', fontVariant: ['tabular-nums'], letterSpacing: 6 },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  trackBtnGradient: { paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
-  trackBtnText: { fontSize: 13, fontWeight: '700', color: '#000', letterSpacing: 0.3 },
+  otpText: { fontSize: 28, fontWeight: '900', color: '#D4AF7A', fontVariant: ['tabular-nums'], letterSpacing: 6 },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 4 },
+  trackBtnGradient: { minHeight: 48, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' },
+  trackBtnText: { fontSize: 14, fontWeight: '800', color: '#000', letterSpacing: 0.2 },
+  pinStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1 },
+  primaryBtn: { flexDirection: 'row', gap: 6, marginTop: 12, borderRadius: 14, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  softBtn: { flex: 1, flexDirection: 'row', gap: 5, borderRadius: 14, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  rateRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, marginBottom: 10 },
+  reasonBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, padding: 10, borderRadius: 12, marginBottom: 10 },
+  copyChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
+  helpLink: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 40, alignSelf: 'flex-start' },
+  dangerBtn: { marginTop: 12, minHeight: 46, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tlDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, marginTop: 3 },
+  tlLine: { width: 1.5, flex: 1, marginTop: 2 },
 });

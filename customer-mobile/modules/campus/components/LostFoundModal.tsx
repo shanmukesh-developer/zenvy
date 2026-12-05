@@ -7,11 +7,11 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
   Alert,
   Linking,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -254,7 +254,7 @@ export const LostFoundModal: React.FC<LostFoundModalProps> = ({
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={CampusColors.ink} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
@@ -284,7 +284,7 @@ export const LostFoundModal: React.FC<LostFoundModalProps> = ({
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearchQuery('')}>
               <X size={16} color={CampusColors.muted} />
             </TouchableOpacity>
           )}
@@ -526,12 +526,12 @@ export const LostFoundModal: React.FC<LostFoundModalProps> = ({
             <View style={styles.modalSheet}>
               <View style={styles.sheetHeader}>
                 <Text style={styles.sheetTitle}>Post Lost or Found Item</Text>
-                <TouchableOpacity onPress={() => { resetCreateForm(); setCreateModalVisible(false); }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => { resetCreateForm(); setCreateModalVisible(false); }}>
                   <X size={20} color={CampusColors.muted} />
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {/* Type toggle */}
                 <View style={styles.typeToggle}>
                   <TouchableOpacity

@@ -8,10 +8,10 @@ import {
   ScrollView,
   TextInput,
   Platform,
-  ActivityIndicator,
   Animated,
   Alert,
 } from 'react-native';
+import ActivityIndicator from '../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../../components/KeyboardAvoidingView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -262,7 +262,7 @@ export const ProximityRoomModal: React.FC<ProximityRoomModalProps> = ({
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
             <X size={22} color={CampusColors.ink} />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>

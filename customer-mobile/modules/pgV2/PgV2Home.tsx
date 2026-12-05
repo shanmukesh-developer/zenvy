@@ -96,7 +96,7 @@ export function PgV2HomeBody() {
             const n = countFor(t.g);
             return (
               <PressScale key={t.g} haptic scaleTo={0.97} onPress={() => setGender(on ? null : t.g)} accessibilityRole={BUTTON_ROLE} accessibilityState={{ selected: on }}
-                accessibilityLabel={listState === 'ready' && n === 0 ? `${t.label}, coming soon` : `${t.label}, ${n} PGs`} style={[st.tile, { width: tileW }, on && st.tileOn]}>
+                accessibilityLabel={listState === 'ready' && n === 0 ? `${t.label}, coming soon` : `${t.label}, ${n} ${n === 1 ? 'PG' : 'PGs'}`} style={[st.tile, { width: tileW }, on && st.tileOn]}>
                 <t.icon size={20} color={on ? PG2.primary : SLATE} strokeWidth={1.6} />
                 <Text style={[st.tileText, on && { color: PG2.primary }]} numberOfLines={1}>{t.label}</Text>
                 {/* "0 PGs" read as broken; with none listed yet it says Coming soon (owner, 7 Nov 2026). */}

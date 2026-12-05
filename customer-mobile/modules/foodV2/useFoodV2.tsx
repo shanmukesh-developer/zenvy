@@ -212,10 +212,10 @@ export function useFoodV2State({ forceDark, sections, onSection, openSearch, onS
     // Samples never reach the basket: a tap on one opens the sample sheet instead.
     if (p.isDemoContent) { setSampleOpen(p); return; }
     if (!p.orderable || !p.isAvailable) {
-      const opens = closedLabel(p);
-      Alert.alert(p.isAvailable ? `${p.storeName || 'This store'} is closed` : 'Sold out', p.isAvailable
-        ? (opens ? `It ${opens.toLowerCase()}. You can browse now and add items once it opens.` : 'You can browse now and add items once it opens again.')
-        : 'This item is out of stock right now. Please check back soon.');
+      const at = fmtShortClock(storeHours[p.restaurantId]?.opensAt);
+      Alert.alert(p.isAvailable ? `${p.storeName || 'This shop'} is closed right now` : `${p.name} is sold out`, p.isAvailable
+        ? (at ? `It opens at ${at}. You can browse now and add items once it opens.` : 'You can browse now and add items once it opens again.')
+        : 'It is out of stock right now. Save it with the heart and check back soon.');
       return;
     }
     const doAdd = async () => {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, Animated, Dimensions, ActivityIndicator, Alert, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, Animated, Dimensions, Alert, Keyboard } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -20,6 +21,7 @@ import { getReferrerPromoCode, signupAttributionFields } from '../utils/promoIns
 import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MOBILE_INPUT_MAX, tenDigitMobile } from '../utils/indianMobile';
 const { width: SW, height: SH } = Dimensions.get('window');
 
 // Zenvy brand visuals for the background slideshow
@@ -509,13 +511,13 @@ export default function RegisterScreen() {
                   <TextInput
                     style={[s.inputText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
                     value={phone}
-                    onChangeText={(t) => { setPhone(t.replace(/\D/g, '').slice(0, 10)); if (error) setError(''); }}
+                    onChangeText={(t) => { setPhone(tenDigitMobile(t)); if (error) setError(''); }}
                     placeholder="10-digit mobile number"
                     placeholderTextColor={isDark ? '#71717A' : '#94A3B8'}
                     keyboardType="phone-pad"
                     textContentType="telephoneNumber"
                     autoComplete="tel"
-                    maxLength={10}
+                    maxLength={MOBILE_INPUT_MAX}
                     onFocus={() => setFocusedField('phone')}
                     onBlur={() => setFocusedField(null)}
                     editable={!fieldsLocked}

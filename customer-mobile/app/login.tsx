@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, Dimensions, ActivityIndicator, Alert, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Platform, ScrollView, Dimensions, Alert, Keyboard } from 'react-native';
+import ActivityIndicator from '../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
 import { useRouter, useIsFocused } from 'expo-router';
@@ -15,6 +16,7 @@ import ZenvBadge from '../components/ZenvBadge';
 import { consentFields, openLegal } from '../utils/legal';
 import { useTheme } from '../context/ThemeContext';
 
+import { MOBILE_INPUT_MAX, tenDigitMobile } from '../utils/indianMobile';
 interface GooglePending {
   googleToken: string;
   name: string;
@@ -372,11 +374,11 @@ export default function LoginScreen() {
                     <TextInput
                       style={[s.phoneInputText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
                       value={phone}
-                      onChangeText={(t) => { setPhone(t.replace(/\D/g, '').slice(0, 10)); if (error) setError(''); }}
+                      onChangeText={(t) => { setPhone(tenDigitMobile(t)); if (error) setError(''); }}
                       placeholder="10-digit mobile number"
                       placeholderTextColor={isDark ? '#71717A' : '#94A3B8'}
                       keyboardType="phone-pad"
-                      maxLength={10}
+                      maxLength={MOBILE_INPUT_MAX}
                       editable={!busy}
                     />
                   </View>
@@ -458,14 +460,14 @@ export default function LoginScreen() {
                   <TextInput
                     style={[s.phoneInputText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
                     value={phone}
-                    onChangeText={(t) => { setPhone(t.replace(/\D/g, '').slice(0, 10)); if (error) setError(''); }}
+                    onChangeText={(t) => { setPhone(tenDigitMobile(t)); if (error) setError(''); }}
                     placeholder="10-digit mobile number"
                     placeholderTextColor={isDark ? '#71717A' : '#94A3B8'}
                     keyboardType="phone-pad"
                     textContentType="telephoneNumber"
                     autoComplete="tel"
                     autoCapitalize="none"
-                    maxLength={10}
+                    maxLength={MOBILE_INPUT_MAX}
                     onFocus={() => setFocusedField('phone')}
                     onBlur={() => setFocusedField(null)}
                     editable={!busy && !otpSent}

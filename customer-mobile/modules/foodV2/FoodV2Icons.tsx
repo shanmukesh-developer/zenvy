@@ -6,7 +6,7 @@
 import React from 'react';
 import {
   Apple, ArrowLeft, ArrowRight, Bell, Check, ChevronLeft, ChevronRight, Clock, Cookie, CupSoda, Croissant, Heart,
-  Leaf, Minus, Plug, Plus, Puzzle, Search, Server, Share, ShoppingBasket, ShoppingCart, Sparkles, Sprout, Star,
+  Leaf, Minus, Plug, Plus, Puzzle, Search, Server, Share, ShoppingBasket, ShoppingCart, Sprout, Star, Trash2, CircleCheck, RefreshCw,
   Store, TriangleAlert, WifiOff, X, CircleX, Wheat, Bean, Droplet, Flame, Package, LayoutGrid, Milk, Truck, Gift, type LucideIcon,
 } from 'lucide-react-native';
 
@@ -18,7 +18,9 @@ const MAP: Record<string, LucideIcon> = {
   'cart-outline': ShoppingCart, 'basket-outline': ShoppingBasket, 'notifications-outline': Bell, leaf: Leaf,
   'wifi-off': WifiOff, server: Server,
   // category placeholders
-  apple: Apple, cookie: Cookie, 'cup-soda': CupSoda, croissant: Croissant, sparkles: Sparkles, puzzle: Puzzle,
+  apple: Apple, cookie: Cookie, 'cup-soda': CupSoda, croissant: Croissant, puzzle: Puzzle,
+  // No sparkles icon (owner rule: no AI-looking symbols).
+  trash: Trash2, 'checkmark-circle': CircleCheck, refresh: RefreshCw,
   sprout: Sprout, plug: Plug,
   wheat: Wheat, bean: Bean, droplet: Droplet, flame: Flame, package: Package, grid: LayoutGrid, milk: Milk, truck: Truck, gift: Gift,
 };

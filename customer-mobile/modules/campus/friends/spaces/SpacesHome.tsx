@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList, RefreshControl, ActivityIndicator, BackHandler, Alert, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, RefreshControl, BackHandler, Alert, StyleSheet } from 'react-native';
+import ActivityIndicator from '../../../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { Plus, Radio, CalendarClock, Mic, ChevronUp, ShieldCheck } from '../../../../components/lucide';
 import { FriendsColors, FS, FR, FT, fui, SectionTints } from '../friendsTheme';
 import { BrandFill } from '../shared/FriendsUi';

@@ -8,18 +8,18 @@
 import React, { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import SectionPillRail from '../others/SectionPillRail';
 import { useUnreadDot } from '../foodV2/FoodV2HomeTop';
 import { useTopInset } from '../../utils/useTopInset';
 import { formatINR } from '../../utils/format';
 import { TV, RADIUS, W, shadow } from './servicesV2Theme';
-import { BookPill, FadeIn, HeroCard, Press, SectionHead, Stepper, usePageW } from './ServicesV2Kit';
+import { BookPill, FadeIn, HeroCard, Press, SectionHead, StateBlock, Stepper, usePageW } from './ServicesV2Kit';
 import { ItemPhoto } from './ServicesV2Rows';
-import { IArrowLeft, IBell, IChevronRight, IReceipt, ISearch } from './ServicesV2Icons';
+import { IArrowLeft, IArrowRight, IBell, IChevronRight, IReceipt, ISearch } from './ServicesV2Icons';
 import { HOME_HERO, SHELF_HERO, SHELF_TILE } from './servicesV2Art';
 import { ALL_SHELVES, SHELF_META, SHELF_TRUST, detailPath, priceLine, shelfPath, useMinPrices, useShelf, type ShelfId, type ShelfItem } from './servicesV2Data';
+import { plural } from '../../utils/format';
 import { useStoreBasket } from './useStoreBasket';
 import { openMyBookings } from './ServicesV2List';
 import { goHome } from '../../utils/goHome';
@@ -53,7 +53,7 @@ function HomeTop({ sections, onSection, laundryOnly }: { sections?: Sections; on
         </Press>
       </View>
 
-      <Press onPress={() => router.push('/services/search' as any)} label={laundryOnly ? 'Search laundry, dry cleaning and ironing' : 'Search repairs, tailoring, laundry and gadgets'} style={h.search} scaleTo={0.99}>
+      <Press onPress={() => router.push('/services/search' as any)} label={laundryOnly ? 'Search laundry, dry cleaning and ironing' : 'Search repairs, tailoring, laundry and gadgets'} hint="Opens search" style={[h.search, shadow(1)]} scaleTo={0.99}>
         <ISearch size={18} color={TV.ink2} strokeWidth={1.7} />
         <Text style={h.searchText} numberOfLines={1}>{laundryOnly ? 'Search laundry, dry cleaning, ironing' : 'Search repairs, tailoring, laundry, gadgets'}</Text>
       </Press>
@@ -70,16 +70,20 @@ function CategoryTile({ s, i, wide, tileW, price }: { s: ShelfId; i: number; wid
   const m = SHELF_META[s];
   return (
     <FadeIn index={i} style={wide ? { width: '100%' } : { width: tileW }}>
-      <Press onPress={() => router.push(shelfPath(s) as any)} label={`${m.tile}, ${m.tileSub}${price ? `, ${price}` : ''}`} style={[q.tile, wide ? q.tileWide : { flex: 1 }, shadow(1)]} scaleTo={0.97}>
+      <Press onPress={() => router.push(shelfPath(s) as any)} label={`${m.tile}, ${m.tileSub}${price ? `, ${price}` : ''}`} hint={`Opens ${m.title}`} style={[q.tile, wide ? q.tileWide : { flex: 1 }, shadow(1)]} scaleTo={0.97}>
         <View style={wide ? q.photoWide : q.photo}>
-          <Image source={SHELF_TILE[s]} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />
+          <Image source={SHELF_TILE[s]} style={StyleSheet.absoluteFill} contentFit="cover" transition={180} accessibilityIgnoresInvertColors />
         </View>
         <View style={wide ? { flex: 1, minWidth: 0, paddingVertical: 12, paddingRight: 4 } : { flex: 1, padding: 10, paddingTop: 9 }}>
           <Text style={q.title} numberOfLines={2}>{m.tile}</Text>
           <Text style={q.sub} numberOfLines={1}>{m.tileSub}</Text>
-          {price ? <Text style={[q.price, wide ? null : { marginTop: 'auto', paddingTop: 6 }]} numberOfLines={1}>{price}</Text> : null}
+          {price ? (
+            <View style={[q.pricePill, wide ? null : { marginTop: 'auto' }]}>
+              <Text style={q.price} numberOfLines={1}>{price}</Text>
+            </View>
+          ) : null}
         </View>
-        {wide ? <View style={{ paddingRight: 12 }}><IChevronRight size={18} color={TV.faint} strokeWidth={1.8} /></View> : null}
+        {wide ? <View style={q.wideGo}><IChevronRight size={16} color={TV.accent} strokeWidth={2} /></View> : null}
       </Press>
     </FadeIn>
   );
@@ -96,7 +100,7 @@ function QuickCategories({ prices, laundryOnly }: { prices: Record<string, numbe
   };
   return (
     <View style={{ marginTop: 24 }}>
-      <SectionHead title="Quick categories" />
+      <SectionHead title={laundryOnly ? 'Laundry on campus' : 'Browse by service'} />
       {laundryOnly ? (
         // Laundry-only launch (24 Nov 2026): the one open shelf, as the wide tile.
         <View style={q.grid}><CategoryTile s="laundry" i={0} wide tileW={tileW} price={from('laundry')} /></View>
@@ -107,6 +111,30 @@ function QuickCategories({ prices, laundryOnly }: { prices: Record<string, numbe
       </View>
       )}
     </View>
+  );
+}
+
+/** Three plain steps of a booking, restating what the booking flow already promises (serviceForms how-it-works,
+ * SHELF_TRUST): no times, counts or offers. */
+function HowItWorks({ laundryOnly }: { laundryOnly: boolean }) {
+  const steps = laundryOnly
+    ? ['Pick a pickup time', 'Weighed at pickup', 'Pay cash on delivery']
+    : ['Book a service', 'Partner confirms the price', 'Pay after the job'];
+  return (
+    <FadeIn index={2} style={{ marginTop: 26 }}>
+      <SectionHead title="How booking works" />
+      <View style={w.row} accessible accessibilityLabel={`How booking works: ${steps.map((t, i) => `${i + 1}, ${t}`).join('. ')}`}>
+        {steps.map((t, i) => (
+          <React.Fragment key={t}>
+            {i > 0 ? <View style={w.link} /> : null}
+            <View style={w.step}>
+              <View style={[w.num, i === 0 ? w.numFirst : null]}><Text style={[w.numText, i === 0 ? { color: '#FFFFFF' } : null]}>{i + 1}</Text></View>
+              <Text style={w.text} numberOfLines={2}>{t}</Text>
+            </View>
+          </React.Fragment>
+        ))}
+      </View>
+    </FadeIn>
   );
 }
 
@@ -123,14 +151,17 @@ function ServiceCard({ shelf, item }: { shelf: 'repairs' | 'tailoring' | 'laundr
   const router = useRouter();
   const pl = priceLine(shelf, item);
   return (
-    <Press onPress={() => router.push(detailPath(shelf, item.id) as any)} label={`${item.name}, ${pl.main}${pl.note ? ` ${pl.note}` : ''}. Opens details.`} style={[c.card, shadow(1)]} scaleTo={0.97}>
+    <Press onPress={() => router.push(detailPath(shelf, item.id) as any)} label={`${item.name}, ${pl.main}${pl.note ? ` ${pl.note}` : ''}`} hint="Opens the service details" style={[c.card, shadow(1)]} scaleTo={0.97}>
       <View style={c.photo}>
         <ItemPhoto shelf={shelf} item={item} maxWidth={168} />
+        <View style={c.kindPill}><Text style={c.kind} numberOfLines={1}>{SHELF_META[shelf].tile}</Text></View>
       </View>
       <View style={{ padding: 10, flex: 1 }}>
-        <Text style={c.kind} numberOfLines={1}>{SHELF_META[shelf].tile}</Text>
         <Text style={c.name} numberOfLines={2}>{item.name}</Text>
-        <Text style={c.price} numberOfLines={1}>{pl.main}{pl.note ? <Text style={c.note}> {pl.note}</Text> : null}</Text>
+        <View style={c.foot}>
+          <Text style={[c.price, { marginTop: 0, flex: 1 }]} numberOfLines={1}>{pl.main}{pl.note ? <Text style={c.note}> {pl.note}</Text> : null}</Text>
+          <View style={c.go}><IArrowRight size={14} color={TV.accent} strokeWidth={2.2} /></View>
+        </View>
       </View>
     </Press>
   );
@@ -141,13 +172,14 @@ function ProductCard({ shelf, item, store }: { shelf: 'mattresses' | 'electronic
   const basket = useStoreBasket();
   const line = basket.lineFor(item.id);
   return (
-    <Press onPress={() => router.push(`/products/${item.id}` as any)} label={`${item.name}, ${formatINR(item.price)}. Opens the product.`} style={[c.card, shadow(1)]} scaleTo={0.97}>
+    <Press onPress={() => router.push(`/products/${item.id}` as any)} label={`${item.name}, ${formatINR(item.price)}`} hint="Opens the product" style={[c.card, shadow(1)]} scaleTo={0.97}>
       <View style={c.photo}>
         <ItemPhoto shelf={shelf} item={item} maxWidth={168} />
+        <View style={c.kindPill}><Text style={c.kind} numberOfLines={1}>{SHELF_META[shelf].tile}</Text></View>
       </View>
       <View style={{ padding: 10, flex: 1 }}>
-        <Text style={c.kind} numberOfLines={1}>{SHELF_META[shelf].tile}</Text>
         <Text style={c.name} numberOfLines={2}>{item.name}</Text>
+        {item.originalPrice ? <Text style={c.was} numberOfLines={1} accessibilityLabel={`Was ${formatINR(item.originalPrice)}`}>{formatINR(item.originalPrice)}</Text> : null}
         <View style={c.foot}>
           <Text style={[c.price, { marginTop: 0, flex: 1 }]} numberOfLines={1}>{formatINR(item.price)}</Text>
           {line ? (
@@ -193,6 +225,12 @@ export function ServicesV2HomeBody({ sections, onSection }: { sections?: Section
     return r.map((item) => (room.items.includes(item) ? { shelf: 'mattresses' as const, item, store: room.stores[item.storeId] } : { shelf: 'electronics' as const, item, store: gadgets.stores[item.storeId] }));
   }, [room.items, gadgets.items, room.stores, gadgets.stores, laundryOnly]);
 
+  const shelves = laundryOnly ? [laundry] : [repairs, tailoring, laundry];
+  const servicesLoading = !services.length && shelves.some((s) => s.status === 'loading');
+  // Every service shelf failed with nothing cached: say so (with a retry) instead of leaving a silent gap.
+  const servicesFailed = !services.length && shelves.every((s) => s.status === 'error' || s.status === 'offline' || s.status === 'waking') && shelves.every((s) => !s.items.length);
+  const servicesOffline = servicesFailed && shelves.some((s) => s.status === 'offline');
+
   const onRefresh = async () => {
     setRefreshing(true);
     try { await Promise.all([repairs, tailoring, laundry, room, gadgets].map((s) => s.reload('refresh'))); } finally { setRefreshing(false); }
@@ -200,7 +238,7 @@ export function ServicesV2HomeBody({ sections, onSection }: { sections?: Section
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: TV.page }} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#C7CAFF" colors={[TV.accent]} progressViewOffset={60} />}>
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={TV.accent} colors={[TV.accent]} progressViewOffset={60} />}>
       <HomeTop sections={sections} onSection={onSection} laundryOnly={laundryOnly} />
 
       {servicesPaused ? (
@@ -223,32 +261,53 @@ export function ServicesV2HomeBody({ sections, onSection }: { sections?: Section
 
       {!servicesPaused && <QuickCategories prices={prices} laundryOnly={laundryOnly} />}
 
+      {!servicesPaused ? <HowItWorks laundryOnly={laundryOnly} /> : null}
+
       {services.length ? (
         <View style={{ marginTop: 26 }}>
-          <SectionHead title="Book a service" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={c.rail}>
-            {services.map(({ shelf, item }) => <ServiceCard key={`${shelf}-${item.id}`} shelf={shelf} item={item} />)}
+          <SectionHead title="Book a service" sub={laundryOnly ? 'Picked up from your hostel room' : 'Picked up from your hostel, price confirmed first'} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={c.rail} snapToInterval={CARD_W + 10} decelerationRate="fast" snapToAlignment="start">
+            {services.map(({ shelf, item }, i) => <FadeIn key={`${shelf}-${item.id}`} index={i}><ServiceCard shelf={shelf} item={item} /></FadeIn>)}
           </ScrollView>
         </View>
+      ) : servicesLoading && !servicesPaused ? (
+        <View style={{ marginTop: 26 }} accessible accessibilityRole="progressbar" accessibilityLabel="Loading services" accessibilityState={{ busy: true }}>
+          <SectionHead title="Book a service" />
+          <View style={c.rail2}>
+            {[0, 1].map((i) => (
+              <View key={i} style={[c.card, c.skelCard, shadow(1)]}>
+                <View style={[c.photo, { backgroundColor: TV.lineSoft }]} />
+                <View style={{ padding: 10, gap: 8 }}>
+                  <View style={[c.skel, { width: '80%' }]} />
+                  <View style={[c.skel, { width: '50%', backgroundColor: TV.accentSoft }]} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : servicesFailed && !servicesPaused ? (
+        <StateBlock kind={servicesOffline ? 'offline' : 'error'} title={servicesOffline ? 'You are offline' : 'Could not load services'} action="Try again" onAction={() => shelves.forEach((s) => s.retry())} style={{ marginTop: 26 }} />
       ) : null}
 
       {products.length ? (
         <View style={{ marginTop: 26 }}>
-          <SectionHead title="From the campus store" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={c.rail}>
-            {products.map(({ shelf, item, store }) => <ProductCard key={`${shelf}-${item.id}`} shelf={shelf} item={item} store={store} />)}
+          <SectionHead title="From the campus store" sub={plural(products.length, 'item')} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={c.rail} snapToInterval={CARD_W + 10} decelerationRate="fast" snapToAlignment="start">
+            {products.map(({ shelf, item, store }, i) => <FadeIn key={`${shelf}-${item.id}`} index={i}><ProductCard shelf={shelf} item={item} store={store} /></FadeIn>)}
           </ScrollView>
         </View>
       ) : null}
 
-      <Press onPress={() => openMyBookings(router)} label="My service bookings, track and manage" style={[h.mine, shadow(1)]} scaleTo={0.985}>
-        <View style={h.mineIcon}><IReceipt size={19} color={TV.accent} strokeWidth={1.7} /></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={h.mineTitle}>My bookings</Text>
-          <Text style={h.mineSub} numberOfLines={1}>{laundryOnly ? 'Track your laundry pickups' : 'Track repairs, tailoring and laundry'}</Text>
-        </View>
-        <IChevronRight size={18} color={TV.faint} strokeWidth={1.8} />
-      </Press>
+      <FadeIn>
+        <Press onPress={() => openMyBookings(router)} label="My service bookings, track and manage" hint="Opens Orders, Services" style={[h.mine, shadow(1)]} scaleTo={0.985}>
+          <View style={h.mineIcon}><IReceipt size={19} color={TV.accent} strokeWidth={1.7} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={h.mineTitle}>My bookings</Text>
+            <Text style={h.mineSub} numberOfLines={1}>{laundryOnly ? 'Track your laundry pickups' : 'Track repairs, tailoring and laundry'}</Text>
+          </View>
+          <View style={h.mineGo}><IChevronRight size={16} color={TV.accent} strokeWidth={2} /></View>
+        </Press>
+      </FadeIn>
     </ScrollView>
   );
 }
@@ -263,6 +322,19 @@ function ServicesV2Home({ sections, onSection }: { sections?: Sections; onSectio
 }
 export default React.memo(ServicesV2Home);
 
+const CARD_W = 168;
+
+const w = themedSheet(() => ({
+  row: { flexDirection: 'row', alignItems: 'flex-start', marginHorizontal: 16, paddingVertical: 14, paddingHorizontal: 10, borderRadius: RADIUS.lg, backgroundColor: TV.card, borderWidth: StyleSheet.hairlineWidth, borderColor: TV.line },
+  step: { flex: 1, alignItems: 'center', gap: 8, paddingHorizontal: 2 },
+  num: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: TV.accentSoft, borderWidth: 1, borderColor: TV.accentLine },
+  numFirst: { backgroundColor: TV.accent, borderColor: TV.accent },
+  numText: { fontSize: 13, color: TV.accentDeep, fontWeight: W.title, fontVariant: ['tabular-nums'] },
+  text: { fontSize: 12, lineHeight: 16, color: TV.ink2, fontWeight: W.label, textAlign: 'center' },
+  // Dashed-look joiner between the numbered steps, at the centre line of the number discs.
+  link: { width: 18, height: 1, marginTop: 14, backgroundColor: TV.accentLine },
+}));
+
 const h = themedSheet(() => ({
   brandRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 16, paddingTop: 12 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -271,7 +343,8 @@ const h = themedSheet(() => ({
   dot: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: TV.bellDot, borderWidth: 1.5, borderColor: TV.header[1] },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, marginHorizontal: 16, marginTop: 14, borderRadius: 24, backgroundColor: TV.card, paddingHorizontal: 16, borderWidth: 1, borderColor: TV.line },
   searchText: { flex: 1, fontSize: 14, color: TV.sub },
-  mine: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 26, padding: 12, borderRadius: RADIUS.lg, backgroundColor: TV.card },
+  mine: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 26, padding: 12, borderRadius: RADIUS.lg, backgroundColor: TV.card, borderWidth: StyleSheet.hairlineWidth, borderColor: TV.line },
+  mineGo: { width: 28, height: 28, borderRadius: 14, backgroundColor: TV.accentSoft, alignItems: 'center', justifyContent: 'center' },
   mineIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: TV.accentSoft, alignItems: 'center', justifyContent: 'center' },
   mineTitle: { fontSize: 14.5, color: TV.ink, fontWeight: W.title },
   mineSub: { fontSize: 12, color: TV.sub, marginTop: 2 },
@@ -279,22 +352,30 @@ const h = themedSheet(() => ({
 
 const q = themedSheet(() => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16 },
-  tile: { borderRadius: RADIUS.lg, backgroundColor: TV.card, overflow: 'hidden' },
+  tile: { borderRadius: RADIUS.lg, backgroundColor: TV.card, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: TV.line },
   tileWide: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   photo: { height: 96, backgroundColor: TV.plate },
   photoWide: { width: 118, alignSelf: 'stretch', minHeight: 84, backgroundColor: TV.plate },
   title: { fontSize: 14, lineHeight: 18, color: TV.ink, fontWeight: W.title },
   sub: { fontSize: 12, color: TV.sub, marginTop: 2 },
-  price: { fontSize: 12.5, color: TV.accentDeep, fontWeight: W.label, marginTop: 6 },
+  pricePill: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 8, height: 22, borderRadius: RADIUS.pill, backgroundColor: TV.accentSoft, justifyContent: 'center' },
+  price: { fontSize: 12, color: TV.accentDeep, fontWeight: W.title, fontVariant: ['tabular-nums'] },
+  wideGo: { width: 28, height: 28, borderRadius: 14, marginRight: 12, backgroundColor: TV.accentSoft, alignItems: 'center', justifyContent: 'center' },
 }));
 
 const c = themedSheet(() => ({
-  rail: { paddingHorizontal: 16, gap: 10, paddingBottom: 6 },
-  card: { width: 168, borderRadius: RADIUS.lg, backgroundColor: TV.card, overflow: 'hidden' },
+  rail: { paddingHorizontal: 16, gap: 10, paddingBottom: 6, paddingTop: 2 },
+  rail2: { flexDirection: 'row', paddingHorizontal: 16, gap: 10, paddingBottom: 6 },
+  card: { width: CARD_W, borderRadius: RADIUS.lg, backgroundColor: TV.card, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: TV.line },
+  skelCard: { height: 196 },
+  skel: { height: 12, borderRadius: 6, backgroundColor: TV.lineSoft },
   photo: { height: 104, backgroundColor: TV.plate },
-  kind: { fontSize: 11, color: TV.accentDeep, fontWeight: W.label },
-  name: { fontSize: 13.5, lineHeight: 18, color: TV.ink, fontWeight: W.title, marginTop: 3, minHeight: 36 },
-  price: { fontSize: 13.5, color: TV.ink, fontWeight: W.title, marginTop: 6 },
+  kindPill: { position: 'absolute', left: 8, bottom: 8, maxWidth: CARD_W - 16, paddingHorizontal: 8, height: 22, borderRadius: RADIUS.pill, backgroundColor: TV.card, justifyContent: 'center' },
+  kind: { fontSize: 10.5, color: TV.accentDeep, fontWeight: W.title, letterSpacing: 0.2 },
+  name: { fontSize: 13.5, lineHeight: 18, color: TV.ink, fontWeight: W.title, minHeight: 36 },
+  price: { fontSize: 13.5, color: TV.ink, fontWeight: W.title, marginTop: 6, fontVariant: ['tabular-nums'] },
   note: { fontSize: 11.5, color: TV.sub, fontWeight: W.body },
+  was: { fontSize: 11.5, color: TV.faint, textDecorationLine: 'line-through', marginTop: 2 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  go: { width: 26, height: 26, borderRadius: 13, backgroundColor: TV.accentSoft, alignItems: 'center', justifyContent: 'center' },
 }));

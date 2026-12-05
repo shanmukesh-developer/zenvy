@@ -15,13 +15,14 @@ import { MAX_ITEM_QTY } from '../../context/CartContext';
 import { formatINR } from '../../utils/format';
 import { TV, RADIUS, W, shadow } from './servicesV2Theme';
 import { BookPill, Press, Stepper } from './ServicesV2Kit';
+import { IStore } from './ServicesV2Icons';
 import { isServiceShelf, priceLine, type ShelfId, type ShelfItem } from './servicesV2Data';
 import { themedSheet } from '../../utils/themeNow';
 
 /** The catalogue photo over the item's type photo: the type photo shows while the catalogue photo loads (the campus
  * media server can be slow), and stays when the catalogue has no photo or it fails to load (services). */
 export function ItemPhoto({ shelf, item, maxWidth }: { shelf: ShelfId; item: Pick<ShelfItem, 'name' | 'image'>; maxWidth: number }) {
-  const local = <Image source={typePhoto(shelf, item.name)} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />;
+  const local = <Image source={typePhoto(shelf, item.name)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />;
   if (!item.image) return local;
   // Store products can be cut-outs on a transparent background, so their type photo only replaces a missing photo.
   if (!isServiceShelf(shelf)) return <SafeImage source={{ uri: item.image }} style={{ width: '100%', height: '100%' }} maxWidth={maxWidth} fallback={local} accessibilityIgnoresInvertColors />;
@@ -33,10 +34,14 @@ export function ItemPhoto({ shelf, item, maxWidth }: { shelf: ShelfId; item: Pic
   );
 }
 
-export function Thumb({ shelf, item, size = 84, height = 76, dim }: { shelf: ShelfId; item: Pick<ShelfItem, 'name' | 'image'>; size?: number; height?: number; dim?: boolean }) {
+/** Thumb with an optional status ribbon ("Paused", "Sold out") across its foot, so the state is seen, not only read. */
+export function Thumb({ shelf, item, size = 84, height = 76, dim, ribbon }: { shelf: ShelfId; item: Pick<ShelfItem, 'name' | 'image'>; size?: number; height?: number; dim?: boolean; ribbon?: string }) {
   return (
-    <View style={[r.thumb, { width: size, height }, dim ? { opacity: 0.5 } : null]}>
-      <ItemPhoto shelf={shelf} item={item} maxWidth={size} />
+    <View style={[r.thumb, { width: size, height }]}>
+      <View style={[StyleSheet.absoluteFill, dim ? { opacity: 0.45 } : null]}>
+        <ItemPhoto shelf={shelf} item={item} maxWidth={size} />
+      </View>
+      {ribbon ? <View style={r.ribbon}><Text style={r.ribbonText} numberOfLines={1}>{ribbon}</Text></View> : null}
     </View>
   );
 }
@@ -46,14 +51,19 @@ export function ServiceRow({ shelf, item, onOpen, onBook, showStore }: { shelf: 
   const paused = !item.inStock;
   const priceText = `${price.main}${price.note ? ` ${price.note}` : ''}`;
   return (
-    <Press onPress={onOpen} label={`${item.name}, ${priceText}${paused ? ', paused' : ''}. Opens details.`} style={[r.row, shadow(1)]} scaleTo={0.985}>
-      <Thumb shelf={shelf} item={item} dim={paused} />
+    <Press onPress={onOpen} label={`${item.name}, ${priceText}${paused ? ', paused' : ''}`} hint="Opens the service details" style={[r.row, shadow(1)]} scaleTo={0.985}>
+      <Thumb shelf={shelf} item={item} dim={paused} ribbon={paused ? 'Paused' : undefined} />
       <View style={r.body}>
         <Text style={[r.title, paused ? { color: TV.faint } : null]} numberOfLines={2}>{item.name}</Text>
-        {showStore && item.storeName ? <Text style={r.store} numberOfLines={1}>{item.storeName}</Text> : item.desc ? <Text style={r.desc} numberOfLines={1}>{item.desc}</Text> : null}
+        {showStore && item.storeName ? (
+          <View style={r.storeRow}>
+            <IStore size={12} color={TV.accentDeep} strokeWidth={1.8} />
+            <Text style={r.store} numberOfLines={1}>{item.storeName}</Text>
+          </View>
+        ) : item.desc ? <Text style={r.desc} numberOfLines={1}>{item.desc}</Text> : null}
         <View style={r.foot}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            {paused ? <Text style={r.paused}>Paused for now</Text> : (
+            {paused ? <Text style={r.paused} numberOfLines={1}>Not taking bookings now</Text> : (
               <Text style={r.price} numberOfLines={1}>{price.main}{price.note ? <Text style={r.note}> {price.note}</Text> : null}</Text>
             )}
           </View>
@@ -71,16 +81,19 @@ export function ProductRow({ shelf, item, qty, storeClosed, onOpen, onAdd, onMin
   const soldOut = !item.inStock;
   const blocked = soldOut || storeClosed || !item.orderable;
   const label = soldOut ? 'Sold out' : blocked ? 'Closed' : 'Add';
+  // Saving worked out from the server's own struck-through price (never an invented offer).
+  const off = item.originalPrice && item.originalPrice > item.price ? Math.round((1 - item.price / item.originalPrice) * 100) : 0;
   return (
-    <Press onPress={onOpen} label={`${item.name}, ${formatINR(item.price)}${soldOut ? ', sold out' : ''}. Opens the product.`} style={[r.row, shadow(1)]} scaleTo={0.985}>
-      <Thumb shelf={shelf} item={item} dim={soldOut} />
+    <Press onPress={onOpen} label={`${item.name}, ${formatINR(item.price)}${off >= 5 ? `, ${off}% off` : ''}${soldOut ? ', sold out' : ''}`} hint="Opens the product" style={[r.row, shadow(1)]} scaleTo={0.985}>
+      <Thumb shelf={shelf} item={item} dim={soldOut} ribbon={soldOut ? 'Sold out' : undefined} />
       <View style={r.body}>
         <Text style={[r.title, soldOut ? { color: TV.faint } : null]} numberOfLines={2}>{item.name}</Text>
         {item.desc ? <Text style={r.desc} numberOfLines={1}>{item.desc}</Text> : null}
         <View style={r.foot}>
-          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
             <Text style={r.price} numberOfLines={1}>{formatINR(item.price)}</Text>
             {item.originalPrice ? <Text style={r.was} numberOfLines={1} accessibilityLabel={`Was ${formatINR(item.originalPrice)}`}>{formatINR(item.originalPrice)}</Text> : null}
+            {off >= 5 ? <Text style={r.off} numberOfLines={1}>{off}% off</Text> : null}
           </View>
           {qty > 0 ? (
             <Stepper qty={qty} name={item.name} onMinus={onMinus} onPlus={onPlus} atMax={qty >= MAX_ITEM_QTY} />
@@ -94,16 +107,20 @@ export function ProductRow({ shelf, item, qty, storeClosed, onOpen, onAdd, onMin
 }
 
 const r = themedSheet(() => ({
-  row: { flexDirection: 'row', gap: 12, padding: 10, borderRadius: RADIUS.lg, backgroundColor: TV.card, marginHorizontal: 16, alignItems: 'stretch' },
-  thumb: { borderRadius: 12, overflow: 'hidden', backgroundColor: TV.plate },
+  row: { flexDirection: 'row', gap: 12, padding: 10, borderRadius: RADIUS.lg, backgroundColor: TV.card, marginHorizontal: 16, alignItems: 'stretch', borderWidth: StyleSheet.hairlineWidth, borderColor: TV.line },
+  thumb: { borderRadius: 12, overflow: 'hidden', backgroundColor: TV.plate, borderWidth: StyleSheet.hairlineWidth, borderColor: TV.lineSoft },
   over: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'transparent' },
+  ribbon: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 3, backgroundColor: 'rgba(18,14,20,0.66)', alignItems: 'center' },
+  ribbonText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: W.title, letterSpacing: 0.2 },
   body: { flex: 1, minWidth: 0, justifyContent: 'space-between' },
-  title: { fontSize: 14.5, lineHeight: 19, color: TV.ink, fontWeight: W.title },
+  title: { fontSize: 14.5, lineHeight: 19.5, color: TV.ink, fontWeight: W.title },
   desc: { fontSize: 12, lineHeight: 16, color: TV.sub, marginTop: 2 },
-  store: { fontSize: 12, lineHeight: 16, color: TV.accentDeep, marginTop: 2, fontWeight: W.label },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  store: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: TV.accentDeep, fontWeight: W.label },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  price: { fontSize: 14.5, color: TV.ink, fontWeight: W.title },
+  price: { fontSize: 14.5, color: TV.ink, fontWeight: W.title, fontVariant: ['tabular-nums'] },
   note: { fontSize: 12, color: TV.sub, fontWeight: W.body },
   was: { fontSize: 12, color: TV.faint, textDecorationLine: 'line-through' },
+  off: { fontSize: 11.5, color: TV.green, fontWeight: W.title },
   paused: { fontSize: 12.5, color: TV.faint, fontWeight: W.label },
 }));

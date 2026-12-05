@@ -71,7 +71,7 @@ export default function RentalsV2Place() {
           </FadeInUp>
           <FadeInUp index={1}><FeatureRow features={item.features} category={item.category} /></FadeInUp>
 
-          {item.about ? (<><SectionTitle>About the Property</SectionTitle><Text style={p.about}>{item.about}</Text></>) : null}
+          {item.about ? (<><SectionTitle>About the property</SectionTitle><Text style={p.about}>{item.about}</Text></>) : null}
 
           {room && item.pgId ? (
             <View style={{ marginTop: 14 }}>
@@ -80,7 +80,7 @@ export default function RentalsV2Place() {
           ) : null}
 
           {item.owner ? (<>
-            <SectionTitle>Owner Details</SectionTitle>
+            <SectionTitle>Owner details</SectionTitle>
             <OwnerCard item={item} note={item.isDemoContent ? 'Sample owner for illustration' : 'Contact is shared once the housing team confirms'} />
           </>) : null}
 

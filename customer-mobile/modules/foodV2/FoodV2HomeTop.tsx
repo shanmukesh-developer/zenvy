@@ -19,7 +19,7 @@ import { useFoodV2 } from './useFoodV2';
 import { useFoodV2Ui, Enter } from './FoodV2Ui';
 import SectionHeader, { FOOD_HEADER } from './FoodV2SectionHeader';
 import { CUT, TILE_ART } from './FoodV2Art';
-import { FloatY, ShineSweep } from './FoodV2Motion';
+import { FloatY } from './FoodV2Motion';
 import { Icon } from './FoodV2Icons';
 import { useFoodScale } from './FoodV2Scale';
 import { apiFetch } from '../../utils/auth';
@@ -80,10 +80,10 @@ export function HomeHeader() {
       pageW={pageW}
       compact={sc.compact}
       colors={FOOD_HEADER}
-      // The active pill already says "Food & groceries"; the short line fits every phone width.
-      subtitle="Campus store"
+      // ZenWe wording ("delivering to campus"); short enough for every phone width.
+      subtitle="Delivered to your hostel"
       hints={hints}
-      searchLabel="Search groceries and essentials"
+      searchLabel="Search groceries, snacks and essentials"
       onSearch={() => openListing(SEARCH)}
       pills={pills}
       active="food"
@@ -122,21 +122,23 @@ export function HomeBandHero() {
       <View style={{ position: 'absolute', left: 0, right: 0, top: bandH, height: 40, backgroundColor: c.page }} />
 
       {showNote && (
-        <View style={[s.notice, { backgroundColor: isDark ? 'rgba(214,237,216,0.14)' : FOOD.notice.light }]} accessibilityLiveRegion="polite">
-          <Icon name="time-outline" size={24} color={isDark ? '#7FDCA3' : '#1F7A45'} />
+        <View style={[s.notice, { backgroundColor: isDark ? 'rgba(214,237,216,0.14)' : FOOD.notice.light }]} accessibilityLiveRegion="polite" accessible>
+          <View style={[s.noticeIcon, isDark && { backgroundColor: 'rgba(127,220,163,0.16)' }]}>
+            <Icon name="time-outline" size={20} color={isDark ? '#7FDCA3' : '#1F7A45'} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={[s.noticeTitle, { color: isDark ? '#DFF5E6' : FOOD.noticeInk.light }]}>
-              {allClosed ? (earliestOpen ? `Shops open at ${fmtShortClock(earliestOpen)}.` : 'Shops are closed right now.') : `Some shops open at ${earliestOpen ? fmtShortClock(earliestOpen) : 'a later time'}.`}
+              {allClosed ? (earliestOpen ? `Shops open at ${fmtShortClock(earliestOpen)}` : 'Shops are closed right now') : earliestOpen ? `Some shops open at ${fmtShortClock(earliestOpen)}` : 'Some shops are closed right now'}
             </Text>
             <Text style={[s.noticeText, { color: isDark ? 'rgba(223,245,230,0.8)' : '#3E6B52' }]}>
-              {allClosed ? 'Browse now and add items once they open.' : 'You can browse their items now.'}
+              {allClosed ? 'Browse now and add items once they open.' : 'The rest are taking orders. You can browse every shop now.'}
             </Text>
           </View>
         </View>
       )}
 
       {/* The hero is the Grocery section: the card and "Shop now" open ZenWe Grocery (its categories screen). */}
-      <PressScale onPress={openStore} scaleTo={0.99} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Open ZenWe Grocery" style={[s.heroCard, { minHeight: heroH, overflow: 'visible', borderWidth: 0 }]}>
+      <PressScale onPress={openStore} scaleTo={0.99} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Campus essentials delivered to you. Open ZenWe Grocery" accessibilityHint="Shows every product in ZenWe Grocery" style={[s.heroCard, { minHeight: heroH, overflow: 'visible', borderWidth: 0 }]}>
         <View style={[StyleSheet.absoluteFill, st.heroBg]}>
           <LinearGradient colors={['#0B5631', '#04391F', '#032816']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <Svg width={heroW} height={heroH + 120} style={StyleSheet.absoluteFill}>
@@ -157,11 +159,11 @@ export function HomeBandHero() {
           {/* wraps freely (no "…"): the card grows if a small phone needs a fourth line */}
           <Text style={[s.heroTitle, { fontSize: inside ? Math.min(sc.hero.title, 20) : sc.hero.title, lineHeight: Math.round((inside ? Math.min(sc.hero.title, 20) : sc.hero.title) * 1.25) }]} accessibilityRole="header">Campus essentials delivered to you</Text>
           <Text style={[s.heroSub, { fontSize: sc.hero.sub, lineHeight: Math.round(sc.hero.sub * 1.45) }]}>Fresh groceries · Tasty snacks · Daily needs</Text>
-          <PressScale style={s.brightWrapSm} onPress={openStore} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Shop now: open ZenWe Grocery">
+          {/* No looping shine on "Shop now" (owner motion rule: no looping shine); press feedback only. */}
+          <PressScale style={s.brightWrapSm} scaleTo={0.95} onPress={openStore} accessibilityRole={BUTTON_ROLE} accessibilityLabel="Shop now: open ZenWe Grocery">
             <LinearGradient colors={FOOD.bright} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.heroBtn}>
               <Text style={[s.heroBtnText, { fontSize: sc.f(14) }]} numberOfLines={1}>Shop now</Text>
-              <Icon name="arrow-forward" size={15} color="#FFFFFF" />
-              <ShineSweep width={130} />
+              <Icon name="arrow-forward" size={15} color="#FFFFFF" strokeWidth={2} />
             </LinearGradient>
           </PressScale>
         </View>
@@ -194,8 +196,8 @@ export function CategoryTiles() {
             const tint = art ? art.tint[isDark ? 1 : 0] : c.tile;
             return (
               <Enter key={t.key} index={ri * 3 + ti}>
-                <PressScale onPress={() => go(t)} scaleTo={0.97} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={t.to === 'store' ? 'Groceries: open ZenWe Grocery' : `${t.label}: see the shops`}>
-                  <View style={[st.tile, { backgroundColor: c.card }, shadow]}>
+                <PressScale onPress={() => go(t)} scaleTo={0.96} style={{ width: w }} accessibilityRole={BUTTON_ROLE} accessibilityLabel={t.to === 'store' ? 'Groceries: open ZenWe Grocery' : `${t.label}: see the shops`} accessibilityHint={t.to === 'store' ? 'Shows every grocery product' : 'Lists the shops delivering to campus'}>
+                  <View style={[st.tile, { backgroundColor: c.card }, shadow, !isDark && st.tileLine]}>
                     <View style={[st.plate, { backgroundColor: tint }]}>
                       <Svg width={w - 12} height={18} style={st.plateShadow} pointerEvents="none">
                         <Defs>
@@ -208,12 +210,12 @@ export function CategoryTiles() {
                       </Svg>
                     </View>
                     {art ? (
-                      <Image source={art.art} style={[st.cut, Platform.OS === 'web' ? null : null]} contentFit="contain" accessibilityElementsHidden />
+                      <Image source={art.art} style={st.cut} contentFit="contain" accessibilityElementsHidden />
                     ) : t.img ? (
                       // The admin's tile image (or the category's first product photo) on the plate.
                       <Image source={{ uri: t.img }} style={st.photo} contentFit="cover" accessibilityElementsHidden />
                     ) : null}
-                    <Text style={[st.label, { color: isDark ? c.name : '#334651', fontSize: sc.f(12.5), lineHeight: sc.f(16) + 1, minHeight: (sc.f(16) + 1) * 2 }]} numberOfLines={2}>{t.label}</Text>
+                    <Text style={[st.label, { color: isDark ? c.name : '#1F3340', fontSize: sc.f(13), lineHeight: sc.f(16) + 1, minHeight: (sc.f(16) + 1) * 2 }]} numberOfLines={2}>{t.label}</Text>
                   </View>
                 </PressScale>
               </Enter>
@@ -235,11 +237,12 @@ const st = StyleSheet.create({
   emblem: { width: '100%', height: '100%', borderRadius: 16 },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 0, marginRight: -10 },
   heroBg: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: FOOD.heroLine },
-  tile: { borderRadius: 12, paddingBottom: 12 },
+  tile: { borderRadius: 14, paddingBottom: 12 },
+  tileLine: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(16,40,30,0.08)' },
   pillFade: { position: 'absolute', right: 0, bottom: 0, width: 36, height: 64 },
-  plate: { height: 72, margin: 6, marginBottom: 0, borderRadius: 10 },
+  plate: { height: 72, margin: 6, marginBottom: 0, borderRadius: 11 },
   plateShadow: { position: 'absolute', left: 0, bottom: 0 },
   cut: { position: 'absolute', left: 8, right: 8, top: -14, height: 86 },
   photo: { position: 'absolute', left: 6, right: 6, top: 6, height: 72, borderRadius: 10 },
-  label: { fontSize: 12.5, fontWeight: '500', lineHeight: 16, marginTop: 8, paddingHorizontal: 8, textAlign: 'center' },
+  label: { fontSize: 12.5, fontWeight: '600', lineHeight: 16, marginTop: 8, paddingHorizontal: 8, textAlign: 'center' },
 });

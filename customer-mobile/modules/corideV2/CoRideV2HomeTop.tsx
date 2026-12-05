@@ -23,7 +23,8 @@ export function Hero() {
     <View style={[st.hero, { height: Math.max(148, artH + 30) }]}>
       <View style={[st.heroText, { maxWidth: Math.max(158, Math.round(pageW * 0.4)) }]}>
         <Text style={[st.h1, pageW < 380 && { fontSize: 24, lineHeight: 30 }]} numberOfLines={2} accessibilityRole="header">Better Rides{'\n'}<Text style={{ color: CR.primary }}>Together</Text></Text>
-        <Text style={st.tagline} numberOfLines={2}>Share rides · Save fuel ·{'\n'}Make friends</Text>
+        {/* Three short lines so the text stays left of the art (it ran under the scooter on 375 px phones). */}
+        <Text style={[st.tagline, { maxWidth: Math.round(pageW * 0.34) }]} numberOfLines={3} accessibilityLabel="Share rides, save fuel, make friends">Share rides{'\n'}Save fuel{'\n'}Make friends</Text>
       </View>
       <Image source={ART.hero} style={[st.heroArt, { width: artW, height: artH }]} contentFit="contain" accessibilityLabel="Two students on a scooter beside a car, campus behind" />
     </View>

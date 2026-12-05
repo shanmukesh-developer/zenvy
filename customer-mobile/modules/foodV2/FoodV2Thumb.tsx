@@ -22,7 +22,7 @@ export default function Thumb({ uri, art, size, isDark, group, dim = false, radi
   const box = { width: size as any, height: typeof size === 'number' ? size : undefined, aspectRatio: typeof size === 'number' ? undefined : 1, borderRadius: radius };
   if ((!uri && !art) || failed) {
     return (
-      <View style={[st.plate, box, { backgroundColor: isDark ? 'rgba(76,193,122,0.12)' : '#EEF7F1', borderColor: isDark ? 'transparent' : '#E3EEE7' }]} accessibilityElementsHidden>
+      <View style={[st.plate, box, { backgroundColor: isDark ? 'rgba(76,193,122,0.12)' : '#EEF7F1', borderColor: isDark ? 'rgba(127,220,163,0.18)' : '#E3EEE7' }]} accessibilityElementsHidden>
         <Icon name={GROUP_ICON[group] || 'basket-outline'} size={typeof size === 'number' ? Math.round(size * 0.36) : 28} color={isDark ? '#7FDCA3' : FOOD.primary} />
       </View>
     );
@@ -31,7 +31,7 @@ export default function Thumb({ uri, art, size, isDark, group, dim = false, radi
   // carry w=600, several times what a 76 pt plate needs). Other hosts are unchanged.
   const src = art || !uri ? null : optimizeImageUri(uri, cdnWidthFor(typeof size === 'number' ? size : 140)) || uri;
   return (
-    <View style={[st.plate, box, { backgroundColor: isDark ? '#FFFFFF' : '#FFFFFF', borderColor: isDark ? 'transparent' : '#E7EDEA' }]}>
+    <View style={[st.plate, box, { backgroundColor: '#FFFFFF', borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#E7EDEA' }]}>
       <Image
         source={art || { uri: src as string }}
         cachePolicy="memory-disk"

@@ -290,6 +290,36 @@ export const dayChips = (count = 5, now = new Date()): DayChip[] => {
 /** Stored as booking.pickupSlot (free text, max 100 on the server): "Thu 23 Oct, 10 AM – 12 PM". */
 export const slotText = (day: DayChip, time: TimeChip) => (time.start < 0 ? `Within 2 hours (${day.long})` : `${day.long}, ${time.label}`);
 
+// ── Laundry: the student's own pickup time (owner, 14 Nov 2026: "custom timings ... they will directly enter when
+// they want to pickup") ───────────────────────────────────────────────────────────────────────────
+
+/** The chip that opens the exact-time picker (laundry only). */
+export const OWN_TIME_CHIP: TimeChip = { key: 'own', label: 'Your own time', start: -2 };
+export const OWN_TIME_MINUTES = [0, 15, 30, 45];
+const OWN_FIRST_HOUR = 7;
+const OWN_LAST_HOUR = 21; // last pickup 9:45 PM
+/** IST minutes after midnight (the phone's own time zone never matters). */
+const istMinutesNow = (now: Date) => {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+};
+/** Pickup hours offered on that day (today: from 1 hour ahead). */
+export const ownTimeHours = (dayOffset: number, now = new Date()): number[] => {
+  const out: number[] = [];
+  const earliest = dayOffset > 0 ? 0 : istMinutesNow(now) + 60;
+  for (let h = OWN_FIRST_HOUR; h <= OWN_LAST_HOUR; h++) if (h * 60 + 45 >= earliest) out.push(h);
+  return out;
+};
+/** Minutes offered for that hour (today: at least 1 hour ahead). */
+export const ownTimeMinutes = (dayOffset: number, hour: number, now = new Date()): number[] => {
+  const earliest = dayOffset > 0 ? 0 : istMinutesNow(now) + 60;
+  return OWN_TIME_MINUTES.filter((m) => hour * 60 + m >= earliest);
+};
+/** "7:30 PM". */
+export const clockLabel = (hour: number, minute: number) => `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
+/** Stored as pickupSlot: "Thu 23 Oct, pickup at 7:30 PM". */
+export const ownTimeText = (day: DayChip, hour: number, minute: number) => `${day.long}, pickup at ${clockLabel(hour, minute)}`;
+
 // ── Short booking reference (same as Orders, Services) ──────────────────────────────────────
 
 export const shortBookingRef = (id: unknown) => String(id || '').slice(-6).toUpperCase();
