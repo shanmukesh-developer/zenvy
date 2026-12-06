@@ -111,7 +111,8 @@ export default function CbOrdersSection({ filter, txt, txtSec, cardBg, border, a
                   </View>
                 </View>
                 <View style={{ alignItems: 'flex-end', alignSelf: 'flex-start' }}>
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: txt, marginTop: 4 }}>{inr(b.amount)}</Text>
+                  {/* A cancelled booking's amount is muted and struck through, like a cancelled order's (phone test 6 Dec 2026). */}
+                  <Text style={[{ fontSize: 16, fontWeight: '700', color: txt, marginTop: 4 }, b.status === 'CANCELLED' && { color: txtSec, textDecorationLine: 'line-through' }]}>{inr(b.amount)}</Text>
                   <Text style={{ fontSize: 11, color: txtSec, marginTop: 2 }}>{b.paymentVerified ? 'Paid by UPI' : 'Pay by UPI'}</Text>
                 </View>
               </View>

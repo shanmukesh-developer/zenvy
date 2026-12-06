@@ -53,7 +53,8 @@ export { default as IInfo } from 'lucide-react-native/icons/info';
 export { default as IKey } from 'lucide-react-native/icons/key-round';
 export { default as IIdCard } from 'lucide-react-native/icons/id-card';
 export { default as IFlame } from 'lucide-react-native/icons/flame';
-export { default as IReceipt } from 'lucide-react-native/icons/receipt';
+// Rupee receipt (phone test 6 Dec 2026: the plain receipt shows a dollar sign).
+export { default as IReceipt } from 'lucide-react-native/icons/receipt-indian-rupee';
 export { default as IPlus } from 'lucide-react-native/icons/plus';
 export { default as ILock } from 'lucide-react-native/icons/lock';
 export { default as IUser } from 'lucide-react-native/icons/user-round';

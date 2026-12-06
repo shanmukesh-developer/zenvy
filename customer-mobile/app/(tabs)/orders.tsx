@@ -1240,7 +1240,7 @@ export default function OrdersScreen() {
                 })()}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[st.restaurantName, { color: txt, fontSize: 16, lineHeight: 20 }]} numberOfLines={2}>{restaurantName}</Text>
-                  <Text style={{ fontSize: 12, color: txtSec, marginTop: 2, lineHeight: 16 }} numberOfLines={1}>{[`#${id}`, plural(orderItems.length, 'item'), formatISTDate(o.createdAt)].filter(Boolean).join(' · ')}</Text>
+                  <Text style={{ fontSize: 12, color: txtSec, marginTop: 2, lineHeight: 16 }} numberOfLines={1}>{[`#${id}`, plural(orderItems.reduce((n: number, it: any) => { const q = Number(it?.quantity); return n + (Number.isInteger(q) && q > 0 ? q : 1); }, 0), 'item'), formatISTDate(o.createdAt)].filter(Boolean).join(' · ')}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 7 }}>
                     <View style={[st.statusPill, { marginTop: 0, backgroundColor: liveHere ? dl.soft : dl.mute }]}>
                       {liveHere ? <View style={[st.liveDot, { backgroundColor: goldColor }]} /> : (

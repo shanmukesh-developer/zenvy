@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TV, RADIUS, W, shadow } from './servicesV2Theme';
 import { BarIcon, ChipRow, FadeIn, HeroCard, Press, SearchField, SkeletonRows, StateBlock, TopBar } from './ServicesV2Kit';
 import { ServiceRow } from './ServicesV2Rows';
-import { IChevronRight, IReceipt, ISearch, IWrench, IX } from './ServicesV2Icons';
+import { IChevronRight, IReceipt, IScissors, ISearch, IShirt, IWrench, IX } from './ServicesV2Icons';
 import { SHELF_HERO } from './servicesV2Art';
 import { SHELF_META, SHELF_TRUST, chipsFor, detailPath, matchesQuery, useShelf, type ServiceShelf } from './servicesV2Data';
 import { useServicesV2Booking } from './useServicesV2Booking';
@@ -98,7 +98,7 @@ export default function ServicesV2List({ shelf }: { shelf: ServiceShelf }) {
         ) : status !== 'ready' && !items.length ? (
           <StateBlock kind={status === 'offline' ? 'offline' : status === 'waking' ? 'waking' : 'error'} action="Try again" onAction={retry} style={{ marginTop: 16 }} />
         ) : !items.length ? (
-          <StateBlock kind="empty" icon={IWrench} title={`${meta.tile} is coming to your campus`} body="Partners add their services here as they join. Pull down to refresh." style={{ marginTop: 16 }} />
+          <StateBlock kind="empty" icon={shelf === 'laundry' ? IShirt : shelf === 'tailoring' ? IScissors : IWrench} title={`${meta.tile} is coming to your campus`} body="Partners add their services here as they join. Pull down to refresh." style={{ marginTop: 16 }} />
         ) : !shown.length ? (
           <StateBlock kind="search" title={q.trim() ? `No results for “${q.trim()}”` : `No ${active.label.toLowerCase()} services right now`} body={q.trim() ? 'Check the spelling or try a shorter word.' : 'Pick another filter to see more.'} action={q.trim() ? 'Clear search' : 'Show all'} onAction={() => (q.trim() ? setQ('') : setChip('all'))} style={{ marginTop: 16 }} />
         ) : (
