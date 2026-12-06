@@ -78,29 +78,49 @@ const globalSearch = async (req, res) => {
     }
 
     // Restaurants by name and menu items by name / description / category: independent reads, run
-    // together (one round trip of wall time, not two).
-    const [restaurants, menuItems] = await Promise.all([Restaurant.findAll({
+    // together (one round trip of wall time, not several).
+    // Items: the first ITEM_LIMIT matches in any store, plus up to STALL_ITEM_LIMIT from Local stalls, read on their
+    // own (phone test 6 Dec 2026: "lollipop" matched more than 15 restaurant dishes, so the unordered 15-row read
+    // never reached Biryani Nation's or any other stall's dishes). One extra row tells whether the list was cut.
+    const ITEM_LIMIT = 30;
+    const STALL_ITEM_LIMIT = 10;
+    const { LOCAL_VENDOR_TYPES } = require('../utils/vendorTypes');
+    const listing = await require('../utils/receiptSettings').listingWhere();
+    const itemWhere = {
+      [Op.and]: [
+        { isAvailable: true },
+        {
+          [Op.or]: [
+            { name: { [likeOp]: `%${q}%` } },
+            { description: { [likeOp]: `%${q}%` } },
+            { category: { [likeOp]: `%${q}%` } }
+          ]
+        }
+      ]
+    };
+    const itemRead = (storeWhere, n) => MenuItem.findAll({
+      where: itemWhere,
+      include: [{ model: Restaurant, as: 'restaurant', attributes: ['id', 'name', 'imageUrl', 'vendorType', 'visibleCampuses'], where: { isActive: true, ...listing, ...storeWhere, [Op.and]: [NOT_BOOKING_STALL] } }],
+      limit: more(n + 1)
+    }).then((rows) => rows.filter((it) => serves(it.restaurant)));
+    const [restaurants, anyItems, stallItems] = await Promise.all([Restaurant.findAll({
       where: {
         name: { [likeOp]: `%${q}%` },
-        isActive: true, ...(await require('../utils/receiptSettings').listingWhere()), [Op.and]: [NOT_BOOKING_STALL]
+        isActive: true, ...listing, [Op.and]: [NOT_BOOKING_STALL]
       },
       limit: more(5)
-    }).then((rows) => rows.filter(serves).slice(0, 5)), MenuItem.findAll({
-      where: {
-        [Op.and]: [
-          { isAvailable: true },
-          {
-            [Op.or]: [
-              { name: { [likeOp]: `%${q}%` } },
-              { description: { [likeOp]: `%${q}%` } },
-              { category: { [likeOp]: `%${q}%` } }
-            ]
-          }
-        ]
-      },
-      include: [{ model: Restaurant, as: 'restaurant', attributes: ['id', 'name', 'imageUrl', 'vendorType', 'visibleCampuses'], where: { isActive: true, ...(await require('../utils/receiptSettings').listingWhere()), [Op.and]: [NOT_BOOKING_STALL] } }],
-      limit: more(15)
-    }).then((rows) => rows.filter((it) => serves(it.restaurant)).slice(0, 15))]);
+    }).then((rows) => rows.filter(serves).slice(0, 5)),
+    itemRead({}, ITEM_LIMIT),
+    itemRead({ vendorType: { [Op.in]: LOCAL_VENDOR_TYPES } }, STALL_ITEM_LIMIT)]);
+    const itemsCapped = anyItems.length > ITEM_LIMIT || stallItems.length > STALL_ITEM_LIMIT;
+    const seen = new Set();
+    const ql = q.toLowerCase();
+    const menuItems = [...anyItems.slice(0, ITEM_LIMIT), ...stallItems.slice(0, STALL_ITEM_LIMIT)]
+      .filter((it) => (seen.has(it.id) ? false : (seen.add(it.id), true)))
+      // Dishes whose name matches come before ones matched only by description or category.
+      .map((it, i) => ({ it, i, byName: String(it.name || '').toLowerCase().includes(ql) ? 0 : 1 }))
+      .sort((a, b) => (a.byName - b.byName) || (a.i - b.i))
+      .map((x) => x.it);
 
     // Transform menuItems to match the expected format
     const items = menuItems.map(item => {
@@ -127,7 +147,9 @@ const globalSearch = async (req, res) => {
         vendorType: r.vendorType,
         rating: realRating(r.rating)
       })),
-      items
+      items,
+      // true when more dishes matched than were sent (the app shows "30+" rather than the list size).
+      itemsCapped
     });
   } catch (error) {
     console.error('[SEARCH_ERROR]', error);

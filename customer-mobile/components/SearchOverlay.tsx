@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDietary } from '../context/DietaryContext';
 import { useDietLight } from './local/dietLightTheme';
 import { dietNow, isDarkNow, mixHex, themedSheet } from '../utils/themeNow';
-import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, ScrollView, Dimensions, Platform, StatusBar } from 'react-native';
 import ActivityIndicator from './ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 // expo-image (memory + disk cache, downsampled CDN URLs) in place of react-native's Image
 import SafeImage, { CachedImage as Image } from './SafeImage';
@@ -142,7 +142,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
   const { cart, addToCart, updateQuantity } = useCart();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<{ restaurants: any[]; items: any[]; isTrending?: boolean }>({
+  const [results, setResults] = useState<{ restaurants: any[]; items: any[]; isTrending?: boolean; itemsCapped?: boolean }>({
     restaurants: [],
     items: [],
   });
@@ -251,6 +251,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
             restaurants: Array.isArray(data?.restaurants) ? data.restaurants : [],
             items: Array.isArray(data?.items) ? data.items : [],
             isTrending: !!data?.isTrending,
+            itemsCapped: !!data?.itemsCapped,
           });
         }
       } catch (err: any) {
@@ -276,6 +277,22 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
       setLoading(false);
     };
   }, [query, isOpen, searchMode, retryTick]);
+
+  // Dark clock and icons on the light search page (they were white on light grey: phone test 6 Dec 2026). An Android
+  // Modal takes the screen's status-bar look when it is shown, so the style is set first and the Modal shown a
+  // frame later; closing puts back the style the screen underneath had set (StatusBar keeps the last setBarStyle in
+  // _defaultProps; the theme's default if that is ever missing).
+  const [modalShown, setModalShown] = useState(false);
+  useEffect(() => {
+    if (!isOpen) { setModalShown(false); return undefined; }
+    const before = (StatusBar as any)._defaultProps?.barStyle?.value;
+    StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
+    const t = setTimeout(() => setModalShown(true), 16);
+    return () => {
+      clearTimeout(t);
+      StatusBar.setBarStyle(typeof before === 'string' ? before as any : (isDark ? 'light-content' : 'dark-content'), true);
+    };
+  }, [isOpen, isDark]);
 
   // Focus input when opened
   useEffect(() => {
@@ -354,15 +371,15 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
   // Same accent as the search field border and spinner.
   const accent = diet.acc;
   // One heading style across ZenWe: 4px brand bar, sentence-case title, optional count.
-  const Head = ({ title, count, center }: { title: string; count?: number; center?: boolean }) => (
+  const Head = ({ title, count, center }: { title: string; count?: number | string; center?: boolean }) => (
     <View style={[s.headRow, center && { justifyContent: 'center' }]}>
       <View style={[s.headBar, { backgroundColor: accent }]} />
-      <Text style={[s.headTxt, { color: txtColor }]}>{title}{typeof count === 'number' ? <Text style={{ color: txtMuted, fontWeight: '700' }}>{`  ·  ${count}`}</Text> : null}</Text>
+      <Text style={[s.headTxt, { color: txtColor }]}>{title}{typeof count === 'number' || typeof count === 'string' ? <Text style={{ color: txtMuted, fontWeight: '700' }}>{`  ·  ${count}`}</Text> : null}</Text>
     </View>
   );
 
   return (
-    <Modal visible={isOpen} animationType="fade" transparent={false} onRequestClose={onClose}>
+    <Modal visible={isOpen && modalShown} animationType="fade" transparent={false} onRequestClose={onClose}>
       <View style={[s.container, { backgroundColor: isDark ? colors.bg : COLORS.bgLight }]}>
         {/* Header */}
         <View style={s.header}>
@@ -391,7 +408,7 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
         </View>
 
         {/* Results Area */}
-        <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView style={s.scroll} contentContainerStyle={s.scrollContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {/* City Pulse Trending Banner */}
           {results.isTrending && (
             <View style={[s.trendingBanner, { backgroundColor: diet.soft, borderLeftColor: diet.acc }]}>
@@ -485,7 +502,8 @@ export default function SearchOverlay({ isOpen, onClose, searchMode = 'food' }: 
           {/* Items / Dishes section */}
           {shown.items.length > 0 && (
             <View style={s.section}>
-              <Head title={searchMode === 'grocery' ? 'Grocery items' : 'Dishes'} count={shown.items.length} />
+              {/* The server sends the first matches only: "30+" when more matched (phone test 6 Dec 2026). */}
+              <Head title={searchMode === 'grocery' ? 'Grocery items' : 'Dishes'} count={results.itemsCapped ? `${shown.items.length}+` : shown.items.length} />
               <View style={s.gridContainer}>
                 {shown.items.map((item) => {
                   const img = item.image || item.imageUrl || '';
