@@ -178,6 +178,12 @@ export default function BasketScreen() {
   // same answer (a paused college may reopen, so Try again stays for it).
   const collegeRefusal = ['STORE_NOT_AT_CAMPUS', 'CAMPUS_PAUSED', 'CAMPUS_SOON'].includes(String(quoteError?.code || ''));
   const collegeFinal = quoteError?.code === 'STORE_NOT_AT_CAMPUS' || quoteError?.code === 'CAMPUS_SOON';
+  // Below the store's minimum order (MIN_ORDER_NOT_MET): not an error, just "add ₹X more" (phone test 6 Dec 2026: it
+  // showed "We couldn't calculate your bill" with Try again while checkout stayed on).
+  const minOrderShort = quoteError?.code === 'MIN_ORDER_NOT_MET';
+  const minOrderValue = minOrderShort ? Number(quoteError?.body?.minOrderValue) || 0 : 0;
+  const minOrderGap = minOrderShort ? Math.max(0, minOrderValue - (Number(quoteError?.body?.subtotal) || 0)) : 0;
+  const minOrderStore = minOrderShort ? String(quoteError?.body?.storeName || '').trim() : '';
   const optionItemId: string | null = optionInvalid && quoteError?.body?.menuItemId ? String(quoteError.body.menuItemId) : null;
   const chooseAgain = () => {
     if (optionItemId) {
@@ -186,7 +192,7 @@ export default function BasketScreen() {
     }
   };
   // Don't send people to checkout just to be refused there.
-  const checkoutBlocked = !!user && (isClosed || storeClosed || unavailable.length > 0 || optionInvalid);
+  const checkoutBlocked = !!user && (isClosed || storeClosed || unavailable.length > 0 || optionInvalid || minOrderShort);
   const checkoutLabel = !user
     ? `Go to checkout · ${plural(totalItems, 'item')}`
     : isClosed || storeClosed
@@ -195,7 +201,9 @@ export default function BasketScreen() {
         ? 'Remove unavailable items first'
         : optionInvalid
           ? 'Choose the item options first'
-          : `Go to checkout · ${plural(totalItems, 'item')}`;
+          : minOrderShort
+            ? (minOrderGap > 0 ? `Add ${formatINR(minOrderGap)} more to order` : 'Below the minimum order')
+            : `Go to checkout · ${plural(totalItems, 'item')}`;
   // The server bill's total on the button's right (signed in, bill ready); otherwise only the label.
   const checkoutAmount = user && quote && !checkoutBlocked && hasOrderLines ? formatINR(quote.finalPrice) : '';
   // Other baskets that hold items (the empty state offers a one-tap switch to them).
@@ -206,6 +214,8 @@ export default function BasketScreen() {
     const custom = isCustomRequest(item);
     const lastOne = Number(item.quantity) <= 1;
     const optionsText = item.customizations && Object.keys(item.customizations).length > 0 ? summarizeCustomizations(item.customizations) : '';
+    // The marked original price, struck through as on the dish page (plain lines only: options change the price).
+    const wasEach = !optionsText && Number(item.originalPrice) > Number(item.price) && Number(item.price) > 0 ? Number(item.originalPrice) : 0;
     return (
               <StaggeredSection key={item.cartKey || item.id || i} delay={Math.min(i + 1, 6) * 70} direction="up">
                 <View style={[s.itemCard, { backgroundColor: cardBg, borderColor: d.edge }]}>
@@ -240,6 +250,9 @@ export default function BasketScreen() {
                       ) : (
                         <>
                           <Text style={[s.itemPrice, { color: txt }]}>{formatINR(Number(item.price) * Number(item.quantity))}</Text>
+                          {wasEach > 0 && (
+                            <Text style={[s.itemEach, { color: txtSec, textDecorationLine: 'line-through' }]}>{formatINR(wasEach * Number(item.quantity))}</Text>
+                          )}
                           {item.quantity > 1 && (
                             <Text style={[s.itemEach, { color: txtSec }]}>{formatINR(item.price)} each</Text>
                           )}
@@ -250,7 +263,9 @@ export default function BasketScreen() {
                       )}
                     </View>
                   </View>
-                  <View style={{ alignItems: 'flex-end', justifyContent: 'space-between', alignSelf: 'stretch', gap: 10 }}>
+                  <View style={{ alignItems: 'flex-end', justifyContent: lastOne ? 'flex-end' : 'space-between', alignSelf: 'stretch', gap: 10 }}>
+                    {/* One bin per line (phone test 6 Dec 2026: two at quantity 1, where the stepper's minus is the bin). */}
+                    {!lastOne && (
                     <TouchableOpacity
                       style={[s.removeBtn, { backgroundColor: isDark ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.08)' }]}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -265,6 +280,7 @@ export default function BasketScreen() {
                     >
                       <Ionicons name="trash-outline" size={15} color="#EF4444" />
                     </TouchableOpacity>
+                    )}
                     <View style={[s.qtyWrap, { backgroundColor: d.soft, borderColor: d.line }]}>
                       <DopaminePressable
                         style={[s.qtyBtn, { backgroundColor: d.card }]}
@@ -537,7 +553,7 @@ export default function BasketScreen() {
                     ? 'Add food and essentials from campus stalls. You pick them up at the stall counter.'
                     : basketKind === 'stall'
                       ? 'Add snacks and meals from local stores near campus. You pay the store in cash.'
-                      : 'Add meals from campus restaurants. Groceries, campus stalls and local stores have their own baskets.'}
+                      : 'Add meals from restaurants. Groceries, campus stalls and local stores have their own baskets.'}
               </Text>
               {(() => {
                 const browseLabel = basketKind === 'store' ? 'Browse groceries' : basketKind === 'campus' ? 'Browse campus stalls' : basketKind === 'stall' ? 'Browse local stores' : 'Browse restaurants';
@@ -773,6 +789,26 @@ export default function BasketScreen() {
                       <Text style={[s.billVal, { color: txt }]}>{formatINR(totalPrice)}</Text>
                     </View>
                     <Text style={[s.billNote, { color: txtSec }]}>Your full bill shows here once {basketKind === 'stall' ? 'the stall' : 'the store'} opens.</Text>
+                  </>
+                ) : minOrderShort ? (
+                  <>
+                    <View style={s.billRow}>
+                      <Text style={[s.billLabel, { color: txtSec }]}>Item total</Text>
+                      <Text style={[s.billVal, { color: txt }]}>{formatINR(totalPrice)}</Text>
+                    </View>
+                    <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: d.soft, borderWidth: 1, borderColor: d.line }}>
+                      <Ionicons name="bag-add-outline" size={17} color={d.acc} style={{ marginTop: 1 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '800', color: txt }}>
+                          {minOrderGap > 0 ? `Add ${formatINR(minOrderGap)} more to order${minOrderStore ? ` from ${minOrderStore}` : ''}` : 'Below the minimum order'}
+                        </Text>
+                        {minOrderValue > 0 ? (
+                          <Text style={{ fontSize: 12.5, color: txtSec, fontWeight: '600', lineHeight: 17, marginTop: 2 }}>
+                            {minOrderStore ? `${minOrderStore} takes orders of ${formatINR(minOrderValue)} or more.` : `Minimum order ${formatINR(minOrderValue)}.`}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
                   </>
                 ) : quoteError ? (
                   <View accessibilityRole="alert">

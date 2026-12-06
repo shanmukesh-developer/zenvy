@@ -536,6 +536,7 @@ export default function ProductDetailScreen() {
     id: product.id,
     name: product.name,
     price: product.price,
+    originalPrice: product.originalPrice || null,
     image: product.images[0] || '',
     restaurantId: product.restaurantId,
     restaurantName: product.restaurantName || store?.name || '',

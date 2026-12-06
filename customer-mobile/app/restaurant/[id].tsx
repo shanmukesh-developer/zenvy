@@ -634,6 +634,7 @@ export default function RestaurantDetail() {
       name: item.name,
       price: Number(item.price) || 0,
       basePrice: Number(item.price) || 0,
+      originalPrice: Number(item.originalPrice) > Number(item.price) ? Number(item.originalPrice) : null,
       image: item.image || item.imageUrl || '',
       restaurantId: String(restaurant.id || restaurant._id || id),
       restaurantName: restaurant.name,
@@ -753,7 +754,13 @@ export default function RestaurantDetail() {
                   ? <Text style={[st.gSub, { color: txtSec }]} numberOfLines={1}>{(variantGroup.choices || []).map((c) => c.label).join(' · ')}</Text>
                   : null}
                 <View style={st.gBottom}>
-                  <Text style={[st.gPrice, { color: txt }]}>{formatINR(variantGroup ? (fromPrice(optionGroups) ?? item.price) : item.price)}</Text>
+                  {/* The marked original price struck through, as on the dish page (phone test 6 Dec 2026: cards showed only ₹90). */}
+                  <Text style={[st.gPrice, { color: txt }]} numberOfLines={1}>
+                    {formatINR(variantGroup ? (fromPrice(optionGroups) ?? item.price) : item.price)}
+                    {!variantGroup && Number(item.originalPrice) > Number(item.price) && Number(item.price) > 0 ? (
+                      <>{'  '}<Text style={[st.gPriceWas, { color: txtSec }]}>{formatINR(item.originalPrice)}</Text></>
+                    ) : null}
+                  </Text>
                   <MenuAddControl
                     itemId={itemId}
                     soldOut={soldOut}
@@ -1320,6 +1327,7 @@ const st = StyleSheet.create({
   gSub: { fontSize: 11.5, fontWeight: '600', marginTop: 2 },
   gBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 10, gap: 6 },
   gPrice: { fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  gPriceWas: { fontSize: 12, fontWeight: '600', textDecorationLine: 'line-through' },
   menuCard: { flexDirection: 'row', padding: 12, borderRadius: 24, marginBottom: 12, borderWidth: 1, alignItems: 'center' },
   menuInfo: { flex: 1, paddingRight: 12 },
   vegDot: { width: 12, height: 12, borderWidth: 1.5, borderRadius: 3, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

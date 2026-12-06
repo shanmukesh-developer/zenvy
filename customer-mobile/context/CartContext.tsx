@@ -98,6 +98,8 @@ export interface CartItem {
   imageUrl?: string;
   restaurantId: string;
   restaurantName: string;
+  /** The dish's marked original price when it is on discount (struck through in the basket, like the dish page). */
+  originalPrice?: number | null;
   /** Checkout add-ons (EXTRAS store): they ride along with the main store's order. */
   isAddOn?: boolean;
   /** Restaurants basket with several restaurants: the restaurant whose order this add-on rides with. */
