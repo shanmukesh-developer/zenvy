@@ -114,12 +114,74 @@ function nearestLoaded(f: AppFont, want: number): W {
   return best;
 }
 
+/*
+ * Readable text on every phone width (owner, 6 Dec 2026: "text must never merge, squeeze or overlap; same design
+ * on every screen size"). Root causes found in the app, fixed here once for every Text instead of per screen:
+ *  1. A Text in a row defaults to flexShrink 0 in React Native: a long label pushed past its box and over the
+ *     icon / price / button next to it. Text now shrinks (flexShrink 1) unless the style sets flex / flexShrink /
+ *     flexGrow / a fixed width itself, so it wraps onto the next line (or ellipsises with numberOfLines).
+ *  2. The phone's own font size (Android "Font size", often raised) had no ceiling: x1.5–2 text inside rows and
+ *     pills designed for x1. Capped at x1.3 unless a Text asks for its own maxFontSizeMultiplier.
+ *  3. Negative letterSpacing (150 places) made small bold words run into each other once the font scaled.
+ *     Kept as designed on large headings, limited on small text.
+ *  4. lineHeight tighter than the font clipped letter tops / descenders and made wrapped lines overlap.
+ *  5. adjustsFontSizeToFit squeezed text to fit instead of wrapping: it stays only where a Text also sets
+ *     numberOfLines (a deliberate one-line fit with a minimumFontScale), never below 0.85.
+ *  6. Same design on every width: font sizes follow the screen width gently (moderate scale around the 390 dp
+ *     design width: x0.94 at 320, x1 at 390, x1.04 at 430, at most x1.1 on tablets) so proportions stay the
+ *     same without shrinking text into unreadable sizes. Spacing helpers for layouts: utils/responsive.ts.
+ */
+const SYSTEM_FONT_SCALE_CAP = 1.3;
+const widthFontScale = (): number => {
+  const { width, height } = Dimensions.get('window');
+  const w = Math.min(width, height) || 390;
+  const s = 1 + ((w - 390) / 390) * 0.3;
+  return Math.round(Math.min(1.1, Math.max(0.94, s)) * 1000) / 1000;
+};
+let widthScale = widthFontScale();
+try { Dimensions.addEventListener('change', () => { widthScale = widthFontScale(); }); } catch { /* web / tests */ }
+
+/** Props every Text gets (see 2 and 5 above). Returns the same object when nothing changes. */
+function textProps(props: any): any {
+  if (!props) return props;
+  const needCap = props.maxFontSizeMultiplier === undefined && props.allowFontScaling !== false;
+  const squeeze = !!props.adjustsFontSizeToFit;
+  if (!needCap && !squeeze) return props;
+  const next = { ...props };
+  if (needCap) next.maxFontSizeMultiplier = SYSTEM_FONT_SCALE_CAP;
+  if (squeeze) {
+    if (!props.numberOfLines) next.adjustsFontSizeToFit = false;
+    else next.minimumFontScale = Math.max(0.85, Number(props.minimumFontScale) || 0);
+  }
+  return next;
+}
+
+/** Layout and spacing fixes every Text gets (see 1, 3, 4, 6 above); `size` is the user's text-size step. */
+function readableText(flat: any, over: any, size: number, isInput: boolean): void {
+  const scale = size * widthScale;
+  const baseFont = typeof flat.fontSize === 'number' ? flat.fontSize : 14;
+  const font = Math.round(baseFont * scale * 10) / 10;
+  if (scale !== 1) {
+    over.fontSize = font;
+    if (typeof flat.lineHeight === 'number') over.lineHeight = Math.round(flat.lineHeight * scale * 10) / 10;
+  }
+  const lh = typeof over.lineHeight === 'number' ? over.lineHeight : flat.lineHeight;
+  if (typeof lh === 'number' && lh < font * 1.12) over.lineHeight = Math.ceil(font * 1.12);
+  if (typeof flat.letterSpacing === 'number' && flat.letterSpacing < 0) {
+    const floor = -(font >= 20 ? 0.03 : font >= 15 ? 0.015 : 0.005) * font;
+    if (flat.letterSpacing < floor) over.letterSpacing = Math.round(floor * 100) / 100;
+  }
+  if (!isInput && flat.flexShrink === undefined && flat.flex === undefined && flat.flexGrow === undefined
+    && flat.width === undefined && flat.position !== 'absolute') over.flexShrink = 1;
+}
+
 function install(prefs: AppTextPrefs, font: AppFont | null) {
   const scale = prefs.size || 1;
-  if (!font && scale === 1) { (globalThis as any).__zenweTextStyle = undefined; return; }
-  (globalThis as any).__zenweTextStyle = (style: any) => {
+  (globalThis as any).__zenweTextProps = textProps;
+  (globalThis as any).__zenweTextStyle = (style: any, isInput?: boolean) => {
     const flat: any = StyleSheet.flatten(style) || {};
     const over: any = {};
+    readableText(flat, over, scale, !!isInput);
     if (font) {
       const fam = String(flat.fontFamily || '').toLowerCase();
       if (SYSTEM_FAMILIES.has(fam)) {
@@ -128,13 +190,12 @@ function install(prefs: AppTextPrefs, font: AppFont | null) {
         if (Platform.OS === 'android') over.fontWeight = 'normal';
       }
     }
-    if (scale !== 1) {
-      over.fontSize = Math.round((typeof flat.fontSize === 'number' ? flat.fontSize : 14) * scale * 10) / 10;
-      if (typeof flat.lineHeight === 'number') over.lineHeight = Math.round(flat.lineHeight * scale * 10) / 10;
-    }
     return Object.keys(over).length ? [style, over] : style;
   };
 }
+
+// Readable-text rules apply from the first render, with or without a saved font / size choice.
+install(DEFAULT_PREFS, null);
 
 /**
  * Launch: reads the saved choice and loads its font before the first screen (gives up after 4 s, then the app
