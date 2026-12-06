@@ -1,4 +1,3 @@
-/* global AbortSignal */
 // A6: error-tracking hook (off by default, no new dependency).
 //
 // ERROR_WEBHOOK_URL set (https://… — Slack / Discord / any collector that accepts a JSON POST) turns it on.
