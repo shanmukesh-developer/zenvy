@@ -11,6 +11,12 @@ export const fssaiDisplayText = (number?: string | null): string => {
   return n ? `FSSAI Lic. No. ${n}` : 'FSSAI licence not provided';
 };
 
+/**
+ * Store pages (restaurant / stall / category / shop lists) show the licence line only while this is true.
+ * owner 6 Dec 2026: hidden for now. Set back to true to show it again (checkout and the order screen are unaffected).
+ */
+export const SHOW_FSSAI = false;
+
 type Props = {
   /** `fssaiLicenseNumber` from the API. `undefined` = not loaded yet (renders nothing). */
   number: string | null | undefined;
@@ -18,11 +24,16 @@ type Props = {
   storeName?: string;
   color?: string;
   style?: StyleProp<TextStyle>;
+  /** A store page: follows SHOW_FSSAI above. */
+  storePage?: boolean;
 };
 
-export default function FssaiLine({ number, storeName, color, style }: Props) {
+export default function FssaiLine({ number, storeName, color, style, storePage }: Props) {
   const { colors } = useTheme();
   if (number === undefined) return null;
+  if (storePage && !SHOW_FSSAI) return null;
+  // Customers never see "licence not provided" (phone test 6 Dec 2026): no number, no line.
+  if (!(typeof number === 'string' && number.trim())) return null;
   const text = storeName ? `${storeName} · ${fssaiDisplayText(number)}` : fssaiDisplayText(number);
   return (
     <Text

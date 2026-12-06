@@ -124,7 +124,7 @@ export default function ServicesV2Products({ shelf }: { shelf: ProductShelf }) {
             <View style={{ paddingTop: 14 }}>
               {/* FSSAI line only when the server sends a licence number (these shelves are not food). */}
               {Object.values(stores).filter((st) => st.fssaiLicenseNumber).map((st) => (
-                <FssaiLine key={st.id} number={st.fssaiLicenseNumber} storeName={Object.keys(stores).length > 1 ? st.name || undefined : undefined} color={TV.faint} style={{ textAlign: 'center', marginTop: 2 }} />
+                <FssaiLine storePage key={st.id} number={st.fssaiLicenseNumber} storeName={Object.keys(stores).length > 1 ? st.name || undefined : undefined} color={TV.faint} style={{ textAlign: 'center', marginTop: 2 }} />
               ))}
             </View>
           </>

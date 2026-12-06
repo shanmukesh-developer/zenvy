@@ -615,7 +615,7 @@ function CategoryDetailScreen() {
           ListFooterComponent={!isServiceCategory && Object.keys(stores).length > 0 ? (
             <View style={{ paddingTop: 8, paddingBottom: 4 }}>
               {Object.values(stores).map((st) => (
-                <FssaiLine
+                <FssaiLine storePage
                   key={st.id}
                   number={st.fssaiLicenseNumber}
                   storeName={Object.keys(stores).length > 1 ? st.name || undefined : undefined}

@@ -938,7 +938,7 @@ export default function RestaurantDetail() {
               </View>
             );
           })()}
-          <FssaiLine number={restaurant.fssaiLicenseNumber} color={txtSec} />
+          <FssaiLine storePage number={restaurant.fssaiLicenseNumber} color={txtSec} />
         </View>
 
         {isLocalVendor && (stallOffline ? (

@@ -314,7 +314,7 @@ export default function CbStall({ id }: { id: string }) {
                   <Text style={[st.aboutText, { color: p.txt }]}>{text}</Text>
                 </View>
               ))}
-              {sample ? null : <FssaiLine number={stall.fssaiLicenseNumber} storeName={stall.legalName || undefined} color={p.txtSec} />}
+              {sample ? null : <FssaiLine storePage number={stall.fssaiLicenseNumber} storeName={stall.legalName || undefined} color={p.txtSec} />}
             </View>
           </View>
         )}
