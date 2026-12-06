@@ -115,6 +115,12 @@ export default function AboutScreen() {
           {PLACES.map((p, i) => <Row key={p.title} {...p} last={i === PLACES.length - 1} />)}
         </View>
 
+        {/* Owner, 6 Dec 2026: "the creator evaru ani oka section cheyu, Kunjam ani add cheyu". */}
+        <Section label="The creator" />
+        <View style={card}>
+          <Row icon="person-outline" title="Kunjam" text="Creator of ZenWe" last />
+        </View>
+
         <Section label="Contact us" />
         <View style={[card, { padding: 16 }]}>
           <Text style={[st.rowText, { color: d.muteInk, marginTop: 0, marginBottom: 14 }]}>
