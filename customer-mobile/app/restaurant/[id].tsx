@@ -12,9 +12,10 @@ import {
   Pressable,
   Modal,
   Animated,
+  StatusBar,
 } from 'react-native';
 import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SHADOWS, surfaceLift } from '../../constants/theme';
@@ -325,6 +326,16 @@ export default function RestaurantDetail() {
   const growingMenu = useRef(false);
   // Past the hero photo, the menu scrolls under the clock: show the status-bar strip then (components/StatusBarScrim).
   const [pastHero, setPastHero] = useState(false);
+  // While the dimmed hero photo is under the clock, the clock and icons are light (they were dark and invisible on dark
+  // photos: phone test 6 Dec 2026). Past the hero, StatusBarScrim picks the style for its backdrop. Set again a moment
+  // later because the root layout's own status-bar effect runs after the screen's.
+  const heroShown = !!restaurant; // no hero yet while the page loads
+  useFocusEffect(useCallback(() => {
+    if (pastHero || !heroShown) return undefined;
+    StatusBar.setBarStyle('light-content', true);
+    const t = setTimeout(() => StatusBar.setBarStyle('light-content', true), 120);
+    return () => { clearTimeout(t); StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true); };
+  }, [pastHero, isDark, heroShown]));
   const onMenuScroll = useCallback((e: any) => {
     const ne = e?.nativeEvent || {};
     const past = (ne.contentOffset?.y || 0) > 200 - topPad;

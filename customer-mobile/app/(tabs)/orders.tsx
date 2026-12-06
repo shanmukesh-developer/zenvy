@@ -24,6 +24,7 @@ import { orderSlotLabel } from '../../utils/deliverySlots';
 import { Ionicons } from '@expo/vector-icons';
 import { plainDiscountLabel } from '../../utils/billLabel';
 import { useTopInset } from '../../utils/useTopInset';
+import StatusBarScrim from '../../components/StatusBarScrim';
 import { productOptions, optionsUnitPrice, cleanPicks, type OptionPicks } from '../../components/ProductOptions';
 import { orderPicksText } from '../../components/CustomizeDrawer';
 import CbOrdersSection from '../../modules/campusBooking/CbOrdersSection';
@@ -208,6 +209,10 @@ export default function OrdersScreen() {
       setTimeout(() => { growingOrders.current = false; }, 250);
     }
   }, []);
+  // Status-bar backdrop once the list scrolls under the clock (phone test 6 Dec 2026); the paging check above
+  // still runs as the listener.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScrollEvent = useRef(Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: onOrdersScroll })).current;
   const [bookings, setBookings] = useState<any[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingsError, setBookingsError] = useState<string | null>(null);
@@ -980,10 +985,10 @@ export default function OrdersScreen() {
 
   return (
     <View style={[st.container, { paddingTop: 0, backgroundColor: bg }]}>
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={250}
-        onScroll={onOrdersScroll}
+        scrollEventThrottle={16}
+        onScroll={onScrollEvent}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={
@@ -1587,7 +1592,8 @@ export default function OrdersScreen() {
           <Text style={{ textAlign: 'center', fontSize: 11.5, fontWeight: '600', color: txtSec, marginTop: 6, opacity: 0.8 }}>That's all your orders</Text>
         ) : null}
         <View style={{ height: 110 }} />
-      </ScrollView>
+      </Animated.ScrollView>
+      <StatusBarScrim color={d.top} scrollY={scrollY} />
     </View>
   );
 }

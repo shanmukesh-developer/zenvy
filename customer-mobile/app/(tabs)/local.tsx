@@ -24,6 +24,7 @@ import { resolveMediaUrl } from '../../utils/imageUpload';
 import { isReduceMotionOn } from '../../utils/reduceMotion';
 import { peekCache, RESTAURANTS_CACHE_KEY } from '../../utils/swrCache';
 import { useTopInset } from '../../utils/useTopInset';
+import StatusBarScrim from '../../components/StatusBarScrim';
 import { useCollege } from '../../utils/college';
 
 const EMPTY: any[] = [];
@@ -160,6 +161,8 @@ export default function LocalScreen() {
   const d = useDietLight();
   const { isDark, colors } = useTheme();
   const topPad = useTopInset();
+  // Status-bar backdrop once the page scrolls under the clock (phone test 6 Dec 2026).
+  const scrollY = useRef(new Animated.Value(0)).current;
   const { requireSignIn } = useCbSignIn();
   const [tab, setTab] = useState<LocalTabKey>('campus');
   // In-Campus Booking is for SRM AP students only (owner, 5 Dec 2026): an Amrita student sees only Local, with no
@@ -252,10 +255,12 @@ export default function LocalScreen() {
 
   return (
     <View style={[st.container, { backgroundColor: d.page }]}>
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         contentContainerStyle={{ paddingBottom: 190 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={d.acc} colors={[d.acc]} progressBackgroundColor={isDark ? colors.card : '#FFFFFF'} />}
       >
@@ -411,7 +416,8 @@ export default function LocalScreen() {
             <CampusBitesSection ref={stallsRef} restaurants={seed} variant="page" />
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
+      <StatusBarScrim color={d.top} scrollY={scrollY} />
 
       <FloatingBasketBar isDark={isDark} txt={txt} onOpen={openBasket} focusedAt={focusedAt} />
       <FloatingBasketButton onPress={() => router.push('/(tabs)/basket' as any)} />

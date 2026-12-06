@@ -15,6 +15,7 @@ import {
   Share,
   Linking,
   Switch,
+  Animated,
 } from 'react-native';
 import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
@@ -55,6 +56,7 @@ import { getSoundsEnabled, setSoundsEnabled, onSoundSettingChange } from '../../
 import { loadPushPrefs, savePushPrefs, DEFAULT_PUSH_PREFS, PUSH_CATEGORY_ROWS, PushPrefs, PushCategory } from '../../utils/pushPrefs';
 import { Ionicons } from '@expo/vector-icons';
 import { useTopInset } from '../../utils/useTopInset';
+import StatusBarScrim from '../../components/StatusBarScrim';
 import { PressScale, ProgressBar, SkeletonList } from '../../modules/others/motion';
 import { mixHex } from '../../utils/themeNow';
 
@@ -128,6 +130,8 @@ const WALLET_GIFTS_ENABLED: boolean = false;
 export default function ProfileScreen() {
   // Real status-bar inset, never less than the old fixed padding (utils/useTopInset)
   const topPad = useTopInset();
+  // Status-bar backdrop once the page scrolls under the clock (phone test 6 Dec 2026).
+  const scrollY = useRef(new Animated.Value(0)).current;
   const { user, setUser, logout } = useAuth();
   const { isDark, toggleTheme, colors } = useTheme();
   const router = useRouter();
@@ -836,8 +840,10 @@ export default function ProfileScreen() {
 
   return (
     <View style={[s.container, { paddingTop: 0, backgroundColor: bg }]}>
-      <ScrollView
+      <Animated.ScrollView
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         contentContainerStyle={{ paddingBottom: 120 }}
         refreshControl={
           <RefreshControl
@@ -1676,7 +1682,8 @@ export default function ProfileScreen() {
           />
         </StaggeredSection>
 
-      </ScrollView>
+      </Animated.ScrollView>
+      <StatusBarScrim color={d.top} scrollY={scrollY} />
 
       {/* ─── Modal: edit profile ─── */}
       {/* Edit profile as a full-screen form (owner, 10 Nov 2026: fill it like a form; fields shrank and the colours

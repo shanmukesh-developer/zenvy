@@ -13,6 +13,7 @@ import {
   Modal,
   TextInput,
   Share,
+  Animated,
 } from 'react-native';
 import ActivityIndicator from '../../components/ZenLoader'; // ZenWe loader (bowl + steam) in place of the circular spinner
 import { KeyboardAvoidingView } from '../../components/KeyboardAvoidingView';
@@ -43,6 +44,8 @@ import { takesSlotOrders } from '../../utils/storeOpenNow';
 import { goHome } from '../../utils/goHome';
 import SymbolIcon from '../../components/SymbolIcon';
 import { useCartDropTargetRef } from '../../components/CartDropTarget';
+import StatusBarScrim from '../../components/StatusBarScrim';
+import { useTopInset } from '../../utils/useTopInset';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -188,6 +191,10 @@ export default function ProductDetailScreen() {
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
   const [imgWidth, setImgWidth] = useState(SW);
+  // Round back / heart / share buttons sit below the clock (they sat on it on tall status bars), and a
+  // status-bar backdrop fades in once the photo has scrolled away (phone test 6 Dec 2026).
+  const navTop = useTopInset(20, 52);
+  const scrollY = useRef(new Animated.Value(0)).current;
   const [store, setStore] = useState<any>(null);
   const [moreItems, setMoreItems] = useState<any[]>([]);
   // Saved items live on this device (same 'zenvy_wishlist' list the Others tab shows).
@@ -614,7 +621,12 @@ export default function ProductDetailScreen() {
           getImageUri={getRealImageUri}
         />
       ) : (<>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 120 }}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+      >
         {/* ZONE 1 — IMAGE GALLERY */}
         <View
           style={styles.imageGalleryContainer}
@@ -644,7 +656,7 @@ export default function ProductDetailScreen() {
           />
 
           {/* Floating Top Nav Actions */}
-          <View style={styles.galleryTopNav}>
+          <View style={[styles.galleryTopNav, { top: navTop }]}>
             <TouchableOpacity style={styles.iconCircleBtn} onPress={goBack} accessibilityLabel="Go back">
               <Ionicons name="chevron-back" size={22} color={COLORS.ink} />
             </TouchableOpacity>
@@ -660,7 +672,7 @@ export default function ProductDetailScreen() {
           </View>
 
           {product.discountPercent ? (
-            <View style={styles.galleryDiscountRibbon}>
+            <View style={[styles.galleryDiscountRibbon, { top: navTop + 50 }]}>
               <Text style={styles.galleryDiscountText}>{product.discountPercent}% off</Text>
             </View>
           ) : null}
@@ -1048,7 +1060,8 @@ export default function ProductDetailScreen() {
         <View style={{ paddingHorizontal: 16 }}>
           <AdSlot placement="pdp_footer" />
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+      <StatusBarScrim color={isDark ? '#0B0C10' : '#F8FAFC'} scrollY={scrollY} from={Math.max(0, Math.min(imgWidth, 440) - navTop - 60)} to={Math.max(1, Math.min(imgWidth, 440) - navTop - 10)} />
 
       {/* ZONE 3 — STICKY BOTTOM ACTION BAR */}
       <View
