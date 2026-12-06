@@ -83,6 +83,7 @@ export function SupportScreen({ prefill, onBack }: { prefill?: string; onBack: (
             icon="whatsapp"
             variant="green"
             size="mid"
+            singleLine
             onPress={() => links.whatsapp(phone10, `Hi ZenWe, I'm rider ${r.profile?.name ?? ''}. ${text.trim()}`.trim())}
             style={{ flex: 1 }}
           />

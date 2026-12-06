@@ -70,6 +70,7 @@ export function Btn({
   style,
   textColor,
   accessibilityLabel,
+  singleLine,
 }: {
   title: string;
   onPress: () => unknown;
@@ -81,6 +82,8 @@ export function Btn({
   style?: ViewStyle | ViewStyle[];
   textColor?: string;
   accessibilityLabel?: string;
+  /** One line, shrinking to fit: for side-by-side buttons ("WhatsApp" broke into "WhatsAp / p", 6 Dec 2026). */
+  singleLine?: boolean;
 }) {
   const { run, busy } = useGuardedPress(onPress);
   const isBusy = !!loading || busy;
@@ -118,7 +121,9 @@ export function Btn({
           {icon ? <MaterialCommunityIcons name={icon} size={size === 'small' ? 20 : 24} color={disabled ? C.white : fg} /> : null}
           <Text
             style={[size === 'small' ? T.body : T.button, { color: disabled ? C.white : fg, fontWeight: '800', textAlign: 'center', flexShrink: 1 }]}
-            numberOfLines={2}
+            numberOfLines={singleLine ? 1 : 2}
+            adjustsFontSizeToFit={!!singleLine}
+            minimumFontScale={0.75}
           >
             {title}
           </Text>

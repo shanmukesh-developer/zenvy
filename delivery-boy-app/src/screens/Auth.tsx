@@ -134,19 +134,20 @@ export function LoginScreen() {
           <Text style={[T.body, { color: C.ink, fontWeight: '800' }]}>Forgot password?</Text>
           <Text style={[T.small, { color: C.ink2 }]}>Ask your ZenWe admin to reset it. They will send you a new password.</Text>
           <View style={{ flexDirection: 'row', gap: S.sm }}>
-            <Btn title="Call" icon="phone" variant="outline" size="mid" onPress={() => links.callNumber(`+${SUPPORT_PHONE}`)} style={{ flex: 1 }} />
+            <Btn title="Call" icon="phone" variant="outline" size="mid" singleLine onPress={() => links.callNumber(`+${SUPPORT_PHONE}`)} style={{ flex: 1, paddingHorizontal: S.md }} />
             <Btn
               title="WhatsApp"
               icon="whatsapp"
               variant="outline"
               size="mid"
+              singleLine
               onPress={() =>
                 links.whatsapp(
                   SUPPORT_PHONE,
                   `Hi ZenWe, I am a rider and I forgot my password. Please reset it.${/^[6-9]\d{9}$/.test(phone) ? ` My number is ${phone}.` : ''}`,
                 )
               }
-              style={{ flex: 1 }}
+              style={{ flex: 1, paddingHorizontal: S.md }}
             />
           </View>
         </View>
