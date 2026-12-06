@@ -244,19 +244,43 @@ const getOtpModel = async () => {
   return OtpCode;
 };
 
-/** Sends the code through Fast2SMS. Resolves { ok, reason }. Never logs the code. */
+/**
+ * Sends the code through Fast2SMS. Resolves { ok, reason }. Never logs the code.
+ * Route: env FAST2SMS_ROUTE = 'otp' (default; needs Fast2SMS website verification) or 'q' (Quick SMS: no DLT or
+ * verification, ~Rs 7 per SMS). 6 Dec 2026: Fast2SMS no longer offers the OTP-route verification in its dashboard,
+ * so an 'otp' refusal for verification falls back to Quick SMS once (this path only runs when Firebase OTP failed).
+ */
+const FAST2SMS_URL = 'https://www.fast2sms.com/dev/bulkV2';
+const fast2smsOtpRoute = async (apiKey, phone, code) => {
+  // API key in the `authorization` header, not the query string, so it never lands in access logs.
+  const url = `${FAST2SMS_URL}?route=otp&variables_values=${encodeURIComponent(code)}&numbers=${encodeURIComponent(phone)}`;
+  const res = await fetch(url, { headers: { authorization: apiKey }, signal: AbortSignal.timeout(10000) });
+  const data = await res.json().catch(() => ({}));
+  if (data && data.return === true) return { ok: true };
+  return { ok: false, reason: (data && (data.message || data.status_code)) || `HTTP ${res.status}` };
+};
+const fast2smsQuickRoute = async (apiKey, phone, code) => {
+  // POST body (not the URL) carries the code.
+  const res = await fetch(FAST2SMS_URL, {
+    method: 'POST',
+    headers: { authorization: apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ route: 'q', message: `${code} is your ZenWe verification code. It expires in 10 minutes. Do not share it with anyone.`, flash: 0, numbers: String(phone) }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (data && data.return === true) return { ok: true };
+  return { ok: false, reason: (data && (data.message || data.status_code)) || `HTTP ${res.status}` };
+};
 const sendSmsOtp = async (phone, code) => {
   const apiKey = process.env.FAST2SMS_API_KEY;
   if (!apiKey) return { ok: false, reason: 'FAST2SMS_API_KEY missing' };
+  const route = String(process.env.FAST2SMS_ROUTE || 'otp').trim().toLowerCase();
   try {
-    // API key in the `authorization` header (Fast2SMS documents it for GET too), not the query
-    // string, so it never lands in proxy / provider access logs.
-    const url = 'https://www.fast2sms.com/dev/bulkV2'
-      + `?route=otp&variables_values=${encodeURIComponent(code)}&numbers=${encodeURIComponent(phone)}`;
-    const smsRes = await fetch(url, { headers: { authorization: apiKey }, signal: AbortSignal.timeout(10000) });
-    const smsData = await smsRes.json().catch(() => ({}));
-    if (smsData && smsData.return === true) return { ok: true };
-    return { ok: false, reason: (smsData && (smsData.message || smsData.status_code)) || `HTTP ${smsRes.status}` };
+    if (route === 'q') return await fast2smsQuickRoute(apiKey, phone, code);
+    const first = await fast2smsOtpRoute(apiKey, phone, code);
+    if (first.ok || !/verification|DLT/i.test(String(first.reason || ''))) return first;
+    const quick = await fast2smsQuickRoute(apiKey, phone, code);
+    return quick.ok ? quick : { ok: false, reason: `${first.reason} | quick: ${quick.reason}` };
   } catch (err) {
     return { ok: false, reason: err.name === 'TimeoutError' ? 'timeout' : err.message };
   }
