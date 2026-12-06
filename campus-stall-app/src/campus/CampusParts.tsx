@@ -103,9 +103,9 @@ export function ScreenHeader({ title, sub, onBack, right }: { title: string; sub
 export function Tile({ label, value, caption, tint }: { label: string; value: string; caption?: string; tint?: string }) {
   return (
     <Card style={{ flex: 1, gap: 2, paddingHorizontal: space.sm }}>
-      <Text style={[font.small, { color: color.textMuted, fontWeight: '700' }]} numberOfLines={1}>{label}</Text>
+      <Text style={[font.small, { color: color.textMuted, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
       <Text style={[font.money, { color: tint || color.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      {caption ? <Text style={[font.small, { color: color.textSecondary }]} numberOfLines={1}>{caption}</Text> : null}
+      {caption ? <Text style={[font.small, { color: color.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{caption}</Text> : null}
     </Card>
   );
 }

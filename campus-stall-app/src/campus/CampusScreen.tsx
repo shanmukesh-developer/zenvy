@@ -90,7 +90,8 @@ export default function CampusScreen({ onSummary, onOpenTab }: { onSummary?: (s:
       ) : null}
 
       <View style={styles.tiles}>
-        <Tile label="Today's orders" value={String(summary?.today.orders ?? '–')} caption={summary ? `${summary.today.paidOrders} paid` : undefined} />
+        {/* "Today's orders" was cut to "Today's orde…" on phones (6 Dec 2026): short label, "today" in the caption. */}
+        <Tile label="Orders" value={String(summary?.today.orders ?? '–')} caption={summary ? `${summary.today.paidOrders} paid today` : 'Today'} />
         <Tile label="To review" value={String(summary?.pendingReview ?? '–')} tint={summary?.pendingReview ? color.warning : undefined} caption="Payments" />
         <Tile label="Earnings" value={summary ? inr(summary.today.earnings) : '–'} tint={color.openDark} caption="Today" />
       </View>
