@@ -453,11 +453,15 @@ router.post('/push/campaign', protect, admin, async (req, res) => {
   }
 });
 
-// Abandoned-cart nudge: customers who ordered 3-10 days ago and not since.
+// Abandoned-cart nudge: customers whose last order was 3-10 days ago, once per quiet spell.
 // Called in-process by the daily cron (jobs/index.js) and by admins through the route below.
+// Phone check 6 Dec 2026: the same customer got it every day for a week (26-29 Nov...), and the 🍽️ in the title
+// showed as a broken box on Android. Now anyone already nudged since their last order is skipped, and the title is
+// plain text.
 const runAbandonedCartNudge = async () => {
   const { getUserModel } = require('../models/User');
   const { getOrderModel } = require('../models/Order');
+  const { getNotificationModel } = require('../models/Notification');
   const { sendPushToTokens } = require('../utils/push');
   const { Op } = require('sequelize');
   const User = getUserModel();
@@ -466,18 +470,34 @@ const runAbandonedCartNudge = async () => {
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
   const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
 
-  const olderOrders = await Order.findAll({
-    where: { createdAt: { [Op.between]: [tenDaysAgo, threeDaysAgo] } },
-    attributes: ['userId'],
-    group: ['userId']
+  // Each customer's last order in the last 10 days; only those whose last order is 3+ days old.
+  const orders = await Order.findAll({
+    where: { createdAt: { [Op.gt]: tenDaysAgo } },
+    attributes: ['userId', 'createdAt'],
   });
-  const recentOrders = await Order.findAll({
-    where: { createdAt: { [Op.gt]: threeDaysAgo } },
-    attributes: ['userId'],
-    group: ['userId']
-  });
-  const orderedRecently = new Set(recentOrders.map(o => o.userId));
-  const targetUserIds = olderOrders.map(o => o.userId).filter(id => id && !orderedRecently.has(id));
+  const lastAt = new Map();
+  for (const o of orders) {
+    if (!o.userId) continue;
+    const k = String(o.userId);
+    const t = new Date(o.createdAt);
+    if (!lastAt.has(k) || t > lastAt.get(k)) lastAt.set(k, t);
+  }
+  for (const [k, t] of [...lastAt]) if (t > threeDaysAgo) lastAt.delete(k);
+  if (lastAt.size === 0) return { count: 0 };
+
+  // Already nudged since the last order: not again until they order and go quiet once more.
+  const Notification = getNotificationModel && getNotificationModel();
+  if (Notification) {
+    const nudged = await Notification.findAll({
+      where: { type: 'abandoned_cart', userId: { [Op.in]: [...lastAt.keys()] }, createdAt: { [Op.gt]: tenDaysAgo } },
+      attributes: ['userId', 'createdAt'],
+    });
+    for (const n of nudged) {
+      const t = lastAt.get(String(n.userId));
+      if (t && new Date(n.createdAt) > t) lastAt.delete(String(n.userId));
+    }
+  }
+  const targetUserIds = [...lastAt.keys()];
   if (targetUserIds.length === 0) return { count: 0 };
 
   const users = await User.findAll({ where: { id: { [Op.in]: targetUserIds } } });
@@ -488,8 +508,8 @@ const runAbandonedCartNudge = async () => {
     if (tokens && Array.isArray(tokens) && tokens.length > 0) {
       await sendPushToTokens(
         tokens,
-        '🍽️ Missing your ZenWe meals?',
-        `Hey ${(user.name || 'there').split(' ')[0]}! Your favourite campus spots are open. Order now and earn ZenWe Points!`,
+        'Missing your ZenWe meals?',
+        `Hey ${(user.name || 'there').split(' ')[0]}! Your favourite places are waiting. Order today and earn ZenWe Points.`,
         { type: 'abandoned_cart' },
         { recipients: [user.id] }
       );
