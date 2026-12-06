@@ -72,7 +72,20 @@ const hasSeedPassword = async (id) => {
     if (!row) return false;
     const key = `${row.id}:${Number(row.tokenVersion) || 0}`;
     if (weakPasswordCache.has(key)) return weakPasswordCache.get(key);
-    const weak = await require('../scripts/admin_seed_reset').usesSeedPassword(row);
+    // Also kept in the database (6 Dec 2026): the in-memory answer was lost on every restart / free-instance
+    // spin-down, so /me ran up to 3 bcryptjs compares (~1 s each on Render's CPU) and took 3+ s. The key is a
+    // fingerprint of the password hash, so a new password gets a fresh answer.
+    const fp = require('crypto').createHash('sha256').update(String(row.password || '')).digest('hex').slice(0, 32);
+    const dbKey = `ADMIN_WEAK_PW_${fp}`;
+    const GlobalConfig = require('../models/GlobalConfig').getGlobalConfigModel();
+    const saved = GlobalConfig ? await GlobalConfig.findOne({ where: { key: dbKey }, raw: true }).catch(() => null) : null;
+    let weak;
+    const v = saved ? String(saved.value) : '';
+    if (v === 'true' || v === 'false') weak = v === 'true';
+    else {
+      weak = await require('../scripts/admin_seed_reset').usesSeedPassword(row);
+      if (GlobalConfig) await GlobalConfig.upsert({ key: dbKey, value: String(weak) }).catch(() => {});
+    }
     if (weakPasswordCache.size > 500) weakPasswordCache.clear();
     weakPasswordCache.set(key, weak);
     return weak;

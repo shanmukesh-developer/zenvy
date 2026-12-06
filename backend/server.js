@@ -1363,11 +1363,17 @@ const initializeApp = async () => {
     // once, backup tables first). Runs first; afterwards the imports below that create stores / items never run again.
     const { runRemoveAllStores, realDataOnly } = require('./scripts/remove_all_stores_v1');
     const storeImport = (fn) => async () => ((await realDataOnly()) ? { skipped: 'real data only: stores were removed' } : fn());
-    inBootQueue(() => runRemoveAllStores({ io }))
+    // SAFETY (6 Dec 2026 audit): the one-time wipes below (remove_all_stores v1/v2, test_data_cleanup_v1) already ran
+    // on the live database (28 Oct / 1 Nov). Their only guard was a GlobalConfig marker row, so a restored, copied or
+    // migrated database without that row (e.g. the Mumbai move) would have lost every store and order on its next
+    // boot. They now run only when RUN_ONE_TIME_WIPES=true is set for that one deploy.
+    const oneTimeWipes = String(process.env.RUN_ONE_TIME_WIPES || '').toLowerCase() === 'true';
+    const wipeQueue = (fn) => (oneTimeWipes ? inBootQueue(fn) : Promise.resolve({ skipped: 'one-time wipe (set RUN_ONE_TIME_WIPES=true to run)' }));
+    wipeQueue(() => runRemoveAllStores({ io }))
       .then((r) => console.log('🧹 [REMOVE_ALL_STORES]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [REMOVE_ALL_STORES] failed:', err.message));
     // Then the full clean (owner: no backups, old test orders go too): scripts/remove_all_stores_v2.
-    inBootQueue(() => require('./scripts/remove_all_stores_v2').runRemoveAllStoresV2())
+    wipeQueue(() => require('./scripts/remove_all_stores_v2').runRemoveAllStoresV2())
       .then((r) => console.log('🧹 [REMOVE_ALL_STORES_V2]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [REMOVE_ALL_STORES_V2] failed:', err.message));
     // 🔐 Admin 2-step table, early: created / given its email-code columns now instead of at the first admin sign-in
@@ -1379,7 +1385,7 @@ const initializeApp = async () => {
     // GlobalConfig TEST_DATA_CLEANUP_V1_DONE): the "ZCS Test" stores with their test orders, and the 27 Oct partner
     // test logins (rider, auto driver, PG owner + listing). The test data seed (scripts/test_data_seed.js) no longer
     // runs. scripts/test_data_cleanup_v1.js; DISABLE_TEST_DATA_CLEANUP=true switches it off.
-    inBootQueue(() => require('./scripts/test_data_cleanup_v1').runTestDataCleanup())
+    wipeQueue(() => require('./scripts/test_data_cleanup_v1').runTestDataCleanup())
       .then((r) => console.log('🧪 [TEST_DATA_CLEANUP]', JSON.stringify(r)))
       .catch((err) => console.warn('⚠️ [TEST_DATA_CLEANUP] failed:', err.message));
     // 🏠 The 20 invented PG listings of an old seed (scripts/demo_pgs_remove_v1.js, once, DEMO_PGS_REMOVED_V1_DONE):
