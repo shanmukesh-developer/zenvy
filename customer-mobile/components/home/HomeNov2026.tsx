@@ -140,6 +140,47 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
   // width. Each slide is now the banner's measured width (pw) and clips its own photo, so only one slide shows.
   const [pw, setPw] = useState(W);
   const pwRef = useRef(W);
+  // Hero motion (owner, 6 Dec 2026: "Swiggy-level, high-class moving graphics" in ZenWe's own style). All on the native
+  // driver; nothing moves when the phone's reduce-motion setting is on.
+  //  - scrollX: depth parallax, the dish travels a little slower than the words when slides change;
+  //  - breathe: the dish slowly breathes (gentle zoom and float) and the plate halo glows, while Home is on screen;
+  //  - enter: each new slide's dish rises and settles, then % off, name, store and the Order button arrive in turn.
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(1)).current;
+  const still = isReduceMotionOn();
+  useEffect(() => {
+    if (!active || still) { breathe.stopAnimation(); return undefined; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breathe, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breathe, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [active, still, breathe]);
+  useEffect(() => {
+    if (still) { enter.setValue(1); return; }
+    enter.setValue(0);
+    Animated.timing(enter, { toValue: 1, duration: 760, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [i, still, enter]);
+  /** Fade + lift for one piece of the active slide's text, arriving between `from` and `to` of the entrance. */
+  const arrive = (k: number, from: number, to: number) => (k !== i ? undefined : {
+    opacity: enter.interpolate({ inputRange: [from, to], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [{ translateY: enter.interpolate({ inputRange: [from, to], outputRange: [14, 0], extrapolate: 'clamp' }) }],
+  });
+  /** The dish: parallax while sliding, rise-in on arrival, then a slow breath. */
+  const dishMotion = (k: number) => {
+    const parallax = scrollX.interpolate({ inputRange: [(k - 1) * pw, k * pw, (k + 1) * pw], outputRange: [-pw * 0.28, 0, pw * 0.28], extrapolate: 'clamp' });
+    const rise = k === i ? enter.interpolate({ inputRange: [0, 0.8], outputRange: [22, 0], extrapolate: 'clamp' }) : new Animated.Value(0);
+    const grow = k === i ? enter.interpolate({ inputRange: [0, 0.8], outputRange: [0.86, 1], extrapolate: 'clamp' }) : new Animated.Value(1);
+    const breath = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] });
+    const float = breathe.interpolate({ inputRange: [0, 1], outputRange: [0, -4] });
+    return {
+      opacity: k === i ? enter.interpolate({ inputRange: [0, 0.5], outputRange: [0.35, 1], extrapolate: 'clamp' }) : 1,
+      transform: [{ translateX: parallax }, { translateY: Animated.add(rise, float) }, { scale: Animated.multiply(grow, breath) }],
+    };
+  };
+  const haloGlow = { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }), transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] }) }] };
   useEffect(() => { iRef.current = 0; setI(0); ref.current?.scrollTo({ x: 0, animated: false }); }, [deals]);
   useEffect(() => {
     if (!active || deals.length < 2) return;
@@ -172,34 +213,38 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
       }}
       style={{ overflow: 'hidden' }}
     >
-      <ScrollView
-        ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+      <Animated.ScrollView
+        ref={ref as any} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
         onScrollBeginDrag={() => { touching.current = true; }}
         onScrollEndDrag={() => { touching.current = false; }}
         onMomentumScrollEnd={(e) => { const k = Math.round(e.nativeEvent.contentOffset.x / pwRef.current); iRef.current = k; setI(k); }}
         // Keeps the dots and autoplay in step where the momentum-end event does not fire (web, programmatic scrolls).
-        onScroll={(e) => { const k = Math.round(e.nativeEvent.contentOffset.x / pwRef.current); if (k !== iRef.current && k >= 0 && k < deals.length) { iRef.current = k; setI(k); } }}
-        scrollEventThrottle={32}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: true,
+          listener: (e: any) => { const k = Math.round(e.nativeEvent.contentOffset.x / pwRef.current); if (k !== iRef.current && k >= 0 && k < deals.length) { iRef.current = k; setI(k); } },
+        })}
+        scrollEventThrottle={16}
       >
-        {deals.map((d) => (
+        {deals.map((d, k) => (
           <View key={d.id} style={[st.slide, { width: pw, overflow: 'hidden' }]} accessibilityLabel={`Deal ${deals.indexOf(d) + 1} of ${deals.length}: ${d.name}${d.off > 0 ? `, ${d.off}% off` : ''}`}>
             <View style={[st.deal, { width: textW }]}>
               {/* An admin-picked dish without a discount (Admin > Home slideshow) shows "Today's special", never "0% off". */}
               {d.off > 0 ? (
-                <View style={st.pctRow}>
+                <Animated.View style={[st.pctRow, arrive(k, 0.12, 0.55)]}>
                   <Text style={[st.pct, { fontSize: pctSize, lineHeight: pctSize + 4 }]}>{d.off}%</Text>
                   <Text style={st.pctSide}>OFF{'\n'}TODAY</Text>
-                </View>
+                </Animated.View>
               ) : (
-                <View style={st.pctRow}>
+                <Animated.View style={[st.pctRow, arrive(k, 0.12, 0.55)]}>
                   <Text style={[st.pctSide, { fontSize: 24, lineHeight: 27, marginTop: 0, fontWeight: '900' }]}>TODAY'S{'\n'}SPECIAL</Text>
-                </View>
+                </Animated.View>
               )}
-              <Text style={st.dealName} numberOfLines={2}>{d.name}</Text>
-              <View style={st.dealFrom}>
+              <Animated.Text style={[st.dealName, arrive(k, 0.25, 0.68)]} numberOfLines={2}>{d.name}</Animated.Text>
+              <Animated.View style={[st.dealFrom, arrive(k, 0.35, 0.78)]}>
                 {d.logo ? <CachedImage source={{ uri: d.logo }} style={st.dealLogo} maxWidth={60} /> : null}
                 <Text style={st.dealStore} numberOfLines={1}>{d.store}</Text>
-              </View>
+              </Animated.View>
+              <Animated.View style={arrive(k, 0.45, 0.9)}>
               <Pressable onPress={() => onOpen(d)} style={st.order} accessibilityRole="button" accessibilityLabel={`Order ${d.name} for ${rupees(d.price)}`}>
                 <Text style={[st.orderTxt, { color: theme.sel }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>Order now</Text>
                 <View style={[st.orderPrice, { backgroundColor: theme.sel }]}>
@@ -207,30 +252,35 @@ export function DealSlideshow({ deals, theme, onOpen, active }: { deals: HomeDis
                   {d.orig ? <Text style={st.orderWas}>{rupees(d.orig)}</Text> : null}
                 </View>
               </Pressable>
+              </Animated.View>
               {d.orig ? (
-                <View style={st.savePill}>
+                <Animated.View style={[st.savePill, arrive(k, 0.55, 1)]}>
                   <Ionicons name="pricetag" size={11} color="#FFD79A" />
                   <Text style={[st.save, { color: '#FFD79A', marginTop: 0 }]}>You save {rupees(d.orig - d.price)}</Text>
-                </View>
+                </Animated.View>
               ) : null}
             </View>
             {d.slideImg ? (
               // Cut-out dish floating on the red like the Groceries basket: no circle or rim, whole image (contain),
               // larger than the round photo (may reach past the right edge / top a little), soft drop shadow.
-              <Pressable onPress={() => onOpen(d)} style={st.floatDish} accessibilityLabel={d.name}>
-                <CachedImage source={{ uri: d.slideImg }} style={st.floatImg} resizeMode="contain" maxWidth={440} />
-              </Pressable>
+              <Animated.View style={[st.floatDish, dishMotion(k)]}>
+                <Pressable onPress={() => onOpen(d)} style={{ flex: 1 }} accessibilityLabel={d.name}>
+                  <CachedImage source={{ uri: d.slideImg }} style={st.floatImg} resizeMode="contain" maxWidth={440} />
+                </Pressable>
+              </Animated.View>
             ) : (
-              <Pressable onPress={() => onOpen(d)} style={[st.plate, { width: plateSize, height: plateSize, right: plateRight, top: Math.max(8, 36 + (170 - plateSize) / 2) }]} accessibilityLabel={d.name}>
-                <View pointerEvents="none" style={[st.plateHalo, { width: plateSize * 1.22, height: plateSize * 1.22, borderRadius: plateSize * 0.61, left: -plateSize * 0.11, top: -plateSize * 0.11 }]} />
-                <View style={[st.plateRim, { width: plateSize, height: plateSize, borderRadius: plateSize / 2 }]}>
-                  <CachedImage source={{ uri: d.img }} style={st.plateImg} maxWidth={360} />
-                </View>
-              </Pressable>
+              <Animated.View style={[st.plate, { width: plateSize, height: plateSize, right: plateRight, top: Math.max(8, 36 + (170 - plateSize) / 2) }, dishMotion(k)]}>
+                <Pressable onPress={() => onOpen(d)} style={{ flex: 1 }} accessibilityLabel={d.name}>
+                  <Animated.View pointerEvents="none" style={[st.plateHalo, { width: plateSize * 1.22, height: plateSize * 1.22, borderRadius: plateSize * 0.61, left: -plateSize * 0.11, top: -plateSize * 0.11 }, haloGlow]} />
+                  <View style={[st.plateRim, { width: plateSize, height: plateSize, borderRadius: plateSize / 2 }]}>
+                    <CachedImage source={{ uri: d.img }} style={st.plateImg} maxWidth={360} />
+                  </View>
+                </Pressable>
+              </Animated.View>
             )}
           </View>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
       {deals.length > 1 && (
         <View style={st.dots}>
           {deals.map((d, k) => (
