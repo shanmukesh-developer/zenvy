@@ -139,7 +139,14 @@ const menuCategories = (vendor: any): string => {
 };
 
 /** The landmark part of the address: "Opposite SRM AP main gate, Neerukonda" -> "Opposite SRM AP main gate". */
-const landmarkOf = (vendor: any): string => String(vendor.location || '').split(',')[0].trim();
+// An address that starts with the stall's own name ("Biryani Nation, FG4G+5VG, ...") gives no landmark: the card
+// printed the name twice (phone test 6 Dec 2026).
+const landmarkOf = (vendor: any): string => {
+  const first = String(vendor.location || '').split(',')[0].trim();
+  const key = (v: any) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = key(first);
+  return k && k !== key(vendor.name) ? first : '';
+};
 
 /** Listed in the last 30 days and not rated yet. */
 const NEW_FOR_MS = 30 * 24 * 3600 * 1000;

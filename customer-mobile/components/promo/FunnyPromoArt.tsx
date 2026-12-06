@@ -2037,12 +2037,7 @@ export const PolaroidArt = memo(function PolaroidArt({ active, size = 320, reduc
 
   return (
     <CornerArt width={size}>
-      {/* Zippy cameo, peeking from behind the photo */}
-      <Animated.View style={[A({ right: 104, top: 122 }), { transform: [{ translateX: v.peek }] }]}>
-        <Zippy size={30} breath={v.breath} blink={v.blink} />
-        <Animated.Text style={[A({ right: -4, top: -12 }), { fontSize: 13, opacity: v.kissO, transform: [{ scale: v.kissS }] }]}>😋</Animated.Text>
-      </Animated.View>
-
+      {/* No Zippy cameo next to a real photo (phone test 6 Dec 2026: the cartoon face read as an AI-style ornament). */}
       <Animated.View
         style={[
           A({ right: 8, top: 34, width: 104, height: 116, borderRadius: 4, backgroundColor: '#FFFFFF', padding: 6, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 6 }, elevation: 8 }),

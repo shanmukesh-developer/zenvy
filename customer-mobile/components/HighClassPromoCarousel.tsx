@@ -332,7 +332,9 @@ const PromoCard = memo(function PromoCard({
           </Text>
           {/* Large phone text (QA 5 Nov, 130%): capped scale and one line fewer so the text never runs into the button. */}
           {/* Two lines at most, shrinking a little to fit, so it never runs under the button (larger text sizes). */}
-          <Text numberOfLines={isFeatured ? 1 : 2} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={styles.description}>
+          {/* Featured stall / restaurant cards: two lines at the normal size, cut with an ellipsis. Shrinking one line to
+              fit made a long stall description unreadably small on Android, which ignores minimumFontScale (6 Dec 2026). */}
+          <Text numberOfLines={2} adjustsFontSizeToFit={!isFeatured} minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={styles.description}>
             {slide.description}
           </Text>
           {chips.length > 0 ? (

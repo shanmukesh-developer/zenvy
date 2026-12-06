@@ -181,7 +181,8 @@ const s = StyleSheet.create({
     height: 112,
     resizeMode: 'cover',
   },
-  kindTag: { position: 'absolute', left: 8, top: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  // Bottom-left (phone test 6 Dec 2026): at the top-left it covered the store name printed on cover photos.
+  kindTag: { position: 'absolute', left: 8, bottom: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   kindTagTxt: { fontSize: 10.5, fontWeight: '900', letterSpacing: 0.2 },
   cardOverlay: {
     position: 'absolute',
