@@ -104,7 +104,9 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.bg }}>
       <ScrollView
-        contentContainerStyle={[styles.wrap, { paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.lg }]}
+        // Bottom: the gesture-bar inset, never less than 24 on Android (it can read 0 for the first frames on
+        // edge-to-edge builds), so Call / WhatsApp never end on the gesture bar (phone test 6 Dec 2026).
+        contentContainerStyle={[styles.wrap, { paddingTop: insets.top + space.xl, paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 0) + space.lg }]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.brand}>
