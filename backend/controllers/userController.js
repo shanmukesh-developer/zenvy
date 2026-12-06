@@ -387,8 +387,11 @@ const verifyGoogleToken = async (idToken) => {
     const ticket = await client.verifyIdToken({
       idToken,
       audience: [
-        '785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com', // Web Client ID
-        '785490473159-fv6irlncd2qtjhbj0neceo8sovot2gtr.apps.googleusercontent.com'  // Android Client ID
+        '785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com', // Web Client ID (old project hostelbites-c77a8)
+        '785490473159-fv6irlncd2qtjhbj0neceo8sovot2gtr.apps.googleusercontent.com', // Android Client ID (old project)
+        // New Firebase project zenwe-2cfa5 (6 Dec 2026: hostelbites-c77a8 suspended). Extra IDs via GOOGLE_CLIENT_IDS.
+        '270411760865-4sk4pdr7jc3v42ort88ihq1ha2au3jpj.apps.googleusercontent.com', // Web Client ID (zenwe-2cfa5)
+        ...String(process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
       ]
     });
     const payload = ticket.getPayload();
