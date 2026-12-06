@@ -64,6 +64,7 @@ export default function EventsV2Explore() {
 
   const f: Filter = useMemo(() => ({ q, tile, when, price, club: club || undefined }), [q, tile, when, price, club]);
   const d = useEventsV2List(f);
+  const filtered = tile !== 'all' || when !== 'any' || price !== 'any' || !!club || !!q;
   const clubItems = useMemo(() => [{ key: '', label: 'All clubs' }, ...d.clubs.map((c) => ({ key: c.id, label: c.name }))], [d.clubs]);
 
   const header = (
@@ -101,7 +102,10 @@ export default function EventsV2Explore() {
           keyExtractor={(e) => e.id}
           ListHeaderComponent={header}
           renderItem={({ item, index }) => <EventRowCard e={item} index={index} onPress={() => nav.push({ name: 'event', id: item.id })} />}
-          ListEmptyComponent={<StateBlock kind="empty" title="No events match" body="Try another date, category or club." action="Clear filters" onAction={() => { setTile('all'); setWhen('any'); setPrice('any'); setClub(''); setQLive(''); setQ(''); }} />}
+          ListEmptyComponent={filtered
+            ? <StateBlock kind="empty" title="No events match" body="Try another date, category or club." action="Clear filters" onAction={() => { setTile('all'); setWhen('any'); setPrice('any'); setClub(''); setQLive(''); setQ(''); }} />
+            // Phone check 6 Dec 2026: with no filter on it still said "No events match" and offered "Clear filters".
+            : <StateBlock kind="empty" title="No events yet" body="Workshops, fests and club meet-ups show up here as soon as they are announced." />}
           ListFooterComponent={d.loadingMore ? <ActivityIndicator color={NIGHT.violet} style={{ marginVertical: 16 }} /> : <View style={{ height: 40 }} />}
           onEndReached={d.hasMore ? d.loadMore : undefined}
           onEndReachedThreshold={0.4}
