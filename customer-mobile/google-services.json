@@ -1,49 +1,33 @@
 {
   "project_info": {
-    "project_number": "785490473159",
-    "project_id": "hostelbites-c77a8",
-    "storage_bucket": "hostelbites-c77a8.firebasestorage.app"
+    "project_number": "270411760865",
+    "project_id": "zenwe-2cfa5",
+    "storage_bucket": "zenwe-2cfa5.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:785490473159:android:7180c2aca61f77e8000ee2",
+        "mobilesdk_app_id": "1:270411760865:android:5e5121a94fdc02e4b2a3a0",
         "android_client_info": {
           "package_name": "com.srm.hostelbites"
         }
       },
       "oauth_client": [
         {
-          "client_id": "785490473159-fv6irlncd2qtjhbj0neceo8sovot2gtr.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.srm.hostelbites",
-            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
-          }
-        },
-        {
-          "client_id": "785490473159-sikgl4ikhac8lsakflf5ilobe5nesliv.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.srm.hostelbites",
-            "certificate_hash": "c2e9d3d7d857c060a2e9bbaa4abe0441be999b76"
-          }
-        },
-        {
-          "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
+          "client_id": "270411760865-4sk4pdr7jc3v42ort88ihq1ha2au3jpj.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCL_P8iuolehpXDQThKS-KfLrbETJJLGCA"
+          "current_key": "AIzaSyAGoIc3n8zeSG_VregXsb-MEqu-2l04Syg"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
+              "client_id": "270411760865-4sk4pdr7jc3v42ort88ihq1ha2au3jpj.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
@@ -52,56 +36,27 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:785490473159:android:92fc8d109b8a7c1e000ee2",
-        "android_client_info": {
-          "package_name": "com.srm.hostelbitesadmin"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCL_P8iuolehpXDQThKS-KfLrbETJJLGCA"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:785490473159:android:b3850edcf4bf6424000ee2",
+        "mobilesdk_app_id": "1:270411760865:android:4b5e3b5b36009f2fb2a3a0",
         "android_client_info": {
           "package_name": "com.srm.hostelbitesdelivery"
         }
       },
       "oauth_client": [
         {
-          "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
+          "client_id": "270411760865-4sk4pdr7jc3v42ort88ihq1ha2au3jpj.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCL_P8iuolehpXDQThKS-KfLrbETJJLGCA"
+          "current_key": "AIzaSyAGoIc3n8zeSG_VregXsb-MEqu-2l04Syg"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "785490473159-8u6m41d2u27icc02719pbdluouukru3t.apps.googleusercontent.com",
+              "client_id": "270411760865-4sk4pdr7jc3v42ort88ihq1ha2au3jpj.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
