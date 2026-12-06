@@ -45,7 +45,7 @@ const runRemoveAllStoresV2 = async () => {
     const ids = orderIds.map(String);
     if (M('OrderMessage')) await step('orderMessages', () => inChunks(orderIds, (c) => M('OrderMessage').destroy({ where: { orderId: { [Op.in]: c } } })));
     if (M('ProductReview')) await step('productReviews', () => inChunks(ids, (c) => M('ProductReview').destroy({ where: { orderId: { [Op.in]: c } } })));
-    if (M('RiderCashEntry')) await step('riderCashEntries', () => inChunks(ids, (c) => M('RiderCashEntry').destroy({ where: { orderId: { [Op.in]: c } } })));
+    if (M('RiderCashEntry')) await step('riderCashEntries', () => require('../utils/riderCash').removeOrderCashRows(M('RiderCashEntry').sequelize, ids));
     if (M('Notification')) await step('notifications', () => inChunks(ids, (c) => M('Notification').destroy({ where: { orderId: { [Op.in]: c } } })));
     if (M('Ticket')) await step('ticketsUnlinked', () => inChunks(orderIds, (c) => M('Ticket').update({ orderId: null }, { where: { orderId: { [Op.in]: c } } }).then(([n]) => n)));
     if (M('DeliveryPartner')) await step('ridersFreed', () => inChunks(orderIds, (c) => M('DeliveryPartner').update({ currentOrderId: null }, { where: { currentOrderId: { [Op.in]: c } } }).then(([n]) => n)));

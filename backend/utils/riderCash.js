@@ -488,7 +488,40 @@ const ensureRiderCashIndexes = async (sequelize) => {
   return out;
 };
 
+/**
+ * Deletes the cash rows of orders that are being removed (test data / store clean-ups) AND takes their
+ * amounts back off each rider's cashHeldPaise in the same transaction, so balance == SUM(rows) still holds.
+ * (Deleting the rows alone left riders "holding" cash with no history: the daily cash check then alerts.)
+ * Returns the number of rows deleted.
+ */
+const removeOrderCashRows = async (sequelize, orderIds) => {
+  const CE = sequelize && sequelize.models && sequelize.models.RiderCashEntry;
+  const Rider = sequelize && sequelize.models && sequelize.models.DeliveryPartner;
+  if (!CE || !Rider) return 0;
+  const ids = [...new Set((orderIds || []).map(String))];
+  let removed = 0;
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    removed += await sequelize.transaction(async (t) => {
+      const rows = await CE.findAll({ where: { orderId: { [Op.in]: chunk } }, attributes: ['riderId', 'amountPaise'], raw: true, transaction: t });
+      if (!rows.length) return 0;
+      const byRider = new Map();
+      for (const r of rows) byRider.set(String(r.riderId), (byRider.get(String(r.riderId)) || 0) + (Number(r.amountPaise) || 0));
+      for (const [rid, sum] of byRider) {
+        if (!sum || !UUID_RE.test(rid)) continue;
+        await Rider.update(
+          { cashHeldPaise: sequelize.literal(`COALESCE("cashHeldPaise", 0) - (${Math.trunc(sum)})`) },
+          { where: { id: rid }, transaction: t, hooks: false },
+        );
+      }
+      return CE.destroy({ where: { orderId: { [Op.in]: chunk } }, transaction: t });
+    });
+  }
+  return removed;
+};
+
 module.exports = {
+  removeOrderCashRows,
   TYPES, DEPOSIT_METHODS, LIMIT_KEY, START_KEY, DEFAULT_LIMIT_RUPEES, MAX_LIMIT_RUPEES, RiderCashError, isCashError, toRupees,
   applyCashChange, isCodCashOrder, storePurchasePaise, recordCodDelivery, recordPickupPayment,
   getCashLimitPaise, depositNeededPaise, cashStatus, claimBlockedByCash,
