@@ -14,6 +14,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SafeImage from '../../components/SafeImage';
 import FssaiLine from '../../components/FssaiLine';
+import { dietKindOf } from '../../utils/dietKind';
 import { resolveMediaUrl } from '../../utils/imageUpload';
 import { useTopInset } from '../../utils/useTopInset';
 import { cbApi, type CbMenuItem, type CbStall as Stall } from './cbApi';
@@ -256,9 +257,16 @@ export default function CbStall({ id }: { id: string }) {
                     >
                       <View style={st.menuInfo}>
                         {food ? (
-                          <View style={[st.vegDot, { borderColor: m.isVeg ? '#1E8E3E' : '#AF3F3F' }]} accessible accessibilityLabel={m.isVeg ? 'Veg' : 'Non-veg'}>
-                            {m.isVeg ? <View style={[st.vegDotInner, { backgroundColor: '#1E8E3E' }]} /> : <View style={st.nonVegTriangle} />}
-                          </View>
+                          // Egg dishes get the amber egg mark (utils/dietKind), not the non-veg triangle.
+                          (() => {
+                            const dk = dietKindOf(m);
+                            const ink = dk === 'veg' ? '#1E8E3E' : dk === 'egg' ? '#D97706' : '#AF3F3F';
+                            return (
+                              <View style={[st.vegDot, { borderColor: ink }]} accessible accessibilityLabel={dk === 'veg' ? 'Veg' : dk === 'egg' ? 'Egg' : 'Non-veg'}>
+                                {dk === 'nonveg' ? <View style={st.nonVegTriangle} /> : <View style={[st.vegDotInner, { backgroundColor: ink }]} />}
+                              </View>
+                            );
+                          })()
                         ) : null}
                         <Text style={[st.menuItemName, { color: p.txt }]} numberOfLines={2}>{m.name}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 2 }}>

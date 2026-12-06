@@ -50,6 +50,7 @@ import { isReduceMotionOn } from '../../utils/reduceMotion';
 import { PopOnChange, PopIn, SlideUpIn } from '../../components/ZenMotion';
 import { goHome } from '../../utils/goHome';
 import StatusBarScrim from '../../components/StatusBarScrim';
+import { dietKindOf, DIET_MARK } from '../../utils/dietKind';
 import SymbolIcon from '../../components/SymbolIcon';
 import CartDropTarget from '../../components/CartDropTarget';
 
@@ -86,14 +87,7 @@ const seedRestaurant = (id: string): any => {
 const isVegItem = (item: any) =>
   item?.isVegetarian === true || String(item?.isVegetarian).toLowerCase() === 'true' || Number(item?.isVegetarian) === 1;
 
-/** veg / egg / non-veg of a menu item for the shop filters: the admin's food type first, else the veg flag. */
-const dietKindOf = (item: any): 'veg' | 'egg' | 'nonveg' => {
-  const d = String(item?.dietType || '').toLowerCase().replace(/[^a-z]/g, '');
-  if (d === 'egg') return 'egg';
-  if (d === 'veg') return 'veg';
-  if (d === 'nonveg' || d === 'nonvegetarian') return 'nonveg';
-  return isVegItem(item) ? 'veg' : 'nonveg';
-};
+// veg / egg / non-veg of a menu item (filters and the card marks): utils/dietKind.
 type ShopFilterKey = 'all' | 'veg' | 'nonveg' | 'egg' | 'under99' | 'bestseller';
 const SHOP_FILTERS: { key: Exclude<ShopFilterKey, 'all'>; label: string; icon: keyof typeof Ionicons.glyphMap; tint: string }[] = [
   { key: 'veg', label: 'Veg', icon: 'leaf-outline', tint: '#16A34A' },
@@ -708,7 +702,7 @@ export default function RestaurantDetail() {
   // SECRET EXPERIMENT (4 Dec): one dish card of the Swiggy-style grid
   const renderDish = (item: any, i: number) => {
             const itemImg = item.image || item.imageUrl || null;
-            const isVeg = isVegItem(item);
+            const dk = dietKindOf(item);
             const itemId = String(item._id || item.id || i);
             const isAdded = addedId === itemId;
             const soldOut = item.isAvailable === false;
@@ -738,8 +732,8 @@ export default function RestaurantDetail() {
                 )}
                 <View style={st.gMeta}>
                   {isFoodStore && (
-                    <View style={[st.vegDot, { marginBottom: 0, borderColor: isVeg ? '#22C55E' : '#AF3F3F' }]}>
-                      {isVeg ? <View style={[st.vegDotInner, { backgroundColor: '#22C55E' }]} /> : <View style={st.nonVegTriangle} />}
+                    <View style={[st.vegDot, { marginBottom: 0, borderColor: DIET_MARK[dk].color }]} accessible accessibilityLabel={DIET_MARK[dk].label}>
+                      {dk === 'nonveg' ? <View style={st.nonVegTriangle} /> : <View style={[st.vegDotInner, { backgroundColor: DIET_MARK[dk].color }]} />}
                     </View>
                   )}
                   {!!tag && (

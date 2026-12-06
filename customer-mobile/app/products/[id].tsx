@@ -45,6 +45,7 @@ import { goHome } from '../../utils/goHome';
 import SymbolIcon from '../../components/SymbolIcon';
 import { useCartDropTargetRef } from '../../components/CartDropTarget';
 import StatusBarScrim from '../../components/StatusBarScrim';
+import { dietKindOf } from '../../utils/dietKind';
 import { useTopInset } from '../../utils/useTopInset';
 
 const { width: SW } = Dimensions.get('window');
@@ -326,6 +327,7 @@ export default function ProductDetailScreen() {
         emoji: specs?.emoji || null,
         description: (data.description || '').trim(),
         isVegetarian: data.isVegetarian,
+        dietType: data.dietType || null,
         category: data.category,
         restaurantName: data.restaurantName || null,
         restaurantId: data.restaurantId || null,
@@ -507,7 +509,15 @@ export default function ProductDetailScreen() {
   // The stepper edits the plain (no-customization) basket line, whose cartKey is the item id.
   const qty = cart.find((i: any) => i.cartKey === product.id)?.quantity || 0;
   const isFoodItem = !NON_FOOD_TYPES.includes(String(product.vendorType || '').toUpperCase());
-  const showDietMark = typeof product.isVegetarian === 'boolean' && isFoodItem;
+  const showDietMark = (typeof product.isVegetarian === 'boolean' || !!product.dietType) && isFoodItem;
+  // Veg / Egg / Non-veg (utils/dietKind): egg dishes showed the red Non-veg badge (phone test 6 Dec 2026); non-veg
+  // uses the triangle, as the menu cards do.
+  const dietKind = dietKindOf(product);
+  const DIET_BADGE = {
+    veg: { ink: '#16A34A', text: '#15803D', bg: 'rgba(34, 197, 94, 0.08)', edge: '#22C55E', label: 'Veg' },
+    egg: { ink: '#D97706', text: '#B45309', bg: 'rgba(217, 119, 6, 0.08)', edge: '#F59E0B', label: 'Egg' },
+    nonveg: { ink: '#DC2626', text: '#B91C1C', bg: 'rgba(239, 68, 68, 0.08)', edge: '#EF4444', label: 'Non-veg' },
+  }[dietKind];
   const reviewTags = isFoodItem ? FOOD_REVIEW_TAGS : NON_FOOD_REVIEW_TAGS;
   const storeEta: string | null = store?.time || null;
   const eliteLocked = product.isEliteOnly && !(user as any)?.isElite;
@@ -698,12 +708,14 @@ export default function ProductDetailScreen() {
             ) : null}
 
             {showDietMark && (
-              <View style={[styles.fssaiBadge, product.isVegetarian ? styles.fssaiVegBadge : styles.fssaiNonVegBadge]}>
-                <View style={[styles.fssaiSquare, { borderColor: product.isVegetarian ? '#16A34A' : '#DC2626' }]}>
-                  <View style={[styles.fssaiCircle, { backgroundColor: product.isVegetarian ? '#16A34A' : '#DC2626' }]} />
+              <View style={[styles.fssaiBadge, { backgroundColor: DIET_BADGE.bg, borderColor: DIET_BADGE.edge }]}>
+                <View style={[styles.fssaiSquare, { borderColor: DIET_BADGE.ink }]}>
+                  {dietKind === 'nonveg'
+                    ? <View style={[styles.fssaiTriangle, { borderBottomColor: DIET_BADGE.ink }]} />
+                    : <View style={[styles.fssaiCircle, { backgroundColor: DIET_BADGE.ink }]} />}
                 </View>
-                <Text style={[styles.fssaiText, { color: product.isVegetarian ? '#15803D' : '#B91C1C' }]}>
-                  {product.isVegetarian ? 'Veg' : 'Non-veg'}
+                <Text style={[styles.fssaiText, { color: DIET_BADGE.text }]}>
+                  {DIET_BADGE.label}
                 </Text>
               </View>
             )}
@@ -1447,6 +1459,17 @@ const styles = themedSheet(() => ({
     width: 5.5,
     height: 5.5,
     borderRadius: 3,
+  },
+  fssaiTriangle: {
+    width: 0,
+    height: 0,
+    backgroundColor: 'transparent',
+    borderStyle: 'solid',
+    borderLeftWidth: 3.5,
+    borderRightWidth: 3.5,
+    borderBottomWidth: 6.5,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
   },
   fssaiText: {
     fontSize: 12,
