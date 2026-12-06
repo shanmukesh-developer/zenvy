@@ -149,6 +149,16 @@ function StoresScreen() {
     }
   }, []);
   useEffect(() => { if (isAuthed) loadStores(); }, [isAuthed, loadStores]);
+  // "Live" / "Closed now" depends on the clock (store hours), and no event fires when a store's
+  // opening time passes: refresh quietly every minute and when the tab comes back into view,
+  // so a page left open since early morning doesn't keep saying "Closed now" at lunch.
+  useEffect(() => {
+    if (!isAuthed) return;
+    const tick = () => { if (document.visibilityState === 'visible') loadStores(true); };
+    const timer = window.setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+  }, [isAuthed, loadStores]);
 
   // ── realtime: other admins, the partner app and the auto-restock job ──
   const drawerIdRef = useRef<string | null>(null);
